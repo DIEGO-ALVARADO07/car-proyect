@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Ejecuta los scripts de docs/database en un PostgreSQL 18 temporal y limpio
     para comprobar que no tienen errores. El contenedor se borra al terminar.
@@ -34,7 +34,7 @@ try {
 
     foreach ($archivo in '01_schema.sql', '02_seguridad_rls.sql', '03_datos_iniciales.sql') {
         Write-Host "Ejecutando $archivo..." -ForegroundColor Cyan
-        docker exec $nombre psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f "/scripts/$archivo"
+        docker exec -e PGOPTIONS='-c client_min_messages=warning' $nombre psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f "/scripts/$archivo"
         if ($LASTEXITCODE -ne 0) { throw "Error en $archivo" }
     }
 

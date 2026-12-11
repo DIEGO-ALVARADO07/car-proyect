@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Inventario.Plataforma.Application\Inventario.Plataforma.Application.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel.Infrastructure\Inventario.SharedKernel.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -9,6 +9,9 @@
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Infrastructure/Inventario.Plataforma.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/SharedKernel.Infrastructure/">
+    <Project Path="src/SharedKernel.Infrastructure/Inventario.SharedKernel.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/SharedKernel/">
     <Project Path="src/SharedKernel/Inventario.SharedKernel.csproj" />
   </Folder>

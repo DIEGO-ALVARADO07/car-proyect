@@ -153,10 +153,11 @@ car-proyect/
 │   │   │   ├── Middleware/                   # Tenant, errores, correlación
 │   │   │   ├── Hubs/                         # SignalR (NotificacionesHub)
 │   │   │   └── appsettings*.json             # Sin secretos
-│   │   ├── SharedKernel/                     # Base común
-│   │   │   ├── Domain/                       # Entity, AggregateRoot, ValueObject, DomainEvent
-│   │   │   ├── Application/                  # Result, paginación, ICurrentUser, ITenantContext
-│   │   │   └── Infrastructure/               # DbContext base, interceptores (RLS, auditoría), Outbox
+│   │   ├── SharedKernel/                     # Base común SIN dependencias de infraestructura
+│   │   │   ├── Domain/                       # Entity, AggregateRoot, IDomainEvent, ITenantEntity
+│   │   │   └── Application/                  # ITenantContext, Result, paginación
+│   │   ├── SharedKernel.Infrastructure/      # EF Core + PostgreSQL: ModuleDbContext (filtro Tenant),
+│   │   │                                     # interceptores (RLS, auditoría), Outbox
 │   │   ├── Modules/
 │   │   │   ├── Plataforma/                   # Tenants, sucursales, usuarios, roles, permisos, auth
 │   │   │   │   ├── Plataforma.Domain/
