@@ -76,10 +76,11 @@ flowchart LR
 - Los módulos se comunican por **interfaces públicas** o **eventos de dominio internos** (ej. `VentaRegistrada` → Inventario descuenta, Caja registra, Notificaciones avisa). Si un día un módulo necesita escalar aparte, se extrae como servicio.
 
 ### 2.2 Multitenancy (aislamiento de empresas)
-1. El `tenant_id` viaja dentro del JWT; un middleware lo pone en `ITenantContext`.
+1. El `tenant_id` viaja dentro del JWT; `HttpTenantContext` lo expone como `ITenantContext` (nunca se toma del cuerpo, la URL ni los encabezados).
 2. EF Core 10 aplica el **named query filter** `"Tenant"` a toda entidad con `TenantId`.
-3. Al abrir cada transacción, un interceptor de EF ejecuta `SET LOCAL app.tenant_id = '...'` y PostgreSQL aplica **Row Level Security** (script [02_seguridad_rls.sql](database/02_seguridad_rls.sql)).
-4. Pruebas automáticas intentan leer y escribir datos de otra empresa y deben fallar.
+3. La API se conecta como **`inventario_app`** (sin superusuario ni `BYPASSRLS`). `RlsSessionInterceptor` ejecuta `set_config('app.tenant_id', …)` y `set_config('app.bypass_rls', …)` al abrir cada conexión y de nuevo si el contexto cambia, y PostgreSQL aplica **Row Level Security** (migración `RowLevelSecurity`). Npgsql limpia la sesión al devolver la conexión al pool, así que los valores no pasan entre peticiones. Las migraciones corren con el administrador, dueño de las tablas, al que RLS no aplica (no se usa `FORCE ROW LEVEL SECURITY`).
+4. Las operaciones que deben buscar antes de conocer la empresa (login, renovar sesión, Super Admin inicial) usan `ITenantContext.ElevarAccesoSistema()` en un bloque `using` acotado. No existe otra forma de saltarse el filtro.
+5. Pruebas automáticas (`tests/Inventario.IntegrationTests`) intentan leer, crear y modificar datos de otra empresa —incluso quitando el filtro de EF Core— y deben fallar.
 
 ### 2.3 Flujo de notificaciones
 ```mermaid

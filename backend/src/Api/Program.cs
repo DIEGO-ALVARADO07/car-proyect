@@ -53,13 +53,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP.
+// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP (configurable).
+var intentosPorMinuto = builder.Configuration.GetValue("Seguridad:LoginIntentosPorMinuto", 10);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = intentosPorMinuto, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddProblemDetails();

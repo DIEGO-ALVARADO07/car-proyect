@@ -1,0 +1,14 @@
+# Reglas relajadas solo para proyectos de prueba
+[*.cs]
+# Nombres de prueba con guion bajo: Metodo_Condicion_Resultado
+dotnet_diagnostic.CA1707.severity = none
+# xUnit necesita clases públicas
+dotnet_diagnostic.CA1515.severity = none
+# No aplica ConfigureAwait en pruebas
+dotnet_diagnostic.CA2007.severity = none
+# Cadenas de prueba en literales
+dotnet_diagnostic.CA1303.severity = none
+# Uris como texto en las pruebas de la API
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1056.severity = none

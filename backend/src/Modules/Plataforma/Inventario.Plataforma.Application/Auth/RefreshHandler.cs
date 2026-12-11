@@ -11,7 +11,7 @@ public sealed record RefreshCommand(string RefreshToken, string? Ip, string? Use
 /// Si alguien reutiliza un token ya revocado (posible robo), se cierran todas las sesiones del usuario.
 /// </summary>
 public sealed class RefreshHandler(
-    IPlataformaDbContext db, ITokenService tokens, SesionService sesiones, TimeProvider clock)
+    IPlataformaDbContext db, ITokenService tokens, SesionService sesiones, ITenantContext tenantContext, TimeProvider clock)
 {
     private static readonly AppError SesionInvalida =
         AppError.Unauthorized("auth.sesion_invalida", "La sesión expiró. Inicia sesión de nuevo.");
@@ -21,6 +21,8 @@ public sealed class RefreshHandler(
         ArgumentNullException.ThrowIfNull(command);
         if (string.IsNullOrWhiteSpace(command.RefreshToken)) return Result.Failure<AuthTokens>(SesionInvalida);
 
+        // Sin token de acceso no hay empresa en contexto: operación elevada hasta salir del método.
+        using var acceso = tenantContext.ElevarAccesoSistema();
         var hash = tokens.HashRefreshToken(command.RefreshToken);
         var actual = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
         if (actual is null) return Result.Failure<AuthTokens>(SesionInvalida);
@@ -39,8 +41,7 @@ public sealed class RefreshHandler(
             return Result.Failure<AuthTokens>(SesionInvalida);
         }
 
-        var usuario = await db.Usuarios.IgnoreQueryFilters([QueryFilters.Tenant])
-            .FirstOrDefaultAsync(u => u.Id == actual.UsuarioId, ct);
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == actual.UsuarioId, ct);
         if (usuario is null || !usuario.PuedeIniciarSesion(ahora)) return Result.Failure<AuthTokens>(SesionInvalida);
 
         if (await sesiones.ValidarEmpresaAsync(usuario, ct) is { } errorEmpresa)

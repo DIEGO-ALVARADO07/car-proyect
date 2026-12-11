@@ -44,8 +44,8 @@ public sealed class CrearEmpresaHandler(IPlataformaDbContext db, IPasswordHasher
         try { emailDueno = Usuario.NormalizarEmail(command.DuenoEmail); }
         catch (DomainException ex) { return Result.Failure<EmpresaCreada>(AppError.Validation("usuario.email", ex.Message)); }
 
-        var emailEnUso = await db.Usuarios.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AnyAsync(u => u.Email == emailDueno, ct);
+        // Solo lo ejecuta el Super Admin, que ya ve todas las empresas (filtro y RLS).
+        var emailEnUso = await db.Usuarios.AnyAsync(u => u.Email == emailDueno, ct);
         if (emailEnUso)
             return Result.Failure<EmpresaCreada>(AppError.Conflict("usuario.email_en_uso", "Ya existe un usuario con ese correo."));
 

@@ -32,8 +32,11 @@ Primera vez (con PostgreSQL de desarrollo encendido, ver abajo):
 ```powershell
 cd backend
 dotnet tool restore
-# Secretos locales (nunca en el repositorio):
-dotnet user-secrets set "ConnectionStrings:Inventario" "Host=localhost;Port=5432;Database=inventario;Username=inventario_admin;Password=<la de infra/.env>" --project src/Api
+# Secretos locales (nunca en el repositorio). Dos conexiones con los valores de infra/.env:
+#  - InventarioMigraciones: administrador (dueño de las tablas), solo para "dotnet ef".
+#  - Inventario: inventario_app, sin privilegios y sujeto a Row Level Security; la usa la API.
+dotnet user-secrets set "ConnectionStrings:InventarioMigraciones" "Host=localhost;Port=5432;Database=inventario;Username=inventario_admin;Password=<POSTGRES_PASSWORD>" --project src/Api
+dotnet user-secrets set "ConnectionStrings:Inventario" "Host=localhost;Port=5432;Database=inventario;Username=inventario_app;Password=<APP_DB_PASSWORD>" --project src/Api
 dotnet user-secrets set "Jwt:SigningKey" "<texto aleatorio de 48+ caracteres>" --project src/Api
 # Super Admin que se crea al arrancar si todavía no existe ninguno:
 dotnet user-secrets set "SuperAdmin:Email" "superadmin@inventario.test" --project src/Api
@@ -60,6 +63,17 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/sucursales` | Usuario con sesión | Sucursales de **su** empresa |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
+
+### Pruebas automáticas
+
+Requieren Docker Desktop encendido: cada corrida levanta un PostgreSQL 18 temporal, aplica las migraciones y arranca la API real conectada con el usuario sin privilegios.
+
+```powershell
+cd backend
+dotnet test --solution Inventario.slnx
+```
+
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos y la renovación de sesión.
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

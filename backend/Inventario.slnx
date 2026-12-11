@@ -15,4 +15,7 @@
   <Folder Name="/src/SharedKernel/">
     <Project Path="src/SharedKernel/Inventario.SharedKernel.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Inventario.IntegrationTests/Inventario.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
