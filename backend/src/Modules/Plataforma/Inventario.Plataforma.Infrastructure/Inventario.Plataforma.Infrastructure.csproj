@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- PasswordHasher (PBKDF2) de ASP.NET Identity, sin sus tablas -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Inventario.Plataforma.Application\Inventario.Plataforma.Application.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel.Infrastructure\Inventario.SharedKernel.Infrastructure.csproj" />
   </ItemGroup>

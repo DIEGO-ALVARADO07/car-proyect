@@ -1,22 +1,68 @@
+using System.Threading.RateLimiting;
+using Inventario.Api.Endpoints;
 using Inventario.Api.Seguridad;
+using Inventario.Plataforma.Application;
+using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// La cadena de conexión NO está en appsettings: en desarrollo viene de "dotnet user-secrets"
-// y en producción de la variable de entorno ConnectionStrings__Inventario.
+// ---------- Configuración y secretos ----------
+// Nada sensible vive en appsettings: en desarrollo viene de "dotnet user-secrets" y en
+// producción de variables de entorno (ConnectionStrings__Inventario, Jwt__SigningKey...).
 var connectionString = builder.Configuration.GetConnectionString(NpgsqlModuleOptions.ConnectionStringName)
     ?? throw new InvalidOperationException(
         $"Falta la cadena de conexión '{NpgsqlModuleOptions.ConnectionStringName}'. Ver README, sección Backend.");
 
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
+    ?? throw new InvalidOperationException("Falta la sección 'Jwt' (Jwt:SigningKey es un secreto).");
+
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 
-// Módulos
+// ---------- Módulos ----------
+builder.Services.AddPlataformaApplication();
 builder.Services.AddPlataformaInfrastructure(connectionString);
+
+// ---------- Seguridad ----------
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false; // conserva los nombres cortos: sub, role, tenant_id, permiso
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = JwtTokenService.CrearLlave(jwt.SigningKey),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = "name",
+            RoleClaimType = "role",
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+builder.Services.AddAuthorization();
+
+// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddProblemDetails();
 
 // Documento OpenAPI (/openapi/v1.json). El frontend generará su cliente TypeScript desde aquí.
 builder.Services.AddOpenApi();
@@ -27,11 +73,22 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
 app.MapHealthChecks("/salud");
+app.MapAuthEndpoints();
+app.MapPlataformaEndpoints();
+
+await SuperAdminInicial.CrearSiFaltaAsync(app);
 
 await app.RunAsync();

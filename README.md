@@ -32,8 +32,12 @@ Primera vez (con PostgreSQL de desarrollo encendido, ver abajo):
 ```powershell
 cd backend
 dotnet tool restore
-# Cadena de conexión como secreto local (usa los valores de infra/.env):
+# Secretos locales (nunca en el repositorio):
 dotnet user-secrets set "ConnectionStrings:Inventario" "Host=localhost;Port=5432;Database=inventario;Username=inventario_admin;Password=<la de infra/.env>" --project src/Api
+dotnet user-secrets set "Jwt:SigningKey" "<texto aleatorio de 48+ caracteres>" --project src/Api
+# Super Admin que se crea al arrancar si todavía no existe ninguno:
+dotnet user-secrets set "SuperAdmin:Email" "superadmin@inventario.test" --project src/Api
+dotnet user-secrets set "SuperAdmin:Password" "<contraseña con letras y números, 8+>" --project src/Api
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma.Infrastructure --startup-project src/Api --context PlataformaDbContext
 ```
@@ -45,6 +49,17 @@ dotnet run --project src/Api --launch-profile http
 ```
 
 La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salud`. OpenAPI (desarrollo): `GET /openapi/v1.json`.
+
+| Endpoint | Quién | Para qué |
+|---|---|---|
+| `POST /api/v1/auth/login` | Cualquiera (máx. 10/min por IP) | Iniciar sesión; bloqueo de 15 min tras 5 intentos fallidos |
+| `POST /api/v1/auth/refresh` | Cualquiera | Renovar la sesión (el token se rota; reusarlo cierra todas las sesiones) |
+| `POST /api/v1/auth/logout` | Cualquiera | Cerrar sesión |
+| `GET /api/v1/auth/yo` | Usuario con sesión | Datos, roles y permisos de la sesión |
+| `POST /api/v1/admin/empresas` | Super Admin | Crear empresa + sucursal principal + Dueño |
+| `GET /api/v1/sucursales` | Usuario con sesión | Sucursales de **su** empresa |
+
+Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

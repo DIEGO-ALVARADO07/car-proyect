@@ -1,0 +1,22 @@
+using Inventario.Plataforma.Application.Auth;
+using Inventario.Plataforma.Application.Sucursales;
+using Inventario.Plataforma.Application.Tenants;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Inventario.Plataforma.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registra los casos de uso del módulo Plataforma.</summary>
+    public static IServiceCollection AddPlataformaApplication(this IServiceCollection services)
+    {
+        services.AddScoped<SesionService>();
+        services.AddScoped<LoginHandler>();
+        services.AddScoped<RefreshHandler>();
+        services.AddScoped<LogoutHandler>();
+        services.AddScoped<CrearSuperAdminInicialHandler>();
+        services.AddScoped<CrearEmpresaHandler>();
+        services.AddScoped<ListarSucursalesHandler>();
+        return services;
+    }
+}

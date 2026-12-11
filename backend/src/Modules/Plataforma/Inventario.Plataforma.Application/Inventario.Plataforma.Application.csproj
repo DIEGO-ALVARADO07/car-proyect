@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Solo la abstracción de EF Core (DbSet, consultas); el proveedor PostgreSQL vive en Infrastructure -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Inventario.Plataforma.Domain\Inventario.Plataforma.Domain.csproj" />
   </ItemGroup>
 </Project>

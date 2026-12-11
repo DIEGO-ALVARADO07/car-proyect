@@ -173,6 +173,447 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Permiso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("modulo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_permisos");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_permisos_codigo");
+
+                    b.ToTable("permisos", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000001"),
+                            Codigo = "usuarios.gestionar",
+                            Descripcion = "Crear, editar y bloquear usuarios del negocio",
+                            Modulo = "Plataforma"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000002"),
+                            Codigo = "sucursales.gestionar",
+                            Descripcion = "Crear y editar sucursales",
+                            Modulo = "Plataforma"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000003"),
+                            Codigo = "productos.ver",
+                            Descripcion = "Consultar productos, precio y stock",
+                            Modulo = "Catalogo"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000004"),
+                            Codigo = "productos.gestionar",
+                            Descripcion = "Crear y editar productos y precios",
+                            Modulo = "Catalogo"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000005"),
+                            Codigo = "productos.ver_costos",
+                            Descripcion = "Ver costos y márgenes",
+                            Modulo = "Catalogo"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000006"),
+                            Codigo = "inventario.importar",
+                            Descripcion = "Importar Excel y completar pendientes",
+                            Modulo = "Importacion"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000007"),
+                            Codigo = "proveedores.gestionar",
+                            Descripcion = "Crear y editar proveedores",
+                            Modulo = "Proveedores"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000008"),
+                            Codigo = "inventario.contar",
+                            Descripcion = "Registrar cantidades en conteos asignados",
+                            Modulo = "Inventario"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000009"),
+                            Codigo = "inventario.ajustar",
+                            Descripcion = "Aprobar conteos y hacer ajustes",
+                            Modulo = "Inventario"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000010"),
+                            Codigo = "ventas.registrar",
+                            Descripcion = "Registrar ventas de contado y crédito",
+                            Modulo = "Ventas"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000011"),
+                            Codigo = "ventas.anular",
+                            Descripcion = "Anular ventas y registrar devoluciones",
+                            Modulo = "Ventas"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000012"),
+                            Codigo = "ventas.facturacion",
+                            Descripcion = "Marcar ventas como facturadas",
+                            Modulo = "Ventas"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000013"),
+                            Codigo = "cartera.ver",
+                            Descripcion = "Consultar créditos y saldos",
+                            Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000014"),
+                            Codigo = "cartera.abonar",
+                            Descripcion = "Registrar abonos y gestiones de cobro",
+                            Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000015"),
+                            Codigo = "cartera.gestionar",
+                            Descripcion = "Cupos, anulación y castigo de créditos",
+                            Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000016"),
+                            Codigo = "caja.operar",
+                            Descripcion = "Abrir y cerrar su propia caja",
+                            Modulo = "Caja"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000017"),
+                            Codigo = "caja.supervisar",
+                            Descripcion = "Ver todas las cajas y aprobar diferencias",
+                            Modulo = "Caja"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000018"),
+                            Codigo = "gastos.registrar",
+                            Descripcion = "Registrar gastos",
+                            Modulo = "Finanzas"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000019"),
+                            Codigo = "finanzas.ver",
+                            Descripcion = "Ver flujo de caja, márgenes y utilidad",
+                            Modulo = "Finanzas"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000020"),
+                            Codigo = "compras.gestionar",
+                            Descripcion = "Faltantes, órdenes de compra, recepción y export",
+                            Modulo = "Compras"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000021"),
+                            Codigo = "calendario.gestionar",
+                            Descripcion = "Crear y ajustar obligaciones de pago",
+                            Modulo = "Calendario"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000022"),
+                            Codigo = "calendario.ver",
+                            Descripcion = "Ver el calendario de pagos",
+                            Modulo = "Calendario"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000023"),
+                            Codigo = "reportes.ver",
+                            Descripcion = "Dashboards y exportaciones",
+                            Modulo = "Reportes"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000024"),
+                            Codigo = "notificaciones.configurar",
+                            Descripcion = "Reglas de notificación del negocio",
+                            Modulo = "Notificaciones"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000025"),
+                            Codigo = "auditoria.ver",
+                            Descripcion = "Consultar la bitácora de auditoría",
+                            Modulo = "Auditoria"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000026"),
+                            Codigo = "cartera.aprobar",
+                            Descripcion = "Aprobar o rechazar el primer crédito de un cliente y habilitarlo",
+                            Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000027"),
+                            Codigo = "cartera.politicas",
+                            Descripcion = "Configurar intereses, recargos, aprobación y recordatorios de crédito",
+                            Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000028"),
+                            Codigo = "cartera.condonar",
+                            Descripcion = "Condonar recargos por mora",
+                            Modulo = "Cartera"
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<Guid?>("ReemplazadoPorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reemplazado_por_id");
+
+                    b.Property<DateTimeOffset?>("RevocadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revocado_en");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refresh_tokens");
+
+                    b.HasIndex("ReemplazadoPorId")
+                        .HasDatabaseName("ix_refresh_tokens_reemplazado_por_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_refresh_tokens_token_hash");
+
+                    b.HasIndex("UsuarioId", "RevocadoEn")
+                        .HasDatabaseName("ix_refresh_tokens_usuario_id_revocado_en");
+
+                    b.ToTable("refresh_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Rol", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("EsSistema")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_sistema");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_roles_tenant_id_codigo");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "Codigo"), false);
+
+                    b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8003-000000000001"),
+                            Codigo = "DUENO",
+                            CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Descripcion = "Acceso total a su negocio",
+                            EsSistema = true,
+                            Nombre = "Dueño"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8003-000000000002"),
+                            Codigo = "VENDEDOR",
+                            CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Descripcion = "Vende, consulta stock, maneja su caja; no ve costos",
+                            EsSistema = true,
+                            Nombre = "Vendedor"
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Usuario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<DateTimeOffset?>("BloqueadoHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueado_hasta");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<decimal>("DescuentoMaximoPct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_maximo_pct");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("EsSuperAdmin")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_super_admin");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("IntentosFallidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_fallidos");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefono");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UltimoAcceso")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_acceso");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usuarios");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usuarios_email");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_usuarios_tenant_id");
+
+                    b.ToTable("usuarios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_usuarios_estado", "estado IN ('invitado','activo','bloqueado','inactivo')");
+
+                            t.HasCheckConstraint("ck_usuarios_tenant", "es_super_admin OR tenant_id IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Sucursales.Sucursal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -315,6 +756,286 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_tenants_estado", "estado IN ('activo','suspendido','cancelado')");
                         });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.RefreshToken", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.RefreshToken", null)
+                        .WithMany()
+                        .HasForeignKey("ReemplazadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_refresh_tokens_refresh_tokens_reemplazado_por_id");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_tokens_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Rol", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_roles_tenants_tenant_id");
+
+                    b.OwnsMany("Inventario.Plataforma.Domain.Seguridad.RolPermiso", "Permisos", b1 =>
+                        {
+                            b1.Property<Guid>("RolId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("rol_id");
+
+                            b1.Property<Guid>("PermisoId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("permiso_id");
+
+                            b1.HasKey("RolId", "PermisoId")
+                                .HasName("pk_rol_permisos");
+
+                            b1.HasIndex("PermisoId")
+                                .HasDatabaseName("ix_rol_permisos_permiso_id");
+
+                            b1.ToTable("rol_permisos", (string)null);
+
+                            b1.HasOne("Inventario.Plataforma.Domain.Seguridad.Permiso", null)
+                                .WithMany()
+                                .HasForeignKey("PermisoId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_rol_permisos_permisos_permiso_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RolId")
+                                .HasConstraintName("fk_rol_permisos_roles_rol_id");
+
+                            b1.HasData(
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000001")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000002")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000003")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000004")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000005")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000006")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000007")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000008")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000009")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000010")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000011")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000012")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000013")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000014")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000015")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000016")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000017")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000018")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000019")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000020")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000021")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000022")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000023")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000024")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000025")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000026")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000027")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000028")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000003")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000008")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000010")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000013")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000014")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000016")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000018")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000002"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000022")
+                                });
+                        });
+
+                    b.Navigation("Permisos");
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Usuario", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_usuarios_tenants_tenant_id");
+
+                    b.OwnsMany("Inventario.Plataforma.Domain.Seguridad.UsuarioRol", "Roles", b1 =>
+                        {
+                            b1.Property<Guid>("UsuarioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("usuario_id");
+
+                            b1.Property<Guid>("RolId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("rol_id");
+
+                            b1.HasKey("UsuarioId", "RolId")
+                                .HasName("pk_usuario_roles");
+
+                            b1.HasIndex("RolId")
+                                .HasDatabaseName("ix_usuario_roles_rol_id");
+
+                            b1.ToTable("usuario_roles", (string)null);
+
+                            b1.HasOne("Inventario.Plataforma.Domain.Seguridad.Rol", null)
+                                .WithMany()
+                                .HasForeignKey("RolId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_usuario_roles_roles_rol_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UsuarioId")
+                                .HasConstraintName("fk_usuario_roles_usuarios_usuario_id");
+                        });
+
+                    b.Navigation("Roles");
                 });
 
             modelBuilder.Entity("Inventario.Plataforma.Domain.Sucursales.Sucursal", b =>
