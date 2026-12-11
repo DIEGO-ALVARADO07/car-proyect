@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: **Fase 0 — base técnica** en construcción.
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (módulo Proveedores listo).
 
 ## Estructura del repositorio
 
@@ -32,14 +32,19 @@ Primera vez (con PostgreSQL de desarrollo encendido, ver abajo):
 ```powershell
 cd backend
 dotnet tool restore
-# Secretos locales (nunca en el repositorio):
-dotnet user-secrets set "ConnectionStrings:Inventario" "Host=localhost;Port=5432;Database=inventario;Username=inventario_admin;Password=<la de infra/.env>" --project src/Api
+# Secretos locales (nunca en el repositorio). Dos conexiones con los valores de infra/.env:
+#  - InventarioMigraciones: administrador (dueño de las tablas), solo para "dotnet ef".
+#  - Inventario: inventario_app, sin privilegios y sujeto a Row Level Security; la usa la API.
+dotnet user-secrets set "ConnectionStrings:InventarioMigraciones" "Host=localhost;Port=5432;Database=inventario;Username=inventario_admin;Password=<POSTGRES_PASSWORD>" --project src/Api
+dotnet user-secrets set "ConnectionStrings:Inventario" "Host=localhost;Port=5432;Database=inventario;Username=inventario_app;Password=<APP_DB_PASSWORD>" --project src/Api
 dotnet user-secrets set "Jwt:SigningKey" "<texto aleatorio de 48+ caracteres>" --project src/Api
 # Super Admin que se crea al arrancar si todavía no existe ninguno:
 dotnet user-secrets set "SuperAdmin:Email" "superadmin@inventario.test" --project src/Api
 dotnet user-secrets set "SuperAdmin:Password" "<contraseña con letras y números, 8+>" --project src/Api
 $env:ASPNETCORE_ENVIRONMENT = "Development"
+# Cada módulo tiene sus propias migraciones. Plataforma va primero (crea tenants y las funciones de RLS).
 dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma.Infrastructure --startup-project src/Api --context PlataformaDbContext
+dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedores.Infrastructure --startup-project src/Api --context ProveedoresDbContext
 ```
 
 Ejecutar:
@@ -58,8 +63,24 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/auth/yo` | Usuario con sesión | Datos, roles y permisos de la sesión |
 | `POST /api/v1/admin/empresas` | Super Admin | Crear empresa + sucursal principal + Dueño |
 | `GET /api/v1/sucursales` | Usuario con sesión | Sucursales de **su** empresa |
+| `GET /api/v1/proveedores?buscar=&activo=&pagina=&tamano=` | Permiso `proveedores.gestionar` | Buscar por nombre o código/alias, paginado |
+| `GET /api/v1/proveedores/{id}` | Permiso `proveedores.gestionar` | Detalle de un proveedor |
+| `POST /api/v1/proveedores` | Permiso `proveedores.gestionar` | Crear proveedor (código/alias opcional, único por empresa) |
+| `PUT /api/v1/proveedores/{id}` | Permiso `proveedores.gestionar` | Editar proveedor |
+| `POST /api/v1/proveedores/{id}/inactivar` · `/activar` | Permiso `proveedores.gestionar` | Inactivar o reactivar (no se borra) |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
+
+### Pruebas automáticas
+
+Requieren Docker Desktop encendido: cada corrida levanta un PostgreSQL 18 temporal, aplica las migraciones y arranca la API real conectada con el usuario sin privilegios.
+
+```powershell
+cd backend
+dotnet test --solution Inventario.slnx
+```
+
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión y el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

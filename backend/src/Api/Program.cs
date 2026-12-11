@@ -5,6 +5,8 @@ using Inventario.Plataforma.Application;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
 using Inventario.Plataforma.Infrastructure.Persistence;
+using Inventario.Proveedores.Application;
+using Inventario.Proveedores.Infrastructure;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -34,6 +36,8 @@ builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 // ---------- Módulos ----------
 builder.Services.AddPlataformaApplication();
 builder.Services.AddPlataformaInfrastructure(connectionString);
+builder.Services.AddProveedoresApplication();
+builder.Services.AddProveedoresInfrastructure(connectionString);
 
 // ---------- Seguridad ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -53,13 +57,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP.
+// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP (configurable).
+var intentosPorMinuto = builder.Configuration.GetValue("Seguridad:LoginIntentosPorMinuto", 10);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = intentosPorMinuto, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddProblemDetails();
@@ -88,6 +93,7 @@ app.UseRateLimiter();
 app.MapHealthChecks("/salud");
 app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
+app.MapProveedoresEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

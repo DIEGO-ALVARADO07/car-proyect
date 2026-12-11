@@ -31,10 +31,10 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
 
         // Roles: los del sistema (sin empresa) los ven todos; los propios, solo su empresa.
         modelBuilder.Entity<Rol>().HasQueryFilter(TenantFilter,
-            r => IsSuperAdmin || r.TenantId == null || (CurrentTenantId != null && r.TenantId == CurrentTenantId));
+            r => OmitirFiltroEmpresa || r.TenantId == null || (CurrentTenantId != null && r.TenantId == CurrentTenantId));
 
         // Una empresa solo puede leer su propio registro.
         modelBuilder.Entity<Tenant>().HasQueryFilter(TenantFilter,
-            t => IsSuperAdmin || (CurrentTenantId != null && t.Id == CurrentTenantId));
+            t => OmitirFiltroEmpresa || (CurrentTenantId != null && t.Id == CurrentTenantId));
     }
 }

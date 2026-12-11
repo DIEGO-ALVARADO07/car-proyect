@@ -17,6 +17,8 @@ services:
     volumes:
       # Desde la imagen 18 los datos viven en /var/lib/postgresql/<versión>/docker
       - pgdata:/var/lib/postgresql
+      # Scripts de primera inicialización (crean el usuario sin privilegios de la API)
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

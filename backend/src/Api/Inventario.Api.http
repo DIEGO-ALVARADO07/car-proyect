@@ -37,6 +37,51 @@ Content-Type: application/json
 GET {{Api}}/api/v1/sucursales
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
+### Iniciar sesión como Dueño (los proveedores son de una empresa; el Super Admin no tiene empresa)
+# @name dueno
+POST {{Api}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "dueno@ejemplo.test",
+  "password": "CambiarClave123"
+}
+
+### Crear proveedor (código/alias opcional, único por empresa; se guarda en mayúsculas)
+# @name proveedor
+POST {{Api}}/api/v1/proveedores
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora Bosch",
+  "codigo": "PRV-BOSCH",
+  "nit": "900765432-1",
+  "contactoNombre": "Asesor comercial",
+  "whatsapp": "3001234567",
+  "ciudad": "Bogotá",
+  "diasCredito": 30
+}
+
+### Buscar proveedores por nombre o código (filtros opcionales: activo, pagina, tamano)
+GET {{Api}}/api/v1/proveedores?buscar=bosch&activo=true&pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Editar proveedor
+PUT {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora Bosch S.A.S.",
+  "codigo": "PRV-BOSCH",
+  "diasCredito": 45
+}
+
+### Inactivar proveedor (POST .../activar para reactivarlo)
+POST {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/inactivar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
 ### Renovar sesión
 POST {{Api}}/api/v1/auth/refresh
 Content-Type: application/json
