@@ -1,0 +1,129 @@
+erDiagram
+    eventos_notificacion {
+        varchar codigo PK
+        varchar nombre
+        varchar descripcion
+        varchar destinatario_defecto
+        boolean canal_inapp_defecto
+        boolean canal_push_defecto
+        boolean canal_whatsapp_defecto
+    }
+    plantillas_whatsapp {
+        uuid id PK
+        varchar evento_codigo FK
+        varchar content_sid
+        varchar idioma
+        varchar categoria_meta
+        text cuerpo_ejemplo
+        boolean activa
+    }
+    recordatorios_cobro {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        uuid cuota_id FK
+        uuid cliente_id FK
+        varchar tipo
+        timestamptz programado_para
+        varchar destino
+        uuid plantilla_id FK
+        varchar estado
+        varchar motivo_omision
+        varchar proveedor_mensaje_id
+        numeric costo_usd
+        timestamptz enviado_en
+        uuid gestion_cobro_id FK, UK
+    }
+    reglas_notificacion {
+        uuid id PK
+        uuid tenant_id FK
+        varchar evento_codigo FK
+        boolean canal_inapp
+        boolean canal_push
+        boolean canal_whatsapp
+        jsonb parametros
+        boolean activa
+    }
+    preferencias_notificacion {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usuario_id FK
+        varchar evento_codigo FK
+        boolean recibir_push
+        boolean recibir_whatsapp
+    }
+    dispositivos_usuario {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usuario_id FK
+        varchar token_fcm UK
+        varchar plataforma
+        varchar descripcion
+        boolean activo
+        timestamptz ultimo_uso
+    }
+    notificaciones {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usuario_id FK
+        varchar evento_codigo FK
+        varchar titulo
+        varchar mensaje
+        jsonb datos
+        varchar entidad_tipo
+        uuid entidad_id
+        boolean leida
+        timestamptz leida_en
+        timestamptz creado_en
+    }
+    envios_notificacion {
+        uuid id PK
+        uuid tenant_id FK
+        uuid notificacion_id FK
+        varchar canal
+        varchar destino
+        uuid dispositivo_id FK
+        varchar proveedor_mensaje_id
+        varchar estado
+        smallint intentos
+        varchar error
+        numeric costo_usd
+        timestamptz enviado_en
+        timestamptz actualizado_en
+    }
+    uso_whatsapp_mensual {
+        uuid id PK
+        uuid tenant_id FK
+        date periodo
+        integer mensajes_enviados
+        numeric costo_usd
+    }
+    creditos {
+        uuid id PK
+    }
+    credito_cuotas {
+        uuid id PK
+    }
+    clientes {
+        uuid id PK
+    }
+    gestiones_cobro {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    eventos_notificacion ||--o{ plantillas_whatsapp : "evento_codigo"
+    creditos ||--o{ recordatorios_cobro : "credito_id"
+    credito_cuotas |o--o{ recordatorios_cobro : "cuota_id"
+    clientes ||--o{ recordatorios_cobro : "cliente_id"
+    plantillas_whatsapp |o--o{ recordatorios_cobro : "plantilla_id"
+    gestiones_cobro |o--o| recordatorios_cobro : "gestion_cobro_id"
+    eventos_notificacion ||--o{ reglas_notificacion : "evento_codigo"
+    usuarios ||--o{ preferencias_notificacion : "usuario_id"
+    eventos_notificacion ||--o{ preferencias_notificacion : "evento_codigo"
+    usuarios ||--o{ dispositivos_usuario : "usuario_id"
+    usuarios ||--o{ notificaciones : "usuario_id"
+    eventos_notificacion ||--o{ notificaciones : "evento_codigo"
+    notificaciones ||--o{ envios_notificacion : "notificacion_id"
+    dispositivos_usuario |o--o{ envios_notificacion : "dispositivo_id"

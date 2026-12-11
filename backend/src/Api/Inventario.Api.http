@@ -1,0 +1,7 @@
+@Api = http://localhost:5089
+
+### Salud de la API
+GET {{Api}}/salud
+
+### Documento OpenAPI (solo en desarrollo)
+GET {{Api}}/openapi/v1.json

@@ -1,0 +1,155 @@
+erDiagram
+    politicas_credito {
+        uuid id PK
+        uuid tenant_id FK, UK
+        boolean requiere_aprobacion_primer_credito
+        boolean bloquear_si_mora
+        smallint horas_validez_solicitud
+        varchar tipo_interes
+        numeric tasa_interes_mensual_pct
+        varchar recargo_mora_tipo
+        numeric recargo_mora_valor
+        varchar recargo_mora_periodicidad
+        smallint dias_gracia
+        boolean recordatorio_whatsapp_activo
+        smallint dias_recordatorio_previo
+        boolean recordar_dia_vencimiento
+        smallint recordar_mora_cada_dias
+        uuid actualizado_por FK
+        timestamptz actualizado_en
+    }
+    solicitudes_credito {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        uuid cliente_id FK
+        uuid solicitado_por FK
+        jsonb carrito
+        numeric total
+        numeric cuota_inicial
+        smallint numero_cuotas
+        varchar frecuencia
+        date fecha_primer_vencimiento
+        varchar estado
+        uuid resuelto_por FK
+        timestamptz resuelto_en
+        varchar motivo_rechazo
+        uuid venta_id FK, UK
+        timestamptz creado_en
+        timestamptz expira_en
+    }
+    creditos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid venta_id FK, UK
+        uuid cliente_id FK
+        uuid sucursal_id FK
+        uuid solicitud_credito_id FK, UK
+        numeric valor_total
+        numeric cuota_inicial
+        varchar tipo_interes
+        numeric tasa_interes_mensual_pct
+        numeric tasa_efectiva_anual_pct
+        varchar recargo_mora_tipo
+        numeric recargo_mora_valor
+        smallint dias_gracia
+        numeric interes_total
+        numeric recargos_total
+        numeric saldo
+        smallint numero_cuotas
+        varchar frecuencia
+        date fecha_inicio
+        date fecha_vencimiento_final
+        varchar estado
+        uuid responsable_id FK
+        text notas
+        timestamptz creado_en
+    }
+    credito_cuotas {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        smallint numero
+        date fecha_vencimiento
+        numeric valor_capital
+        numeric valor_interes
+        numeric valor_recargos
+        numeric valor_pagado
+        varchar estado
+    }
+    cargos_credito {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        uuid cuota_id FK
+        varchar tipo
+        numeric valor
+        date fecha
+        boolean automatico
+        varchar estado
+        uuid usuario_id FK
+        uuid condonado_por FK
+        varchar motivo
+    }
+    abonos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        varchar numero
+        timestamptz fecha
+        numeric valor
+        varchar metodo_pago
+        varchar referencia
+        uuid sesion_caja_id FK
+        uuid registrado_por FK
+        varchar estado
+        varchar notas
+    }
+    gestiones_cobro {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        timestamptz fecha
+        varchar canal
+        varchar resultado
+        date fecha_promesa_pago
+        numeric valor_promesa
+        varchar nota
+        boolean automatica
+        uuid usuario_id FK
+    }
+    sucursales {
+        uuid id PK
+    }
+    clientes {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    ventas {
+        uuid id PK
+    }
+    sesiones_caja {
+        uuid id PK
+    }
+    sucursales ||--o{ solicitudes_credito : "sucursal_id"
+    clientes ||--o{ solicitudes_credito : "cliente_id"
+    usuarios ||--o{ solicitudes_credito : "solicitado_por"
+    usuarios |o--o{ solicitudes_credito : "resuelto_por"
+    ventas |o--o| solicitudes_credito : "venta_id"
+    ventas ||--o| creditos : "venta_id"
+    clientes ||--o{ creditos : "cliente_id"
+    sucursales ||--o{ creditos : "sucursal_id"
+    solicitudes_credito |o--o| creditos : "solicitud_credito_id"
+    usuarios |o--o{ creditos : "responsable_id"
+    creditos ||--o{ credito_cuotas : "credito_id"
+    creditos ||--o{ cargos_credito : "credito_id"
+    credito_cuotas |o--o{ cargos_credito : "cuota_id"
+    usuarios |o--o{ cargos_credito : "usuario_id"
+    usuarios |o--o{ cargos_credito : "condonado_por"
+    creditos ||--o{ abonos : "credito_id"
+    sesiones_caja |o--o{ abonos : "sesion_caja_id"
+    usuarios ||--o{ abonos : "registrado_por"
+    creditos ||--o{ gestiones_cobro : "credito_id"
+    usuarios |o--o{ gestiones_cobro : "usuario_id"

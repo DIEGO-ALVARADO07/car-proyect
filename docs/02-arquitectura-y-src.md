@@ -1,0 +1,232 @@
+# Arquitectura, stack y estructura del código fuente (src)
+
+**Versión:** 0.1 · **Fecha:** 2026-12-08 · Complementa al [SRS](01-SRS-especificacion-requisitos.md).
+
+> Este documento describe **cómo** se construirá. Todavía no existe código: la estructura `src/` de la sección 4 es la que se creará al iniciar la Fase 0.
+
+---
+
+## 1. Stack tecnológico (actualizado con la vigilancia tecnológica)
+
+| Capa | Tecnología | Versión objetivo | Por qué |
+|---|---|---|---|
+| API | ASP.NET Core Web API (C#) | **.NET 10 LTS** (soporte hasta nov-2028) | Lo dominas; liviano (≈100–200 MB RAM); .NET 9 y .NET 8 salieron de soporte el 10-nov-2026, por eso **no** se usa .NET 9 como decía el plan inicial. |
+| ORM | Entity Framework Core 10 + Npgsql | 10.x | *Named query filters* (nuevo en EF 10): filtro "Tenant" y "SoftDelete" separados. |
+| Base de datos | PostgreSQL | **18** (subir a 19 en 2027) | RLS, JSONB, `uuidv7()`. La 19 salió el 19-nov-2026; se espera a sus primeras versiones menores y a que los proveedores administrados la ofrezcan. |
+| Web | Angular + PrimeNG | **Angular 22** | Standalone components, signals, zoneless. Angular pasó a ciclo de 12 meses: la v23 llega en jun-2027. |
+| Android (iOS después) | Ionic + Capacitor | **Capacitor 8** | Mismo código Angular → Android hoy, iOS después. |
+| Tiempo real | SignalR | incluido en .NET | Notificaciones en la app abierta. |
+| Push | Firebase Cloud Messaging | — | Gratis; Android, web y luego iOS (vía APNs). |
+| WhatsApp | Twilio WhatsApp API | SDK `Twilio` | Cuenta existente del Super Admin. |
+| Trabajos programados | Hangfire (almacenamiento PostgreSQL) | 1.8.x | Recordatorios, cierres diarios, resúmenes, reintentos. |
+| Excel | ClosedXML | — | Licencia MIT. |
+| PDF | QuestPDF | — | Licencia Community gratis para empresas con ingresos < US$1M/año. |
+| Validación | FluentValidation | — | Reglas de entrada por comando. |
+| Logs | Serilog + Seq (o Grafana Cloud free) | — | Logs estructurados. |
+| Errores | Sentry (plan free) | — | Front y back. |
+| Pruebas | xUnit, Testcontainers (PostgreSQL), Playwright | — | Integración con BD real y E2E. |
+| Contenedores / CI | Docker + GitHub Actions | — | Mismo contenedor en local y producción. |
+
+### Hosting inicial (≈ US$15–30/mes)
+| Componente | Opción recomendada |
+|---|---|
+| API (contenedor) | VPS Hetzner/DigitalOcean (2 vCPU, 4 GB) o Railway/Render |
+| PostgreSQL administrado | Neon, Railway o DigitalOcean Managed (backups automáticos) |
+| Web Angular | Cloudflare Pages (gratis, CDN, HTTPS) |
+| Archivos | Cloudflare R2 (sin costo de salida) |
+| Dominio + DNS | Cloudflare |
+
+---
+
+## 2. Vista de arquitectura
+
+```mermaid
+flowchart LR
+    subgraph Clientes
+        W[Web Angular - PC / iOS PWA]
+        A[App Android - Capacitor]
+    end
+    subgraph Nube
+        CF[Cloudflare Pages - archivos web]
+        API[API .NET 10 - monolito modular]
+        HF[Hangfire - trabajos programados]
+        DB[(PostgreSQL 18 + RLS)]
+        R2[(Cloudflare R2 - archivos)]
+    end
+    subgraph Externos
+        FCM[Firebase Cloud Messaging]
+        TW[Twilio WhatsApp]
+    end
+    W -- HTTPS --> CF
+    W -- REST + SignalR --> API
+    A -- REST + SignalR --> API
+    API --> DB
+    API --> R2
+    HF --> DB
+    HF --> FCM
+    HF --> TW
+    FCM -. push .-> A
+    FCM -. web push .-> W
+    TW -. webhook estado .-> API
+```
+
+### 2.1 Monolito modular + Clean Architecture
+- Un solo despliegue (rápido y barato), dividido en **módulos** que equivalen a contextos de negocio: Plataforma, Catálogo, Importación, Proveedores, Inventario, Ventas, Cartera, Caja y Finanzas, Compras, Calendario, Notificaciones, Auditoría.
+- Cada módulo tiene sus capas: **Domain** (reglas), **Application** (casos de uso), **Infrastructure** (EF Core, integraciones) y expone sus endpoints en la API.
+- Los módulos se comunican por **interfaces públicas** o **eventos de dominio internos** (ej. `VentaRegistrada` → Inventario descuenta, Caja registra, Notificaciones avisa). Si un día un módulo necesita escalar aparte, se extrae como servicio.
+
+### 2.2 Multitenancy (aislamiento de empresas)
+1. El `tenant_id` viaja dentro del JWT; un middleware lo pone en `ITenantContext`.
+2. EF Core 10 aplica el **named query filter** `"Tenant"` a toda entidad con `TenantId`.
+3. Al abrir cada transacción, un interceptor de EF ejecuta `SET LOCAL app.tenant_id = '...'` y PostgreSQL aplica **Row Level Security** (script [02_seguridad_rls.sql](database/02_seguridad_rls.sql)).
+4. Pruebas automáticas intentan leer y escribir datos de otra empresa y deben fallar.
+
+### 2.3 Flujo de notificaciones
+```mermaid
+sequenceDiagram
+    participant V as Vendedor (app)
+    participant API as API
+    participant DB as PostgreSQL
+    participant N as Enrutador de notificaciones
+    participant HF as Hangfire
+    participant FCM as FCM
+    participant TW as Twilio
+    V->>API: POST /ventas
+    API->>DB: Guarda venta, kardex, caja (1 transacción)
+    API-->>N: Evento VentaRegistrada
+    N->>DB: Regla del evento + preferencias + notificación in-app
+    N-->>V: SignalR (si el Dueño tiene la app abierta)
+    N->>HF: Encola envío push
+    HF->>FCM: Push al Dueño
+    Note over HF,TW: WhatsApp solo para PAGO_PROXIMO, PAGO_VENCIDO,<br/>DIA_SIN_GANANCIA, RESUMEN_PERIODICO<br/>y recordatorios informativos al cliente
+    HF->>TW: Mensaje con plantilla (si aplica y hay cupo)
+    TW-->>API: Webhook de estado (entregado/leído/fallido)
+```
+
+### 2.4 Trabajos programados (Hangfire)
+| Trabajo | Frecuencia | Qué hace |
+|---|---|---|
+| Vencimiento de solicitudes de crédito | Cada 15 min | Marca como *vencidas* las solicitudes no resueltas y avisa al vendedor |
+| Recargos por mora | Diario | Aplica el recargo configurado a cuotas vencidas fuera de los días de gracia |
+| Recordatorios de pago al cliente | Cada hora (solo L–V 7–19 h y sáb. 8–15 h locales, sin festivos) | Envía los recordatorios informativos programados o los omite con motivo |
+| Cierre diario | Cada hora (evalúa empresas cuya medianoche local pasó) | Calcula `resumenes_diarios`; dispara DIA_SIN_GANANCIA |
+| Ocurrencias de obligaciones | Diario | Genera las próximas ocurrencias recurrentes (90 días adelante) |
+| Recordatorios de pago | Diario 8:00 a. m. local | PAGO_PROXIMO y PAGO_VENCIDO |
+| Mora de cartera | Diario | Marca cuotas/créditos vencidos; CREDITO_VENCIDO |
+| Resumen periódico | Lunes / día 1 del mes | RESUMEN_PERIODICO por WhatsApp |
+| Stock bajo agrupado | Cada X horas | Un solo aviso con todos los productos nuevos bajo mínimo |
+| Reintentos de envío | Automático | Reintento exponencial de push/WhatsApp fallidos |
+
+### 2.5 Correo electrónico
+| Aspecto | Decisión |
+|---|---|
+| Proveedor inicial | **Gmail SMTP** con una cuenta dedicada tipo *no-responder* del Super Admin |
+| Conexión | `smtp.gmail.com`, puerto 587 con STARTTLS (o 465 con SSL) |
+| Autenticación | Verificación en dos pasos activa en la cuenta + **contraseña de aplicación** de 16 caracteres (Google ya no acepta la contraseña normal) |
+| Límite | ~500 destinatarios por día en cuentas personales (dato de fuentes secundarias); suficiente para invitaciones y recuperación de contraseña |
+| Secretos | `Email__SmtpUser` y `Email__SmtpPassword` en *user-secrets* (desarrollo) y variables de entorno (producción). **Nunca** en el repositorio ni en el chat |
+| Código | Interfaz `IEmailSender` + plantillas HTML (invitación, recuperar contraseña, bienvenida, verificación) |
+| Futuro | Cuando exista la empresa y su dominio: proveedor transaccional (Resend, Amazon SES, etc.) con SPF/DKIM/DMARC, sin cambiar el resto del código |
+
+Correos del sistema: invitación de usuario (RF-PLT-17), recuperación de contraseña (RF-PLT-08), bienvenida de empresa nueva (RF-PLT-01) y, opcionalmente, copia del resumen periódico.
+
+---
+
+## 3. Repositorio: monorepo
+
+Front y back se compilan y despliegan **por separado**, pero viven en **un solo repositorio**: un cambio de funcionalidad (API + pantalla) va en un solo commit/PR, el cliente TypeScript se genera desde el OpenAPI del backend y un solo CI despliega solo lo que cambió (filtros por ruta). Cuando haya equipos separados se puede dividir.
+
+---
+
+## 4. Estructura del código fuente (src) propuesta
+
+```
+car-proyect/
+├── backend/
+│   ├── Inventario.slnx                       # Solución (formato nuevo .slnx de .NET 10)
+│   ├── Directory.Build.props                 # net10.0, nullable, advertencias = errores
+│   ├── Directory.Packages.props              # Versiones NuGet centralizadas
+│   ├── src/
+│   │   ├── Api/                              # Host ASP.NET Core
+│   │   │   ├── Program.cs
+│   │   │   ├── Endpoints/                    # Minimal APIs agrupadas por módulo
+│   │   │   ├── Middleware/                   # Tenant, errores, correlación
+│   │   │   ├── Hubs/                         # SignalR (NotificacionesHub)
+│   │   │   └── appsettings*.json             # Sin secretos
+│   │   ├── SharedKernel/                     # Base común
+│   │   │   ├── Domain/                       # Entity, AggregateRoot, ValueObject, DomainEvent
+│   │   │   ├── Application/                  # Result, paginación, ICurrentUser, ITenantContext
+│   │   │   └── Infrastructure/               # DbContext base, interceptores (RLS, auditoría), Outbox
+│   │   ├── Modules/
+│   │   │   ├── Plataforma/                   # Tenants, sucursales, usuarios, roles, permisos, auth
+│   │   │   │   ├── Plataforma.Domain/
+│   │   │   │   ├── Plataforma.Application/
+│   │   │   │   └── Plataforma.Infrastructure/
+│   │   │   ├── Catalogo/                     # Productos, categorías, marcas, compatibilidades
+│   │   │   ├── Importacion/                  # Plantilla, validación, pendientes
+│   │   │   ├── Proveedores/
+│   │   │   ├── Inventario/                   # Kardex, existencias, conteos
+│   │   │   ├── Ventas/                       # Ventas, devoluciones, detalle para facturar
+│   │   │   ├── Cartera/                      # Créditos, cuotas, abonos, gestiones de cobro
+│   │   │   ├── Caja/                         # Cajas, sesiones, movimientos, gastos, resúmenes
+│   │   │   ├── Compras/                      # Faltantes, órdenes, recepciones
+│   │   │   ├── Calendario/                   # Obligaciones y ocurrencias
+│   │   │   ├── Notificaciones/               # Enrutador, FCM, Twilio (detrás de interfaces)
+│   │   │   └── Auditoria/
+│   │   └── Workers/                          # Jobs Hangfire (puede ir en el mismo host al inicio)
+│   └── tests/
+│       ├── Modules.<Modulo>.UnitTests/
+│       ├── IntegrationTests/                 # Testcontainers PostgreSQL + RLS
+│       └── ArchitectureTests/                # Reglas: Domain no depende de Infrastructure, etc.
+├── frontend/
+│   ├── angular.json · capacitor.config.ts · package.json
+│   ├── android/                              # Proyecto nativo generado por Capacitor
+│   └── src/
+│       ├── app/
+│       │   ├── core/                         # Auth, interceptores HTTP, guards, tenant, notificaciones
+│       │   ├── shared/                       # Componentes y pipes comunes (moneda COP, fechas)
+│       │   ├── api/                          # Cliente TypeScript GENERADO desde OpenAPI
+│       │   ├── layout/                       # Shell web y móvil, menú por permisos
+│       │   └── features/
+│       │       ├── super-admin/
+│       │       ├── dashboard/                # Panel del Dueño (flujo de caja, márgenes)
+│       │       ├── catalogo/
+│       │       ├── importacion/              # Plantilla, vista previa, bandeja de pendientes
+│       │       ├── proveedores/
+│       │       ├── inventario/
+│       │       ├── ventas/                   # POS, historial, detalle para facturar
+│       │       ├── cartera/
+│       │       ├── caja/
+│       │       ├── compras/
+│       │       ├── calendario/
+│       │       └── configuracion/            # Usuarios, roles, notificaciones
+│       ├── environments/
+│       └── firebase-messaging-sw.js          # Service worker web push
+├── infra/
+│   ├── docker-compose.yml                    # PostgreSQL, Seq, API local
+│   ├── api.Dockerfile
+│   └── github-workflows/                     # CI: build, test, deploy por ruta
+└── docs/                                     # Esta documentación
+```
+
+### 4.1 Convenciones
+- **Lenguaje ubicuo en español** para el dominio (Venta, Abono, Obligación); términos técnicos en inglés (Repository, Handler).
+- Un caso de uso = un comando o consulta (ej. `RegistrarVentaCommand`, `ObtenerFaltantesQuery`).
+- Endpoints REST versionados: `/api/v1/...`.
+- Dinero como `decimal` en C# y `numeric(14,2)` en BD; nunca `double`.
+- Fechas en UTC en BD; conversión a la zona horaria de la empresa solo en reportes y en la interfaz.
+- IDs UUIDv7 generados en la aplicación (`Guid.CreateVersion7()`).
+
+---
+
+## 5. Hoja de ruta
+
+| Fase | Contenido | Entregable |
+|---|---|---|
+| **0 – Base** | Repo, Docker, CI, auth (JWT + refresh), multitenancy (filtros + RLS), roles y permisos, Super Admin mínimo (crear/suspender empresa) | Empresas aisladas con login |
+| **1 – MVP operativo** | Proveedores con alias, catálogo, **importación Excel + pendientes**, kardex, POS web **contado y crédito**, **cartera** (aprobación del primer crédito, políticas de interés con tope de usura, cuotas, abonos, gestiones), caja (apertura, cierre), detalle para facturar, auditoría | Piloto con el cliente 1 |
+| **2 – Control del dueño** | Faltantes → órdenes → recepción, export Excel, gastos, **panel de flujo de caja y márgenes**, conteos físicos, devoluciones, agenda de cobro y Ley 2300 | El Dueño controla el negocio desde el panel |
+| **3 – Movilidad y alertas** | App **Android**, **calendario de pagos**, notificaciones in-app + **push** + **WhatsApp** (empresario y recordatorios informativos al cliente), trabajos programados | App en Play Store (prueba interna) |
+| **4 – SaaS comercial** | Más plantillas de industria, planes y límites, roles personalizados, onboarding guiado, cobro de suscripción, iOS, 2FA, **modo offline** | Venta a nuevos clientes |
+
+> Opcional: adelantar a la Fase 1 el centro de notificaciones in-app y el aviso de VENTA_REGISTRADA si el Dueño lo quiere desde el piloto.

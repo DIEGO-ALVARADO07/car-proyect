@@ -1,0 +1,27 @@
+# Servicios para DESARROLLO local. No usar estas credenciales en producción.
+# Uso:
+#   Copy-Item infra/.env.example infra/.env
+#   docker compose -f infra/docker-compose.yml up -d
+name: inventario
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: inventario-postgres
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Bogota
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Desde la imagen 18 los datos viven en /var/lib/postgresql/<versión>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

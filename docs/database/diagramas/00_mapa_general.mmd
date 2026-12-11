@@ -1,0 +1,191 @@
+flowchart LR
+    subgraph m0["Plataforma y seguridad"]
+        direction TB
+        planes["planes"]
+        plantillas_industria["plantillas_industria"]
+        tenants["tenants"]
+        sucursales["sucursales"]
+        usuarios["usuarios"]
+        roles["roles"]
+        permisos["permisos"]
+        rol_permisos["rol_permisos"]
+        usuario_roles["usuario_roles"]
+        usuario_sucursales["usuario_sucursales"]
+        refresh_tokens["refresh_tokens"]
+        consecutivos["consecutivos"]
+        festivos["festivos"]
+        tasas_usura["tasas_usura"]
+    end
+    style m0 fill:#dbeafe,stroke:#94a3b8,stroke-width:1px
+    subgraph m1["Catálogo"]
+        direction TB
+        categorias["categorias"]
+        marcas["marcas"]
+        productos["productos"]
+        compatibilidades_producto["compatibilidades_producto"]
+        producto_imagenes["producto_imagenes"]
+        historial_precios["historial_precios"]
+    end
+    style m1 fill:#dcfce7,stroke:#94a3b8,stroke-width:1px
+    subgraph m2["Proveedores"]
+        direction TB
+        proveedores["proveedores"]
+        producto_proveedores["producto_proveedores"]
+    end
+    style m2 fill:#fef3c7,stroke:#94a3b8,stroke-width:1px
+    subgraph m3["Importación de inventario"]
+        direction TB
+        importaciones_inventario["importaciones_inventario"]
+        importacion_filas["importacion_filas"]
+    end
+    style m3 fill:#fce7f3,stroke:#94a3b8,stroke-width:1px
+    subgraph m4["Inventario"]
+        direction TB
+        existencias["existencias"]
+        movimientos_inventario["movimientos_inventario"]
+        conteos_inventario["conteos_inventario"]
+        conteo_detalles["conteo_detalles"]
+    end
+    style m4 fill:#e0e7ff,stroke:#94a3b8,stroke-width:1px
+    subgraph m5["Caja y finanzas"]
+        direction TB
+        cajas["cajas"]
+        sesiones_caja["sesiones_caja"]
+        categorias_gasto["categorias_gasto"]
+        gastos["gastos"]
+        movimientos_caja["movimientos_caja"]
+        resumenes_diarios["resumenes_diarios"]
+    end
+    style m5 fill:#ccfbf1,stroke:#94a3b8,stroke-width:1px
+    subgraph m6["Clientes y ventas"]
+        direction TB
+        clientes["clientes"]
+        ventas["ventas"]
+        venta_detalles["venta_detalles"]
+        venta_pagos["venta_pagos"]
+        devoluciones["devoluciones"]
+        devolucion_detalles["devolucion_detalles"]
+    end
+    style m6 fill:#ffedd5,stroke:#94a3b8,stroke-width:1px
+    subgraph m7["Cartera (ventas a crédito)"]
+        direction TB
+        politicas_credito["politicas_credito"]
+        solicitudes_credito["solicitudes_credito"]
+        creditos["creditos"]
+        credito_cuotas["credito_cuotas"]
+        cargos_credito["cargos_credito"]
+        abonos["abonos"]
+        gestiones_cobro["gestiones_cobro"]
+    end
+    style m7 fill:#f3e8ff,stroke:#94a3b8,stroke-width:1px
+    subgraph m8["Compras y pedidos"]
+        direction TB
+        ordenes_compra["ordenes_compra"]
+        orden_compra_detalles["orden_compra_detalles"]
+        recepciones["recepciones"]
+        recepcion_detalles["recepcion_detalles"]
+    end
+    style m8 fill:#e2e8f0,stroke:#94a3b8,stroke-width:1px
+    subgraph m9["Calendario de pagos"]
+        direction TB
+        obligaciones["obligaciones"]
+        obligacion_pagos["obligacion_pagos"]
+    end
+    style m9 fill:#fee2e2,stroke:#94a3b8,stroke-width:1px
+    subgraph m10["Notificaciones"]
+        direction TB
+        eventos_notificacion["eventos_notificacion"]
+        plantillas_whatsapp["plantillas_whatsapp"]
+        recordatorios_cobro["recordatorios_cobro"]
+        reglas_notificacion["reglas_notificacion"]
+        preferencias_notificacion["preferencias_notificacion"]
+        dispositivos_usuario["dispositivos_usuario"]
+        notificaciones["notificaciones"]
+        envios_notificacion["envios_notificacion"]
+        uso_whatsapp_mensual["uso_whatsapp_mensual"]
+    end
+    style m10 fill:#ecfccb,stroke:#94a3b8,stroke-width:1px
+    subgraph m11["Auditoría"]
+        direction TB
+        auditoria["auditoria"]
+    end
+    style m11 fill:#cffafe,stroke:#94a3b8,stroke-width:1px
+    planes --> tenants
+    plantillas_industria --> tenants
+    roles --> rol_permisos
+    permisos --> rol_permisos
+    roles --> usuario_roles
+    sucursales --> usuario_sucursales
+    usuarios --> refresh_tokens
+    categorias --> productos
+    marcas --> productos
+    productos --> compatibilidades_producto
+    productos --> producto_imagenes
+    productos --> historial_precios
+    productos --> producto_proveedores
+    proveedores --> producto_proveedores
+    importaciones_inventario --> importacion_filas
+    productos --> importacion_filas
+    productos --> existencias
+    sucursales --> existencias
+    productos --> movimientos_inventario
+    conteos_inventario --> conteo_detalles
+    productos --> conteo_detalles
+    movimientos_inventario --> conteo_detalles
+    sucursales --> cajas
+    cajas --> sesiones_caja
+    categorias_gasto --> gastos
+    sesiones_caja --> gastos
+    sesiones_caja --> movimientos_caja
+    usuarios --> clientes
+    clientes --> ventas
+    usuarios --> ventas
+    sesiones_caja --> ventas
+    ventas --> venta_detalles
+    productos --> venta_detalles
+    ventas --> venta_pagos
+    ventas --> devoluciones
+    sesiones_caja --> devoluciones
+    devoluciones --> devolucion_detalles
+    venta_detalles --> devolucion_detalles
+    clientes --> solicitudes_credito
+    usuarios --> solicitudes_credito
+    ventas --> solicitudes_credito
+    ventas --> creditos
+    clientes --> creditos
+    solicitudes_credito --> creditos
+    creditos --> credito_cuotas
+    creditos --> cargos_credito
+    credito_cuotas --> cargos_credito
+    usuarios --> cargos_credito
+    creditos --> abonos
+    sesiones_caja --> abonos
+    creditos --> gestiones_cobro
+    proveedores --> ordenes_compra
+    ordenes_compra --> orden_compra_detalles
+    productos --> orden_compra_detalles
+    ordenes_compra --> recepciones
+    proveedores --> recepciones
+    recepciones --> recepcion_detalles
+    orden_compra_detalles --> recepcion_detalles
+    productos --> recepcion_detalles
+    categorias_gasto --> obligaciones
+    proveedores --> obligaciones
+    recepciones --> obligaciones
+    obligaciones --> obligacion_pagos
+    gastos --> obligacion_pagos
+    eventos_notificacion --> plantillas_whatsapp
+    creditos --> recordatorios_cobro
+    credito_cuotas --> recordatorios_cobro
+    clientes --> recordatorios_cobro
+    plantillas_whatsapp --> recordatorios_cobro
+    gestiones_cobro --> recordatorios_cobro
+    eventos_notificacion --> reglas_notificacion
+    usuarios --> preferencias_notificacion
+    eventos_notificacion --> preferencias_notificacion
+    usuarios --> dispositivos_usuario
+    usuarios --> notificaciones
+    eventos_notificacion --> notificaciones
+    notificaciones --> envios_notificacion
+    dispositivos_usuario --> envios_notificacion
+    classDef default fill:#ffffff,stroke:#475569,color:#0f172a

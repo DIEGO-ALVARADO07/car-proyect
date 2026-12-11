@@ -1,0 +1,34 @@
+erDiagram
+    proveedores {
+        uuid id PK
+        uuid tenant_id FK
+        varchar codigo
+        varchar nombre
+        varchar nit
+        varchar contacto_nombre
+        varchar telefono
+        varchar whatsapp
+        varchar email
+        varchar direccion
+        varchar ciudad
+        integer dias_credito
+        text notas
+        boolean activo
+        timestamptz creado_en
+        timestamptz eliminado_en
+    }
+    producto_proveedores {
+        uuid id PK
+        uuid tenant_id FK
+        uuid producto_id FK
+        uuid proveedor_id FK
+        varchar referencia_proveedor
+        numeric costo
+        boolean es_principal
+        integer tiempo_entrega_dias
+    }
+    productos {
+        uuid id PK
+    }
+    productos ||--o{ producto_proveedores : "producto_id"
+    proveedores ||--o{ producto_proveedores : "proveedor_id"

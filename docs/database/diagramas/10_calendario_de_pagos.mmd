@@ -1,0 +1,59 @@
+erDiagram
+    obligaciones {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        varchar nombre
+        varchar descripcion
+        uuid categoria_gasto_id FK
+        uuid proveedor_id FK
+        uuid recepcion_id FK
+        numeric monto_estimado
+        varchar tipo
+        varchar frecuencia
+        smallint dia_vencimiento
+        date fecha_inicio
+        date fecha_fin
+        smallint dias_aviso
+        boolean notificar_whatsapp
+        boolean activa
+        uuid creado_por FK
+        timestamptz creado_en
+    }
+    obligacion_pagos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid obligacion_id FK
+        date fecha_vencimiento
+        numeric monto
+        varchar estado
+        date pagado_en
+        numeric monto_pagado
+        uuid gasto_id FK, UK
+        uuid actualizado_por FK
+    }
+    sucursales {
+        uuid id PK
+    }
+    categorias_gasto {
+        uuid id PK
+    }
+    proveedores {
+        uuid id PK
+    }
+    recepciones {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    gastos {
+        uuid id PK
+    }
+    sucursales |o--o{ obligaciones : "sucursal_id"
+    categorias_gasto ||--o{ obligaciones : "categoria_gasto_id"
+    proveedores |o--o{ obligaciones : "proveedor_id"
+    recepciones |o--o{ obligaciones : "recepcion_id"
+    usuarios ||--o{ obligaciones : "creado_por"
+    obligaciones ||--o{ obligacion_pagos : "obligacion_id"
+    gastos |o--o| obligacion_pagos : "gasto_id"

@@ -1,0 +1,41 @@
+erDiagram
+    importaciones_inventario {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        uuid usuario_id FK
+        varchar nombre_archivo
+        varchar url_archivo
+        varchar estado
+        integer total_filas
+        integer filas_ok
+        integer filas_pendientes
+        integer filas_duplicadas
+        integer filas_error
+        timestamptz creado_en
+        timestamptz procesada_en
+    }
+    importacion_filas {
+        uuid id PK
+        uuid tenant_id FK
+        uuid importacion_id FK
+        integer numero_fila
+        jsonb datos_originales
+        varchar resultado
+        jsonb errores
+        varchar accion_duplicado
+        uuid producto_id FK
+    }
+    sucursales {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    productos {
+        uuid id PK
+    }
+    sucursales ||--o{ importaciones_inventario : "sucursal_id"
+    usuarios ||--o{ importaciones_inventario : "usuario_id"
+    importaciones_inventario ||--o{ importacion_filas : "importacion_id"
+    productos |o--o{ importacion_filas : "producto_id"

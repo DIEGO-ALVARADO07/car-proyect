@@ -1,0 +1,192 @@
+# Modelo de datos (MER)
+
+**Versión:** 0.2 · **Fecha:** 2026-12-08 · **Motor:** PostgreSQL 18 · **Tablas:** 63 en 12 módulos
+
+> v0.2: políticas de crédito (intereses y recargos), aprobación del primer crédito, cargos por mora, recordatorios informativos al cliente, festivos y tasa de usura.
+
+## 1. Archivos
+
+| Archivo | Para qué |
+|---|---|
+| [database/01_schema.sql](database/01_schema.sql) | **Script principal**: tablas, llaves, restricciones e índices. Es el que se importa en otras herramientas para graficar. |
+| [database/02_seguridad_rls.sql](database/02_seguridad_rls.sql) | Row Level Security, rol de la aplicación y función de login (solo PostgreSQL). |
+| [database/03_datos_iniciales.sql](database/03_datos_iniciales.sql) | Planes, plantillas de industria, permisos, roles base y eventos de notificación. |
+| [database/diagramas/](database/diagramas/) | Imágenes PNG y SVG de cada diagrama, y su fuente Mermaid (`.mmd`). |
+
+### Cómo graficarlo en otra herramienta
+| Herramienta | Pasos |
+|---|---|
+| **dbdiagram.io** | *Import* → *PostgreSQL* → pegar `01_schema.sql`. |
+| **DBeaver** | Ejecutar `01_schema.sql` en una BD PostgreSQL → clic derecho en el esquema → *View Diagram*. |
+| **pgModeler** | *Import* desde una BD donde se ejecutó el script. |
+| **DataGrip** | Ejecutar el script → clic derecho en el esquema → *Diagrams* → *Show Diagram*. |
+| **draw.io** | *Arrange* → *Insert* → *Advanced* → *SQL* (importa las tablas; las relaciones se dibujan a mano). |
+| **GitHub / VS Code** | Los archivos `.mmd` y los bloques `mermaid` se ven como diagrama directamente. |
+
+El script usa solo SQL estándar en las tablas (tipos comunes, `CHECK` en lugar de `ENUM`, llaves en línea) para que los importadores lo entiendan. Lo específico de PostgreSQL está en los scripts 02 y 03.
+
+---
+
+## 2. Mapa general
+
+![Mapa general de entidades por módulo](database/diagramas/00_mapa_general.png)
+
+Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que se lea, se omiten `tenant_id`, `sucursal_id` y las columnas de auditoría que apuntan a `usuarios` (están en casi todas las tablas). El detalle de cada módulo con columnas y cardinalidad está abajo.
+
+**Notación de los diagramas de módulo (pata de gallo):** `||` uno y solo uno · `|o` cero o uno · `o{` cero o muchos · `o|` cero o uno (relación 1 a 1).
+
+---
+
+## 3. Módulos
+
+### 3.1 Plataforma y seguridad
+![Plataforma](database/diagramas/01_plataforma_y_seguridad.png)
+
+| Tabla | Propósito |
+|---|---|
+| `planes` | Planes del SaaS y sus límites (usuarios, sucursales, productos, WhatsApp/mes) y *feature flags*. |
+| `plantillas_industria` | Atributos extra del producto según el tipo de negocio. Es lo que hace genérico al sistema. |
+| `tenants` | Cada empresa cliente. |
+| `sucursales` | Puntos de venta/bodegas. El cliente 1 tiene una, pero el modelo admite varias. |
+| `usuarios` | Usuarios. `tenant_id` nulo solo para el Super Admin. Incluye % de descuento máximo y horario de silencio. |
+| `roles`, `permisos`, `rol_permisos`, `usuario_roles` | Autorización por permisos. Roles base (DUEÑO, VENDEDOR) con `tenant_id` nulo. |
+| `usuario_sucursales` | En qué sucursales opera cada usuario. |
+| `refresh_tokens` | Sesiones renovables y revocables. |
+| `consecutivos` | Numeración legible por empresa y sucursal (V-000123, OC-000045). |
+| `festivos` | Catálogo global de festivos (lo carga el Super Admin). Evita recordatorios de cobro en festivos. |
+| `tasas_usura` | Tope legal mensual certificado por la Superfinanciera. Se usa para validar las tasas de interés de cada empresa. |
+
+### 3.2 Catálogo
+![Catálogo](database/diagramas/02_catalogo.png)
+
+| Tabla | Propósito |
+|---|---|
+| `productos` | Producto con `estado` (activo / **pendiente** / inactivo), `campos_faltantes` y `atributos` (JSONB según la plantilla). |
+| `categorias` | Jerárquica (categoría padre). |
+| `marcas` | Marca del repuesto/producto. |
+| `compatibilidades_producto` | Vehículos compatibles (marca, línea, años, motor). Solo si la plantilla lo usa. |
+| `producto_imagenes` | Fotos. |
+| `historial_precios` | Cada cambio de precio o costo, con origen y usuario. |
+
+### 3.3 Proveedores
+![Proveedores](database/diagramas/03_proveedores.png)
+
+| Tabla | Propósito |
+|---|---|
+| `proveedores` | Con `codigo` (alias) opcional y único por empresa. |
+| `producto_proveedores` | Proveedor principal + alternos por producto, con costo y referencia del proveedor. Índice único parcial: un solo principal por producto. |
+
+### 3.4 Importación de inventario
+![Importación](database/diagramas/04_importacion_de_inventario.png)
+
+| Tabla | Propósito |
+|---|---|
+| `importaciones_inventario` | Cada archivo subido, con contadores (ok, pendientes, duplicadas, error). |
+| `importacion_filas` | Cada fila del Excel con sus datos originales, resultado, errores y el producto creado o actualizado. Garantiza que **ninguna fila se pierde**. |
+
+### 3.5 Inventario
+![Inventario](database/diagramas/05_inventario.png)
+
+| Tabla | Propósito |
+|---|---|
+| `movimientos_inventario` | **Kardex**: fuente de verdad del stock; solo inserción. |
+| `existencias` | Stock actual por producto y sucursal (caché del kardex para consultas rápidas). |
+| `conteos_inventario`, `conteo_detalles` | Conteos físicos; al aprobar, cada diferencia genera un movimiento de ajuste. |
+
+### 3.6 Caja y finanzas
+![Caja y finanzas](database/diagramas/06_caja_y_finanzas.png)
+
+| Tabla | Propósito |
+|---|---|
+| `cajas` | Cajas físicas por sucursal. |
+| `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia. Índice único: una sola sesión abierta por caja. |
+| `movimientos_caja` | Libro de caja (ventas, abonos, gastos, retiros). Solo **registra**; la app no procesa pagos. |
+| `categorias_gasto`, `gastos` | Gastos del negocio, con soporte. |
+| `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. Alimenta el panel y el aviso de día sin ganancia. |
+
+### 3.7 Clientes y ventas
+![Clientes y ventas](database/diagramas/07_clientes_y_ventas.png)
+
+| Tabla | Propósito |
+|---|---|
+| `clientes` | **Registro, no usuario** (no inicia sesión). Autorización de datos (Ley 1581), canal autorizado de cobro (Ley 2300), cupo y `credito_habilitado` (quién y cuándo lo aprobó). |
+| `ventas` | `tipo_venta` contado/crédito, `costo_total` congelado, `estado_facturacion` y `numero_factura_externa`. `CHECK`: crédito exige cliente. |
+| `venta_detalles` | Copia de referencia, descripción, precio y costo del momento. |
+| `venta_pagos` | Métodos de pago de la venta (puede ser mixto). |
+| `devoluciones`, `devolucion_detalles` | Devoluciones parciales o totales, con o sin reingreso al stock. |
+
+### 3.8 Cartera (ventas a crédito)
+![Cartera](database/diagramas/08_cartera_ventas_a_credito.png)
+
+| Tabla | Propósito |
+|---|---|
+| `politicas_credito` | Una por empresa: aprobación del primer crédito, bloqueo por mora, tipo y tasa de interés, recargo por mora, días de gracia y recordatorios. La define el Dueño. |
+| `solicitudes_credito` | Primer crédito de un cliente pendiente de aprobación: guarda el carrito y el plan; al aprobarse genera la venta (1 a 1). |
+| `creditos` | Uno por venta a crédito (1 a 1 con `ventas`): valor, cuota inicial, **copia de las condiciones** (tasa, recargo, gracia), intereses y recargos totales, saldo, estado y responsable. |
+| `credito_cuotas` | Plan de pagos con capital, interés y recargos por cuota. |
+| `cargos_credito` | Recargos por mora aplicados (automáticos o manuales), con opción de condonar. |
+| `abonos` | Pagos registrados; si son en efectivo quedan ligados a la sesión de caja. |
+| `gestiones_cobro` | Bitácora de seguimiento: canal, resultado y promesa de pago. `automatica` marca los recordatorios enviados por el sistema. |
+
+La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio informativo al cliente y se enlaza 1 a 1 con su gestión de cobro automática.
+
+### 3.9 Compras y pedidos
+![Compras](database/diagramas/09_compras_y_pedidos.png)
+
+| Tabla | Propósito |
+|---|---|
+| `ordenes_compra`, `orden_compra_detalles` | Pedido a un proveedor (generado desde faltantes). |
+| `recepciones`, `recepcion_detalles` | Entrada de mercancía, total o parcial, con o sin orden. |
+
+*Faltantes* no es una tabla: es una consulta sobre `existencias` ≤ `productos.stock_minimo`, unida con `producto_proveedores`.
+
+### 3.10 Calendario de pagos
+![Calendario](database/diagramas/10_calendario_de_pagos.png)
+
+| Tabla | Propósito |
+|---|---|
+| `obligaciones` | Pago único o recurrente del negocio; puede venir de una compra a crédito (`recepcion_id`). |
+| `obligacion_pagos` | Cada ocurrencia en el calendario; al pagarla se crea el `gasto` (relación 1 a 1). |
+
+### 3.11 Notificaciones
+![Notificaciones](database/diagramas/11_notificaciones.png)
+
+| Tabla | Propósito |
+|---|---|
+| `eventos_notificacion` | Catálogo global de eventos con canales por defecto. |
+| `reglas_notificacion` | Configuración por empresa (canales y parámetros como el umbral de margen). |
+| `preferencias_notificacion` | Lo que cada usuario quiere recibir. |
+| `plantillas_whatsapp` | Plantillas aprobadas en Twilio (Content SID). |
+| `dispositivos_usuario` | Tokens FCM por celular o navegador. |
+| `notificaciones` | Centro in-app (campanita). |
+| `envios_notificacion` | Cada envío push/WhatsApp a usuarios: estado, intentos, costo. |
+| `recordatorios_cobro` | Recordatorio informativo de pago al **cliente final** por WhatsApp: programado, enviado u omitido (con motivo: sin autorización, fuera de horario, festivo, ya contactado esa semana, tope de WhatsApp). |
+| `uso_whatsapp_mensual` | Contador para el tope mensual del plan (avisos al empresario + recordatorios a clientes). |
+
+### 3.12 Auditoría
+![Auditoría](database/diagramas/12_auditoria.png)
+
+`auditoria`: quién hizo qué, cuándo, desde qué IP, con valores antes/después; `impersonado_por` marca las acciones del Super Admin en modo soporte.
+
+---
+
+## 4. Decisiones de diseño
+
+| Decisión | Motivo |
+|---|---|
+| `tenant_id` en **todas** las tablas de negocio (incluso en las de detalle) | Permite aplicar RLS tabla por tabla sin joins y facilita mover una empresa a su propia BD en el futuro. |
+| UUIDv7 generados por la app | Ordenables en el tiempo (buen rendimiento de índices), sin colisiones entre empresas y sin depender del motor. |
+| Kardex inmutable + `existencias` como caché | Trazabilidad total; el stock se puede reconstruir siempre. |
+| Copia de precio y **costo** en `venta_detalles` | El margen histórico no cambia si después se modifica el producto. |
+| Venta y crédito separados (1 a 1) | La venta es el hecho comercial; el crédito es la deuda con su propio ciclo de vida (cuotas, abonos, mora). |
+| `movimientos_caja` separado de ventas | La caja refleja **dinero** (contado, cuota inicial, abonos); las ventas reflejan **negocio** (incluye crédito). Así se distingue utilidad de flujo de efectivo. |
+| `CHECK` en vez de `ENUM` | Portabilidad a otras herramientas y cambios sin migraciones complejas. |
+| JSONB para atributos por industria | Un mismo esquema sirve a repuestos, ferreterías, farmacias, etc. |
+| Borrado lógico (`eliminado_en`) en maestros, anulación en documentos | No se pierde historia ni se rompen referencias. |
+| `resumenes_diarios` precalculado | Panel rápido y base del aviso "día sin ganancia". |
+| Condiciones del crédito copiadas desde `politicas_credito` | Si el Dueño cambia su política, los créditos ya otorgados no cambian. |
+| Solicitud de crédito separada de la venta | El stock y la caja no se tocan hasta que el Dueño aprueba; si rechaza, no queda una venta anulada "basura". |
+
+## 5. Pendiente de validar
+- El script se revisó manualmente, pero **todavía no se ejecutó en una base de datos** (Docker no estaba en ejecución). Se ejecutará al iniciar la Fase 0 con Testcontainers.
+- Índices adicionales se definirán con datos reales (ej. búsqueda por trigramas `pg_trgm` para tolerancia a errores de tipeo).

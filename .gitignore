@@ -1,0 +1,49 @@
+# ---------- Secretos y configuración local (NUNCA subir) ----------
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+secrets.json
+appsettings.*.local.json
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+
+# ---------- .NET ----------
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+.vs/
+TestResults/
+coverage/
+*.coverage
+*.trx
+artifacts/
+
+# ---------- Node / Angular / Capacitor ----------
+node_modules/
+dist/
+.angular/
+.nx/
+www/
+npm-debug.log*
+yarn-error.log*
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/ios/App/Pods/
+
+# ---------- IDEs y sistema ----------
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Datos locales ----------
+infra/data/
+*.log

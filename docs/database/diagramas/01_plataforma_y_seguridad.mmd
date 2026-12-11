@@ -1,0 +1,144 @@
+erDiagram
+    planes {
+        uuid id PK
+        varchar codigo UK
+        varchar nombre
+        numeric precio_mensual
+        integer max_usuarios
+        integer max_sucursales
+        integer max_productos
+        integer max_whatsapp_mes
+        jsonb caracteristicas
+        boolean activo
+        timestamptz creado_en
+    }
+    plantillas_industria {
+        uuid id PK
+        varchar codigo UK
+        varchar nombre
+        text descripcion
+        jsonb esquema_atributos
+        boolean usa_compatibilidad
+        boolean activa
+        timestamptz creado_en
+    }
+    tenants {
+        uuid id PK
+        varchar nombre_comercial
+        varchar razon_social
+        varchar nit
+        uuid plan_id FK
+        uuid plantilla_industria_id FK
+        varchar estado
+        varchar email_contacto
+        varchar telefono_contacto
+        varchar zona_horaria
+        char moneda
+        date fecha_vencimiento_plan
+        jsonb configuracion
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    sucursales {
+        uuid id PK
+        uuid tenant_id FK
+        varchar nombre
+        varchar direccion
+        varchar ciudad
+        varchar telefono
+        boolean es_principal
+        boolean activa
+        timestamptz creado_en
+    }
+    usuarios {
+        uuid id PK
+        uuid tenant_id FK
+        varchar nombre
+        varchar email UK
+        varchar telefono
+        varchar whatsapp
+        varchar password_hash
+        boolean es_super_admin
+        numeric descuento_maximo_pct
+        time silencio_desde
+        time silencio_hasta
+        varchar estado
+        integer intentos_fallidos
+        timestamptz ultimo_acceso
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+    roles {
+        uuid id PK
+        uuid tenant_id FK
+        varchar codigo
+        varchar nombre
+        text descripcion
+        boolean es_sistema
+        timestamptz creado_en
+    }
+    permisos {
+        uuid id PK
+        varchar codigo UK
+        varchar modulo
+        varchar descripcion
+    }
+    rol_permisos {
+        uuid rol_id PK, FK
+        uuid permiso_id PK, FK
+    }
+    usuario_roles {
+        uuid usuario_id PK, FK
+        uuid rol_id PK, FK
+    }
+    usuario_sucursales {
+        uuid usuario_id PK, FK
+        uuid sucursal_id PK, FK
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid usuario_id FK
+        varchar token_hash UK
+        timestamptz expira_en
+        timestamptz revocado_en
+        uuid reemplazado_por_id FK
+        varchar ip
+        varchar user_agent
+        timestamptz creado_en
+    }
+    consecutivos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        varchar tipo_documento
+        varchar prefijo
+        bigint siguiente_numero
+    }
+    festivos {
+        date fecha PK
+        char pais PK
+        varchar nombre
+    }
+    tasas_usura {
+        uuid id PK
+        varchar modalidad
+        date vigencia_desde
+        date vigencia_hasta
+        numeric tasa_efectiva_anual_pct
+        varchar fuente
+    }
+    planes ||--o{ tenants : "plan_id"
+    plantillas_industria ||--o{ tenants : "plantilla_industria_id"
+    tenants ||--o{ sucursales : "tenant_id"
+    tenants |o--o{ usuarios : "tenant_id"
+    tenants |o--o{ roles : "tenant_id"
+    roles ||--o{ rol_permisos : "rol_id"
+    permisos ||--o{ rol_permisos : "permiso_id"
+    usuarios ||--o{ usuario_roles : "usuario_id"
+    roles ||--o{ usuario_roles : "rol_id"
+    usuarios ||--o{ usuario_sucursales : "usuario_id"
+    sucursales ||--o{ usuario_sucursales : "sucursal_id"
+    usuarios ||--o{ refresh_tokens : "usuario_id"
+    refresh_tokens |o--o{ refresh_tokens : "reemplazado_por_id"
+    tenants ||--o{ consecutivos : "tenant_id"
+    sucursales |o--o{ consecutivos : "sucursal_id"

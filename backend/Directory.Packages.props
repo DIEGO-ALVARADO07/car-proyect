@@ -1,0 +1,9 @@
+<Project>
+  <!-- Versiones de paquetes NuGet centralizadas: cada .csproj referencia el paquete sin versión -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+</Project>

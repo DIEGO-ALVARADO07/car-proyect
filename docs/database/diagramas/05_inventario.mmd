@@ -1,0 +1,72 @@
+erDiagram
+    existencias {
+        uuid id PK
+        uuid tenant_id FK
+        uuid producto_id FK
+        uuid sucursal_id FK
+        numeric cantidad
+        timestamptz actualizado_en
+    }
+    movimientos_inventario {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        uuid producto_id FK
+        varchar tipo
+        numeric cantidad
+        numeric costo_unitario
+        numeric saldo_resultante
+        varchar documento_tipo
+        uuid documento_id
+        varchar motivo
+        uuid usuario_id FK
+        timestamptz fecha
+    }
+    conteos_inventario {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        varchar numero
+        varchar nombre
+        varchar alcance
+        jsonb filtro
+        varchar estado
+        uuid creado_por FK
+        uuid asignado_a FK
+        uuid aprobado_por FK
+        timestamptz creado_en
+        timestamptz aprobado_en
+    }
+    conteo_detalles {
+        uuid id PK
+        uuid tenant_id FK
+        uuid conteo_id FK
+        uuid producto_id FK
+        numeric cantidad_sistema
+        numeric cantidad_contada
+        uuid contado_por FK
+        timestamptz contado_en
+        uuid movimiento_ajuste_id FK
+    }
+    productos {
+        uuid id PK
+    }
+    sucursales {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    productos ||--o{ existencias : "producto_id"
+    sucursales ||--o{ existencias : "sucursal_id"
+    sucursales ||--o{ movimientos_inventario : "sucursal_id"
+    productos ||--o{ movimientos_inventario : "producto_id"
+    usuarios ||--o{ movimientos_inventario : "usuario_id"
+    sucursales ||--o{ conteos_inventario : "sucursal_id"
+    usuarios ||--o{ conteos_inventario : "creado_por"
+    usuarios |o--o{ conteos_inventario : "asignado_a"
+    usuarios |o--o{ conteos_inventario : "aprobado_por"
+    conteos_inventario ||--o{ conteo_detalles : "conteo_id"
+    productos ||--o{ conteo_detalles : "producto_id"
+    usuarios |o--o{ conteo_detalles : "contado_por"
+    movimientos_inventario |o--o{ conteo_detalles : "movimiento_ajuste_id"

@@ -1,0 +1,89 @@
+erDiagram
+    cajas {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        varchar nombre
+        boolean activa
+    }
+    sesiones_caja {
+        uuid id PK
+        uuid tenant_id FK
+        uuid caja_id FK
+        uuid usuario_id FK
+        timestamptz abierta_en
+        numeric monto_apertura
+        timestamptz cerrada_en
+        numeric efectivo_esperado
+        numeric efectivo_contado
+        numeric diferencia
+        varchar justificacion
+        varchar estado
+    }
+    categorias_gasto {
+        uuid id PK
+        uuid tenant_id FK
+        varchar nombre
+        boolean activa
+    }
+    gastos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        uuid categoria_gasto_id FK
+        uuid sesion_caja_id FK
+        varchar descripcion
+        numeric valor
+        varchar metodo_pago
+        date fecha
+        varchar soporte_url
+        uuid registrado_por FK
+        varchar estado
+        timestamptz creado_en
+    }
+    movimientos_caja {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sesion_caja_id FK
+        varchar tipo
+        varchar metodo_pago
+        numeric valor
+        varchar documento_tipo
+        uuid documento_id
+        varchar descripcion
+        uuid usuario_id FK
+        timestamptz fecha
+    }
+    resumenes_diarios {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        date fecha
+        integer numero_ventas
+        numeric ventas_contado
+        numeric ventas_credito
+        numeric total_ventas
+        numeric costo_ventas
+        numeric margen_bruto
+        numeric total_gastos
+        numeric utilidad
+        numeric abonos_recibidos
+        numeric flujo_efectivo_neto
+        timestamptz calculado_en
+    }
+    sucursales {
+        uuid id PK
+    }
+    usuarios {
+        uuid id PK
+    }
+    sucursales ||--o{ cajas : "sucursal_id"
+    cajas ||--o{ sesiones_caja : "caja_id"
+    usuarios ||--o{ sesiones_caja : "usuario_id"
+    sucursales ||--o{ gastos : "sucursal_id"
+    categorias_gasto ||--o{ gastos : "categoria_gasto_id"
+    sesiones_caja |o--o{ gastos : "sesion_caja_id"
+    usuarios ||--o{ gastos : "registrado_por"
+    sesiones_caja ||--o{ movimientos_caja : "sesion_caja_id"
+    usuarios ||--o{ movimientos_caja : "usuario_id"
+    sucursales ||--o{ resumenes_diarios : "sucursal_id"

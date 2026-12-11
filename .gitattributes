@@ -1,0 +1,16 @@
+# Normaliza finales de línea: LF en el repositorio, el checkout decide según el sistema
+* text=auto eol=lf
+
+# Archivos de Windows que necesitan CRLF
+*.sln     text eol=crlf
+*.ps1     text eol=crlf
+*.cmd     text eol=crlf
+*.bat     text eol=crlf
+
+# Binarios
+*.png     binary
+*.jpg     binary
+*.xlsx    binary
+*.pdf     binary
+*.ico     binary
+*.jar     binary

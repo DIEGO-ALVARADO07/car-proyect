@@ -1,0 +1,78 @@
+erDiagram
+    categorias {
+        uuid id PK
+        uuid tenant_id FK
+        uuid categoria_padre_id FK
+        varchar nombre
+        boolean activa
+        timestamptz eliminado_en
+    }
+    marcas {
+        uuid id PK
+        uuid tenant_id FK
+        varchar nombre
+        timestamptz eliminado_en
+    }
+    productos {
+        uuid id PK
+        uuid tenant_id FK
+        varchar referencia
+        varchar nombre
+        text descripcion
+        uuid categoria_id FK
+        uuid marca_id FK
+        varchar unidad_medida
+        numeric costo_promedio
+        numeric precio_venta
+        numeric stock_minimo
+        numeric stock_maximo
+        varchar ubicacion
+        jsonb atributos
+        varchar estado
+        text_arr campos_faltantes
+        uuid creado_por FK
+        timestamptz creado_en
+        timestamptz actualizado_en
+        timestamptz eliminado_en
+    }
+    compatibilidades_producto {
+        uuid id PK
+        uuid tenant_id FK
+        uuid producto_id FK
+        varchar marca_vehiculo
+        varchar linea_modelo
+        smallint anio_desde
+        smallint anio_hasta
+        varchar motor
+        varchar nota
+    }
+    producto_imagenes {
+        uuid id PK
+        uuid tenant_id FK
+        uuid producto_id FK
+        varchar url
+        smallint orden
+    }
+    historial_precios {
+        uuid id PK
+        uuid tenant_id FK
+        uuid producto_id FK
+        numeric precio_anterior
+        numeric precio_nuevo
+        numeric costo_anterior
+        numeric costo_nuevo
+        varchar origen
+        uuid usuario_id FK
+        timestamptz fecha
+    }
+    usuarios {
+        uuid id PK
+    }
+    categorias |o--o{ categorias : "categoria_padre_id"
+    categorias |o--o{ productos : "categoria_id"
+    marcas |o--o{ productos : "marca_id"
+    usuarios |o--o{ productos : "creado_por"
+    productos ||--o{ compatibilidades_producto : "producto_id"
+    productos ||--o{ producto_imagenes : "producto_id"
+    productos ||--o{ historial_precios : "producto_id"
+    usuarios |o--o{ historial_precios : "usuario_id"

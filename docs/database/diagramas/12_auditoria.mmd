@@ -1,0 +1,19 @@
+erDiagram
+    auditoria {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usuario_id FK
+        uuid impersonado_por FK
+        varchar accion
+        varchar entidad
+        uuid entidad_id
+        jsonb valores_anteriores
+        jsonb valores_nuevos
+        varchar ip
+        timestamptz fecha
+    }
+    usuarios {
+        uuid id PK
+    }
+    usuarios |o--o{ auditoria : "usuario_id"
+    usuarios |o--o{ auditoria : "impersonado_por"

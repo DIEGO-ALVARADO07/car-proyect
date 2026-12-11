@@ -1,0 +1,113 @@
+erDiagram
+    clientes {
+        uuid id PK
+        uuid tenant_id FK
+        varchar tipo_documento
+        varchar numero_documento
+        varchar nombre
+        varchar telefono
+        varchar whatsapp
+        varchar email
+        varchar direccion
+        varchar ciudad
+        numeric cupo_credito
+        boolean credito_habilitado
+        uuid credito_habilitado_por FK
+        timestamptz credito_habilitado_en
+        boolean autoriza_datos
+        boolean autoriza_whatsapp
+        timestamptz fecha_autorizacion
+        text notas
+        timestamptz creado_en
+        timestamptz eliminado_en
+    }
+    ventas {
+        uuid id PK
+        uuid tenant_id FK
+        uuid sucursal_id FK
+        varchar numero
+        timestamptz fecha
+        varchar tipo_venta
+        uuid cliente_id FK
+        uuid vendedor_id FK
+        uuid sesion_caja_id FK
+        numeric subtotal
+        numeric descuento_total
+        numeric total
+        numeric costo_total
+        varchar estado
+        varchar motivo_anulacion
+        uuid anulada_por FK
+        timestamptz anulada_en
+        varchar estado_facturacion
+        varchar numero_factura_externa
+        timestamptz facturada_en
+        varchar notas
+    }
+    venta_detalles {
+        uuid id PK
+        uuid tenant_id FK
+        uuid venta_id FK
+        uuid producto_id FK
+        varchar referencia
+        varchar descripcion
+        numeric cantidad
+        numeric precio_unitario
+        numeric descuento
+        numeric costo_unitario
+        numeric subtotal
+    }
+    venta_pagos {
+        uuid id PK
+        uuid tenant_id FK
+        uuid venta_id FK
+        varchar metodo_pago
+        numeric valor
+        varchar referencia
+    }
+    devoluciones {
+        uuid id PK
+        uuid tenant_id FK
+        uuid venta_id FK
+        varchar numero
+        timestamptz fecha
+        varchar motivo
+        numeric total
+        boolean reintegra_stock
+        uuid usuario_id FK
+        uuid sesion_caja_id FK
+    }
+    devolucion_detalles {
+        uuid id PK
+        uuid tenant_id FK
+        uuid devolucion_id FK
+        uuid venta_detalle_id FK
+        numeric cantidad
+        numeric valor
+    }
+    usuarios {
+        uuid id PK
+    }
+    sucursales {
+        uuid id PK
+    }
+    sesiones_caja {
+        uuid id PK
+    }
+    productos {
+        uuid id PK
+    }
+    usuarios |o--o{ clientes : "credito_habilitado_por"
+    sucursales ||--o{ ventas : "sucursal_id"
+    clientes |o--o{ ventas : "cliente_id"
+    usuarios ||--o{ ventas : "vendedor_id"
+    sesiones_caja ||--o{ ventas : "sesion_caja_id"
+    usuarios |o--o{ ventas : "anulada_por"
+    ventas ||--o{ venta_detalles : "venta_id"
+    productos ||--o{ venta_detalles : "producto_id"
+    ventas ||--o{ venta_pagos : "venta_id"
+    ventas ||--o{ devoluciones : "venta_id"
+    usuarios ||--o{ devoluciones : "usuario_id"
+    sesiones_caja |o--o{ devoluciones : "sesion_caja_id"
+    devoluciones ||--o{ devolucion_detalles : "devolucion_id"
+    venta_detalles ||--o{ devolucion_detalles : "venta_detalle_id"

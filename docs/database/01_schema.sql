@@ -1,0 +1,1057 @@
+-- =============================================================================
+--  Plataforma SaaS de Inventario, Ventas, Cartera y Caja (multitenant)
+--  Script 01: ESQUEMA (tablas, llaves, restricciones, índices)
+--  Motor objetivo : PostgreSQL 18+ (compatible con 16/17)
+--  Versión modelo : 0.1  ·  Fecha: 2026-12-08
+--
+--  Convenciones
+--   * Nombres en español, snake_case, tablas en plural.
+--   * PK: uuid generado por la aplicación (UUIDv7, ordenable en el tiempo:
+--     Guid.CreateVersion7() en .NET). No depende de funciones del motor, por eso
+--     el script se puede importar en otras herramientas de modelado.
+--   * Toda tabla de negocio lleva tenant_id -> tenants(id). El aislamiento entre
+--     empresas se refuerza con Row Level Security (script 02).
+--   * Dinero: numeric(14,2) (COP). Cantidades: numeric(12,3) (permite vender por
+--     metro, litro o kilo en otras industrias).
+--   * Estados como varchar + CHECK (más portable que ENUM).
+--   * Documentos transaccionales (ventas, abonos, movimientos) NUNCA se borran:
+--     se anulan. Maestros (productos, proveedores, clientes) usan borrado lógico
+--     con eliminado_en.
+--   * Las marcas "-- @modulo:" agrupan las tablas por módulo (las usa el
+--     generador del diagrama MER).
+--
+--  Para graficarlo en otra herramienta: importe SOLO este archivo
+--  (dbdiagram.io -> Import -> PostgreSQL, DBeaver -> ER Diagram, pgModeler,
+--  DataGrip, draw.io -> Arrange -> Insert -> Advanced -> SQL).
+-- =============================================================================
+
+
+-- @modulo: Plataforma y seguridad
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE planes (
+    id                      uuid            PRIMARY KEY,
+    codigo                  varchar(30)     NOT NULL UNIQUE,
+    nombre                  varchar(80)     NOT NULL,
+    precio_mensual          numeric(14,2)   NOT NULL DEFAULT 0,
+    max_usuarios            integer,
+    max_sucursales          integer,
+    max_productos           integer,
+    max_whatsapp_mes        integer,
+    caracteristicas         jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    activo                  boolean         NOT NULL DEFAULT true,
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE planes IS 'Planes comerciales del SaaS (Básico, Pro...). caracteristicas = feature flags.';
+
+CREATE TABLE plantillas_industria (
+    id                      uuid            PRIMARY KEY,
+    codigo                  varchar(40)     NOT NULL UNIQUE,
+    nombre                  varchar(100)    NOT NULL,
+    descripcion             text,
+    esquema_atributos       jsonb           NOT NULL DEFAULT '[]'::jsonb,
+    usa_compatibilidad      boolean         NOT NULL DEFAULT false,
+    activa                  boolean         NOT NULL DEFAULT true,
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE plantillas_industria IS 'Define los atributos extra del producto por tipo de negocio (repuestos, ferretería, farmacia...).';
+
+CREATE TABLE tenants (
+    id                      uuid            PRIMARY KEY,
+    nombre_comercial        varchar(150)    NOT NULL,
+    razon_social            varchar(200),
+    nit                     varchar(20),
+    plan_id                 uuid            NOT NULL REFERENCES planes(id),
+    plantilla_industria_id  uuid            NOT NULL REFERENCES plantillas_industria(id),
+    estado                  varchar(20)     NOT NULL DEFAULT 'activo'
+                            CHECK (estado IN ('activo','suspendido','cancelado')),
+    email_contacto          varchar(150),
+    telefono_contacto       varchar(20),
+    zona_horaria            varchar(50)     NOT NULL DEFAULT 'America/Bogota',
+    moneda                  char(3)         NOT NULL DEFAULT 'COP',
+    fecha_vencimiento_plan  date,
+    configuracion           jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    actualizado_en          timestamptz
+);
+COMMENT ON TABLE tenants IS 'Cada empresa cliente del SaaS.';
+COMMENT ON COLUMN tenants.configuracion IS 'Umbral de margen para alerta, días de aviso, % descuento máximo por defecto, etc.';
+
+CREATE TABLE sucursales (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    nombre                  varchar(100)    NOT NULL,
+    direccion               varchar(200),
+    ciudad                  varchar(80),
+    telefono                varchar(20),
+    es_principal            boolean         NOT NULL DEFAULT false,
+    activa                  boolean         NOT NULL DEFAULT true,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, nombre)
+);
+
+CREATE TABLE usuarios (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    nombre                  varchar(120)    NOT NULL,
+    email                   varchar(150)    NOT NULL UNIQUE,
+    telefono                varchar(20),
+    whatsapp                varchar(20),
+    password_hash           varchar(255)    NOT NULL,
+    es_super_admin          boolean         NOT NULL DEFAULT false,
+    descuento_maximo_pct    numeric(5,2)    NOT NULL DEFAULT 0,
+    silencio_desde          time,
+    silencio_hasta          time,
+    estado                  varchar(20)     NOT NULL DEFAULT 'activo'
+                            CHECK (estado IN ('invitado','activo','bloqueado','inactivo')),
+    intentos_fallidos       integer         NOT NULL DEFAULT 0,
+    ultimo_acceso           timestamptz,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    actualizado_en          timestamptz,
+    CHECK (es_super_admin OR tenant_id IS NOT NULL)
+);
+COMMENT ON COLUMN usuarios.tenant_id IS 'NULL solo para el Super Admin de la plataforma.';
+
+CREATE TABLE roles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    codigo                  varchar(40)     NOT NULL,
+    nombre                  varchar(80)     NOT NULL,
+    descripcion             text,
+    es_sistema              boolean         NOT NULL DEFAULT false,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, codigo)
+);
+COMMENT ON TABLE roles IS 'tenant_id NULL = rol base del sistema (DUENO, VENDEDOR). Un tenant puede crear roles propios (ej. BODEGUERO).';
+
+CREATE TABLE permisos (
+    id                      uuid            PRIMARY KEY,
+    codigo                  varchar(80)     NOT NULL UNIQUE,
+    modulo                  varchar(40)     NOT NULL,
+    descripcion             varchar(200)    NOT NULL
+);
+
+CREATE TABLE rol_permisos (
+    rol_id                  uuid            NOT NULL REFERENCES roles(id),
+    permiso_id              uuid            NOT NULL REFERENCES permisos(id),
+    PRIMARY KEY (rol_id, permiso_id)
+);
+
+CREATE TABLE usuario_roles (
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    rol_id                  uuid            NOT NULL REFERENCES roles(id),
+    PRIMARY KEY (usuario_id, rol_id)
+);
+
+CREATE TABLE usuario_sucursales (
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    PRIMARY KEY (usuario_id, sucursal_id)
+);
+
+CREATE TABLE refresh_tokens (
+    id                      uuid            PRIMARY KEY,
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    token_hash              varchar(128)    NOT NULL UNIQUE,
+    expira_en               timestamptz     NOT NULL,
+    revocado_en             timestamptz,
+    reemplazado_por_id      uuid            REFERENCES refresh_tokens(id),
+    ip                      varchar(45),
+    user_agent              varchar(300),
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+
+CREATE TABLE consecutivos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            REFERENCES sucursales(id),
+    tipo_documento          varchar(30)     NOT NULL
+                            CHECK (tipo_documento IN ('venta','orden_compra','devolucion','abono','conteo')),
+    prefijo                 varchar(10)     NOT NULL DEFAULT '',
+    siguiente_numero        bigint          NOT NULL DEFAULT 1,
+    UNIQUE (tenant_id, sucursal_id, tipo_documento)
+);
+COMMENT ON TABLE consecutivos IS 'Numeración legible por empresa/sucursal (V-000123). Se incrementa con SELECT ... FOR UPDATE.';
+
+CREATE TABLE festivos (
+    fecha                   date            NOT NULL,
+    pais                    char(2)         NOT NULL DEFAULT 'CO',
+    nombre                  varchar(100)    NOT NULL,
+    PRIMARY KEY (fecha, pais)
+);
+COMMENT ON TABLE festivos IS 'Catálogo global de festivos. Lo carga el Super Admin cada año. Se usa para no enviar recordatorios de cobro (Ley 2300).';
+
+CREATE TABLE tasas_usura (
+    id                      uuid            PRIMARY KEY,
+    modalidad               varchar(40)     NOT NULL DEFAULT 'consumo_ordinario',
+    vigencia_desde          date            NOT NULL,
+    vigencia_hasta          date            NOT NULL,
+    tasa_efectiva_anual_pct numeric(6,3)    NOT NULL,
+    fuente                  varchar(200),
+    UNIQUE (modalidad, vigencia_desde)
+);
+COMMENT ON TABLE tasas_usura IS 'Tope legal certificado mensualmente por la Superintendencia Financiera. Lo carga el Super Admin; la app no deja configurar intereses por encima.';
+
+
+-- @modulo: Catálogo
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE categorias (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    categoria_padre_id      uuid            REFERENCES categorias(id),
+    nombre                  varchar(100)    NOT NULL,
+    activa                  boolean         NOT NULL DEFAULT true,
+    eliminado_en            timestamptz,
+    UNIQUE (tenant_id, categoria_padre_id, nombre)
+);
+
+CREATE TABLE marcas (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    nombre                  varchar(100)    NOT NULL,
+    eliminado_en            timestamptz,
+    UNIQUE (tenant_id, nombre)
+);
+COMMENT ON TABLE marcas IS 'Marca del producto/repuesto (Bosch, NGK, Gates...).';
+
+CREATE TABLE productos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    referencia              varchar(60)     NOT NULL,
+    nombre                  varchar(200),
+    descripcion             text,
+    categoria_id            uuid            REFERENCES categorias(id),
+    marca_id                uuid            REFERENCES marcas(id),
+    unidad_medida           varchar(10)     NOT NULL DEFAULT 'UND',
+    costo_promedio          numeric(14,2),
+    precio_venta            numeric(14,2),
+    stock_minimo            numeric(12,3)   NOT NULL DEFAULT 0,
+    stock_maximo            numeric(12,3),
+    ubicacion               varchar(60),
+    atributos               jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    estado                  varchar(20)     NOT NULL DEFAULT 'activo'
+                            CHECK (estado IN ('activo','pendiente','inactivo')),
+    campos_faltantes        text[]          NOT NULL DEFAULT '{}',
+    creado_por              uuid            REFERENCES usuarios(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    actualizado_en          timestamptz,
+    eliminado_en            timestamptz,
+    UNIQUE (tenant_id, referencia)
+);
+COMMENT ON COLUMN productos.estado IS 'pendiente = importado con datos incompletos (ver campos_faltantes). No se puede vender sin precio.';
+COMMENT ON COLUMN productos.atributos IS 'Atributos según la plantilla de industria (ej. referencia OEM, motor, lado).';
+CREATE INDEX ix_productos_busqueda ON productos (tenant_id, nombre);
+CREATE INDEX ix_productos_estado ON productos (tenant_id, estado);
+
+CREATE TABLE compatibilidades_producto (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    marca_vehiculo          varchar(60)     NOT NULL,
+    linea_modelo            varchar(80),
+    anio_desde              smallint,
+    anio_hasta              smallint,
+    motor                   varchar(40),
+    nota                    varchar(200)
+);
+COMMENT ON TABLE compatibilidades_producto IS 'Solo para plantillas con usa_compatibilidad = true (repuestos). Permite buscar "pastillas Spark 2015".';
+CREATE INDEX ix_compat_busqueda ON compatibilidades_producto (tenant_id, marca_vehiculo, linea_modelo);
+
+CREATE TABLE producto_imagenes (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    url                     varchar(500)    NOT NULL,
+    orden                   smallint        NOT NULL DEFAULT 0
+);
+
+CREATE TABLE historial_precios (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    precio_anterior         numeric(14,2),
+    precio_nuevo            numeric(14,2),
+    costo_anterior          numeric(14,2),
+    costo_nuevo             numeric(14,2),
+    origen                  varchar(20)     NOT NULL
+                            CHECK (origen IN ('manual','importacion','recepcion','ajuste')),
+    usuario_id              uuid            REFERENCES usuarios(id),
+    fecha                   timestamptz     NOT NULL DEFAULT now()
+);
+
+
+-- @modulo: Proveedores
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE proveedores (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    codigo                  varchar(30),
+    nombre                  varchar(150)    NOT NULL,
+    nit                     varchar(20),
+    contacto_nombre         varchar(120),
+    telefono                varchar(20),
+    whatsapp                varchar(20),
+    email                   varchar(150),
+    direccion               varchar(200),
+    ciudad                  varchar(80),
+    dias_credito            integer         NOT NULL DEFAULT 0,
+    notas                   text,
+    activo                  boolean         NOT NULL DEFAULT true,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    eliminado_en            timestamptz,
+    UNIQUE (tenant_id, codigo)
+);
+COMMENT ON COLUMN proveedores.codigo IS 'Código o alias interno opcional (numérico o texto: 045, PRV-BOSCH). Único por empresa.';
+
+CREATE TABLE producto_proveedores (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    proveedor_id            uuid            NOT NULL REFERENCES proveedores(id),
+    referencia_proveedor    varchar(60),
+    costo                   numeric(14,2),
+    es_principal            boolean         NOT NULL DEFAULT false,
+    tiempo_entrega_dias     integer,
+    UNIQUE (producto_id, proveedor_id)
+);
+COMMENT ON TABLE producto_proveedores IS 'Un producto tiene un proveedor principal y puede tener alternos, cada uno con su costo y su propia referencia.';
+CREATE UNIQUE INDEX ux_producto_proveedor_principal
+    ON producto_proveedores (producto_id) WHERE es_principal;
+
+
+-- @modulo: Importación de inventario
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE importaciones_inventario (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    nombre_archivo          varchar(200)    NOT NULL,
+    url_archivo             varchar(500),
+    estado                  varchar(20)     NOT NULL DEFAULT 'validando'
+                            CHECK (estado IN ('validando','vista_previa','procesada','cancelada','fallida')),
+    total_filas             integer         NOT NULL DEFAULT 0,
+    filas_ok                integer         NOT NULL DEFAULT 0,
+    filas_pendientes        integer         NOT NULL DEFAULT 0,
+    filas_duplicadas        integer         NOT NULL DEFAULT 0,
+    filas_error             integer         NOT NULL DEFAULT 0,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    procesada_en            timestamptz
+);
+
+CREATE TABLE importacion_filas (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    importacion_id          uuid            NOT NULL REFERENCES importaciones_inventario(id),
+    numero_fila             integer         NOT NULL,
+    datos_originales        jsonb           NOT NULL,
+    resultado               varchar(20)     NOT NULL
+                            CHECK (resultado IN ('ok','pendiente','duplicada','error')),
+    errores                 jsonb           NOT NULL DEFAULT '[]'::jsonb,
+    accion_duplicado        varchar(20)
+                            CHECK (accion_duplicado IN ('actualizar','omitir','crear_nuevo')),
+    producto_id             uuid            REFERENCES productos(id),
+    UNIQUE (importacion_id, numero_fila)
+);
+COMMENT ON TABLE importacion_filas IS 'Cada fila del Excel con su resultado. Ninguna fila se descarta: las incompletas crean el producto en estado pendiente.';
+
+
+-- @modulo: Inventario
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE existencias (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    cantidad                numeric(12,3)   NOT NULL DEFAULT 0,
+    actualizado_en          timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (producto_id, sucursal_id)
+);
+COMMENT ON TABLE existencias IS 'Stock actual por sucursal (caché). La fuente de verdad es movimientos_inventario.';
+
+CREATE TABLE movimientos_inventario (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    tipo                    varchar(30)     NOT NULL
+                            CHECK (tipo IN ('carga_inicial','venta','anulacion_venta','devolucion',
+                                            'compra','ajuste_conteo','ajuste_manual',
+                                            'traslado_salida','traslado_entrada')),
+    cantidad                numeric(12,3)   NOT NULL,
+    costo_unitario          numeric(14,2),
+    saldo_resultante        numeric(12,3)   NOT NULL,
+    documento_tipo          varchar(30),
+    documento_id            uuid,
+    motivo                  varchar(200),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    fecha                   timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE movimientos_inventario IS 'Kardex. cantidad con signo: + entra, - sale. Nunca se edita ni se borra.';
+CREATE INDEX ix_kardex_producto ON movimientos_inventario (tenant_id, producto_id, fecha);
+
+CREATE TABLE conteos_inventario (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    numero                  varchar(20)     NOT NULL,
+    nombre                  varchar(120)    NOT NULL,
+    alcance                 varchar(20)     NOT NULL
+                            CHECK (alcance IN ('total','categoria','ubicacion','seleccion')),
+    filtro                  jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    estado                  varchar(20)     NOT NULL DEFAULT 'abierto'
+                            CHECK (estado IN ('abierto','en_revision','aprobado','cancelado')),
+    creado_por              uuid            NOT NULL REFERENCES usuarios(id),
+    asignado_a              uuid            REFERENCES usuarios(id),
+    aprobado_por            uuid            REFERENCES usuarios(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    aprobado_en             timestamptz,
+    UNIQUE (tenant_id, numero)
+);
+
+CREATE TABLE conteo_detalles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    conteo_id               uuid            NOT NULL REFERENCES conteos_inventario(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    cantidad_sistema        numeric(12,3)   NOT NULL,
+    cantidad_contada        numeric(12,3),
+    contado_por             uuid            REFERENCES usuarios(id),
+    contado_en              timestamptz,
+    movimiento_ajuste_id    uuid            REFERENCES movimientos_inventario(id),
+    UNIQUE (conteo_id, producto_id)
+);
+COMMENT ON COLUMN conteo_detalles.movimiento_ajuste_id IS 'Movimiento de kardex generado cuando el dueño aprueba la diferencia.';
+
+
+-- @modulo: Caja y finanzas
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE cajas (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    nombre                  varchar(60)     NOT NULL,
+    activa                  boolean         NOT NULL DEFAULT true,
+    UNIQUE (sucursal_id, nombre)
+);
+
+CREATE TABLE sesiones_caja (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    caja_id                 uuid            NOT NULL REFERENCES cajas(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    abierta_en              timestamptz     NOT NULL DEFAULT now(),
+    monto_apertura          numeric(14,2)   NOT NULL DEFAULT 0,
+    cerrada_en              timestamptz,
+    efectivo_esperado       numeric(14,2),
+    efectivo_contado        numeric(14,2),
+    diferencia              numeric(14,2),
+    justificacion           varchar(300),
+    estado                  varchar(20)     NOT NULL DEFAULT 'abierta'
+                            CHECK (estado IN ('abierta','cerrada'))
+);
+COMMENT ON TABLE sesiones_caja IS 'Turno de caja de un vendedor: apertura -> movimientos -> cierre con arqueo.';
+CREATE UNIQUE INDEX ux_sesion_abierta_por_caja ON sesiones_caja (caja_id) WHERE estado = 'abierta';
+
+CREATE TABLE categorias_gasto (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    nombre                  varchar(80)     NOT NULL,
+    activa                  boolean         NOT NULL DEFAULT true,
+    UNIQUE (tenant_id, nombre)
+);
+
+CREATE TABLE gastos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    categoria_gasto_id      uuid            NOT NULL REFERENCES categorias_gasto(id),
+    sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
+    descripcion             varchar(200)    NOT NULL,
+    valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    metodo_pago             varchar(20)     NOT NULL
+                            CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
+    fecha                   date            NOT NULL,
+    soporte_url             varchar(500),
+    registrado_por          uuid            NOT NULL REFERENCES usuarios(id),
+    estado                  varchar(20)     NOT NULL DEFAULT 'registrado'
+                            CHECK (estado IN ('registrado','anulado')),
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON COLUMN gastos.sesion_caja_id IS 'Si se pagó en efectivo desde la caja, sale del arqueo de esa sesión.';
+
+CREATE TABLE movimientos_caja (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sesion_caja_id          uuid            NOT NULL REFERENCES sesiones_caja(id),
+    tipo                    varchar(20)     NOT NULL
+                            CHECK (tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion')),
+    metodo_pago             varchar(20)     NOT NULL
+                            CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
+    valor                   numeric(14,2)   NOT NULL,
+    documento_tipo          varchar(30),
+    documento_id            uuid,
+    descripcion             varchar(200),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    fecha                   timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE movimientos_caja IS 'Libro de la caja. valor con signo (+ ingreso, - egreso). Solo REGISTRA: la app no procesa pagos.';
+
+CREATE TABLE resumenes_diarios (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    fecha                   date            NOT NULL,
+    numero_ventas           integer         NOT NULL DEFAULT 0,
+    ventas_contado          numeric(14,2)   NOT NULL DEFAULT 0,
+    ventas_credito          numeric(14,2)   NOT NULL DEFAULT 0,
+    total_ventas            numeric(14,2)   NOT NULL DEFAULT 0,
+    costo_ventas            numeric(14,2)   NOT NULL DEFAULT 0,
+    margen_bruto            numeric(14,2)   NOT NULL DEFAULT 0,
+    total_gastos            numeric(14,2)   NOT NULL DEFAULT 0,
+    utilidad                numeric(14,2)   NOT NULL DEFAULT 0,
+    abonos_recibidos        numeric(14,2)   NOT NULL DEFAULT 0,
+    flujo_efectivo_neto     numeric(14,2)   NOT NULL DEFAULT 0,
+    calculado_en            timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, sucursal_id, fecha)
+);
+COMMENT ON TABLE resumenes_diarios IS 'Foto del día para dashboard y alertas (día sin ganancia). Se recalcula al cierre y ante anulaciones.';
+
+
+-- @modulo: Clientes y ventas
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE clientes (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    tipo_documento          varchar(5)      NOT NULL DEFAULT 'CC'
+                            CHECK (tipo_documento IN ('CC','CE','NIT','PAS','PPT','TI','OTRO')),
+    numero_documento        varchar(20)     NOT NULL,
+    nombre                  varchar(150)    NOT NULL,
+    telefono                varchar(20),
+    whatsapp                varchar(20),
+    email                   varchar(150),
+    direccion               varchar(200),
+    ciudad                  varchar(80),
+    cupo_credito            numeric(14,2)   NOT NULL DEFAULT 0,
+    credito_habilitado      boolean         NOT NULL DEFAULT false,
+    credito_habilitado_por  uuid            REFERENCES usuarios(id),
+    credito_habilitado_en   timestamptz,
+    autoriza_datos          boolean         NOT NULL DEFAULT false,
+    autoriza_whatsapp       boolean         NOT NULL DEFAULT false,
+    fecha_autorizacion      timestamptz,
+    notas                   text,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    eliminado_en            timestamptz,
+    UNIQUE (tenant_id, tipo_documento, numero_documento)
+);
+COMMENT ON TABLE clientes IS 'Registro del comprador para crédito, garantía y facturación. NO es un usuario: no inicia sesión.';
+COMMENT ON COLUMN clientes.credito_habilitado IS 'true cuando el Dueño aprobó su primer crédito; los siguientes créditos no requieren aprobación.';
+COMMENT ON COLUMN clientes.autoriza_datos IS 'Autorización de tratamiento de datos (Ley 1581 de 2012).';
+COMMENT ON COLUMN clientes.autoriza_whatsapp IS 'Canal autorizado para gestiones de cobro (Ley 2300 de 2023).';
+
+CREATE TABLE ventas (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    numero                  varchar(20)     NOT NULL,
+    fecha                   timestamptz     NOT NULL DEFAULT now(),
+    tipo_venta              varchar(10)     NOT NULL
+                            CHECK (tipo_venta IN ('contado','credito')),
+    cliente_id              uuid            REFERENCES clientes(id),
+    vendedor_id             uuid            NOT NULL REFERENCES usuarios(id),
+    sesion_caja_id          uuid            NOT NULL REFERENCES sesiones_caja(id),
+    subtotal                numeric(14,2)   NOT NULL,
+    descuento_total         numeric(14,2)   NOT NULL DEFAULT 0,
+    total                   numeric(14,2)   NOT NULL,
+    costo_total             numeric(14,2)   NOT NULL,
+    estado                  varchar(20)     NOT NULL DEFAULT 'registrada'
+                            CHECK (estado IN ('registrada','anulada')),
+    motivo_anulacion        varchar(200),
+    anulada_por             uuid            REFERENCES usuarios(id),
+    anulada_en              timestamptz,
+    estado_facturacion      varchar(20)     NOT NULL DEFAULT 'por_facturar'
+                            CHECK (estado_facturacion IN ('por_facturar','facturada','no_requiere')),
+    numero_factura_externa  varchar(40),
+    facturada_en            timestamptz,
+    notas                   varchar(300),
+    UNIQUE (tenant_id, numero),
+    CHECK (tipo_venta = 'contado' OR cliente_id IS NOT NULL)
+);
+COMMENT ON TABLE ventas IS 'Registro de la venta (la app NO cobra ni factura). costo_total congela el costo del momento para el margen real.';
+COMMENT ON COLUMN ventas.numero_factura_externa IS 'Número de la factura que el negocio emite a mano en su propio sistema.';
+CREATE INDEX ix_ventas_fecha ON ventas (tenant_id, sucursal_id, fecha);
+CREATE INDEX ix_ventas_facturacion ON ventas (tenant_id, estado_facturacion);
+
+CREATE TABLE venta_detalles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    venta_id                uuid            NOT NULL REFERENCES ventas(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    referencia              varchar(60)     NOT NULL,
+    descripcion             varchar(200)    NOT NULL,
+    cantidad                numeric(12,3)   NOT NULL CHECK (cantidad > 0),
+    precio_unitario         numeric(14,2)   NOT NULL,
+    descuento               numeric(14,2)   NOT NULL DEFAULT 0,
+    costo_unitario          numeric(14,2)   NOT NULL,
+    subtotal                numeric(14,2)   NOT NULL
+);
+COMMENT ON TABLE venta_detalles IS 'referencia/descripcion/precio/costo son copia del momento: si luego cambia el producto, la venta no cambia.';
+
+CREATE TABLE venta_pagos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    venta_id                uuid            NOT NULL REFERENCES ventas(id),
+    metodo_pago             varchar(20)     NOT NULL
+                            CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
+    valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    referencia              varchar(60)
+);
+COMMENT ON TABLE venta_pagos IS 'Cómo pagó el cliente una venta de contado (puede ser mixto). En crédito, la cuota inicial si la hay.';
+
+CREATE TABLE devoluciones (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    venta_id                uuid            NOT NULL REFERENCES ventas(id),
+    numero                  varchar(20)     NOT NULL,
+    fecha                   timestamptz     NOT NULL DEFAULT now(),
+    motivo                  varchar(200)    NOT NULL,
+    total                   numeric(14,2)   NOT NULL,
+    reintegra_stock         boolean         NOT NULL DEFAULT true,
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
+    UNIQUE (tenant_id, numero)
+);
+
+CREATE TABLE devolucion_detalles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    devolucion_id           uuid            NOT NULL REFERENCES devoluciones(id),
+    venta_detalle_id        uuid            NOT NULL REFERENCES venta_detalles(id),
+    cantidad                numeric(12,3)   NOT NULL CHECK (cantidad > 0),
+    valor                   numeric(14,2)   NOT NULL
+);
+
+
+-- @modulo: Cartera (ventas a crédito)
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE politicas_credito (
+    id                          uuid            PRIMARY KEY,
+    tenant_id                   uuid            NOT NULL UNIQUE REFERENCES tenants(id),
+    requiere_aprobacion_primer_credito boolean  NOT NULL DEFAULT true,
+    bloquear_si_mora            boolean         NOT NULL DEFAULT true,
+    horas_validez_solicitud     smallint        NOT NULL DEFAULT 24,
+    tipo_interes                varchar(25)     NOT NULL DEFAULT 'ninguno'
+                                CHECK (tipo_interes IN ('ninguno','simple_sobre_saldo','fijo_sobre_total')),
+    tasa_interes_mensual_pct    numeric(6,3)    NOT NULL DEFAULT 0 CHECK (tasa_interes_mensual_pct >= 0),
+    recargo_mora_tipo           varchar(20)     NOT NULL DEFAULT 'ninguno'
+                                CHECK (recargo_mora_tipo IN ('ninguno','valor_fijo','porcentaje_cuota')),
+    recargo_mora_valor          numeric(14,2)   NOT NULL DEFAULT 0 CHECK (recargo_mora_valor >= 0),
+    recargo_mora_periodicidad   varchar(10)     NOT NULL DEFAULT 'unico'
+                                CHECK (recargo_mora_periodicidad IN ('unico','mensual')),
+    dias_gracia                 smallint        NOT NULL DEFAULT 0,
+    recordatorio_whatsapp_activo boolean        NOT NULL DEFAULT false,
+    dias_recordatorio_previo    smallint        NOT NULL DEFAULT 2,
+    recordar_dia_vencimiento    boolean         NOT NULL DEFAULT true,
+    recordar_mora_cada_dias     smallint        NOT NULL DEFAULT 7 CHECK (recordar_mora_cada_dias >= 7),
+    actualizado_por             uuid            REFERENCES usuarios(id),
+    actualizado_en              timestamptz
+);
+COMMENT ON TABLE politicas_credito IS 'Reglas de crédito que define el Dueño: aprobación, intereses, recargos por mora y recordatorios. Se copian al crédito al crearlo.';
+
+CREATE TABLE solicitudes_credito (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
+    solicitado_por          uuid            NOT NULL REFERENCES usuarios(id),
+    carrito                 jsonb           NOT NULL,
+    total                   numeric(14,2)   NOT NULL,
+    cuota_inicial           numeric(14,2)   NOT NULL DEFAULT 0,
+    numero_cuotas           smallint        NOT NULL DEFAULT 1,
+    frecuencia              varchar(15)     NOT NULL DEFAULT 'unica'
+                            CHECK (frecuencia IN ('unica','semanal','quincenal','mensual')),
+    fecha_primer_vencimiento date           NOT NULL,
+    estado                  varchar(15)     NOT NULL DEFAULT 'pendiente'
+                            CHECK (estado IN ('pendiente','aprobada','rechazada','vencida','cancelada')),
+    resuelto_por            uuid            REFERENCES usuarios(id),
+    resuelto_en             timestamptz,
+    motivo_rechazo          varchar(200),
+    venta_id                uuid            UNIQUE REFERENCES ventas(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    expira_en               timestamptz     NOT NULL
+);
+COMMENT ON TABLE solicitudes_credito IS 'Primer crédito de un cliente: el vendedor solicita, el Dueño aprueba o rechaza. Al aprobar se registra la venta y el cliente queda con crédito habilitado.';
+COMMENT ON COLUMN solicitudes_credito.carrito IS 'Productos, cantidades, precios y descuentos. El stock no se descuenta hasta aprobar.';
+CREATE INDEX ix_solicitudes_pendientes ON solicitudes_credito (tenant_id, estado, creado_en);
+
+CREATE TABLE creditos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    venta_id                uuid            NOT NULL UNIQUE REFERENCES ventas(id),
+    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    solicitud_credito_id    uuid            UNIQUE REFERENCES solicitudes_credito(id),
+    valor_total             numeric(14,2)   NOT NULL,
+    cuota_inicial           numeric(14,2)   NOT NULL DEFAULT 0,
+    tipo_interes            varchar(25)     NOT NULL DEFAULT 'ninguno'
+                            CHECK (tipo_interes IN ('ninguno','simple_sobre_saldo','fijo_sobre_total')),
+    tasa_interes_mensual_pct numeric(6,3)   NOT NULL DEFAULT 0,
+    tasa_efectiva_anual_pct numeric(6,3)    NOT NULL DEFAULT 0,
+    recargo_mora_tipo       varchar(20)     NOT NULL DEFAULT 'ninguno'
+                            CHECK (recargo_mora_tipo IN ('ninguno','valor_fijo','porcentaje_cuota')),
+    recargo_mora_valor      numeric(14,2)   NOT NULL DEFAULT 0,
+    dias_gracia             smallint        NOT NULL DEFAULT 0,
+    interes_total           numeric(14,2)   NOT NULL DEFAULT 0,
+    recargos_total          numeric(14,2)   NOT NULL DEFAULT 0,
+    saldo                   numeric(14,2)   NOT NULL,
+    numero_cuotas           smallint        NOT NULL DEFAULT 1,
+    frecuencia              varchar(15)     NOT NULL DEFAULT 'unica'
+                            CHECK (frecuencia IN ('unica','semanal','quincenal','mensual')),
+    fecha_inicio            date            NOT NULL,
+    fecha_vencimiento_final date            NOT NULL,
+    estado                  varchar(20)     NOT NULL DEFAULT 'al_dia'
+                            CHECK (estado IN ('al_dia','vencido','pagado','anulado','incobrable')),
+    responsable_id          uuid            REFERENCES usuarios(id),
+    notas                   text,
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE creditos IS 'Cuenta por cobrar creada por una venta a crédito. Solo registro y seguimiento: el software no cobra.';
+COMMENT ON COLUMN creditos.tasa_interes_mensual_pct IS 'Copia de la política vigente al crear el crédito. Cambiar la política no altera créditos existentes.';
+COMMENT ON COLUMN creditos.saldo IS 'Capital + intereses + recargos aplicados − abonos.';
+CREATE INDEX ix_creditos_estado ON creditos (tenant_id, estado);
+
+CREATE TABLE credito_cuotas (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    numero                  smallint        NOT NULL,
+    fecha_vencimiento       date            NOT NULL,
+    valor_capital           numeric(14,2)   NOT NULL,
+    valor_interes           numeric(14,2)   NOT NULL DEFAULT 0,
+    valor_recargos          numeric(14,2)   NOT NULL DEFAULT 0,
+    valor_pagado            numeric(14,2)   NOT NULL DEFAULT 0,
+    estado                  varchar(20)     NOT NULL DEFAULT 'pendiente'
+                            CHECK (estado IN ('pendiente','parcial','pagada','vencida')),
+    UNIQUE (credito_id, numero)
+);
+COMMENT ON TABLE credito_cuotas IS 'Valor de la cuota = capital + interés + recargos aplicados.';
+
+CREATE TABLE cargos_credito (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    cuota_id                uuid            REFERENCES credito_cuotas(id),
+    tipo                    varchar(20)     NOT NULL
+                            CHECK (tipo IN ('recargo_mora','interes_mora','otro')),
+    valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    fecha                   date            NOT NULL,
+    automatico              boolean         NOT NULL DEFAULT true,
+    estado                  varchar(15)     NOT NULL DEFAULT 'aplicado'
+                            CHECK (estado IN ('aplicado','condonado')),
+    usuario_id              uuid            REFERENCES usuarios(id),
+    condonado_por           uuid            REFERENCES usuarios(id),
+    motivo                  varchar(200)
+);
+COMMENT ON TABLE cargos_credito IS 'Recargos por mora aplicados (automáticos o manuales). El Dueño puede condonarlos.';
+
+CREATE TABLE abonos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    numero                  varchar(20)     NOT NULL,
+    fecha                   timestamptz     NOT NULL DEFAULT now(),
+    valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    metodo_pago             varchar(20)     NOT NULL
+                            CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
+    referencia              varchar(60),
+    sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
+    registrado_por          uuid            NOT NULL REFERENCES usuarios(id),
+    estado                  varchar(20)     NOT NULL DEFAULT 'registrado'
+                            CHECK (estado IN ('registrado','anulado')),
+    notas                   varchar(200),
+    UNIQUE (tenant_id, numero)
+);
+COMMENT ON TABLE abonos IS 'Pago parcial o total registrado sobre un crédito. Se aplica a las cuotas más antiguas primero.';
+
+CREATE TABLE gestiones_cobro (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    fecha                   timestamptz     NOT NULL DEFAULT now(),
+    canal                   varchar(20)     NOT NULL
+                            CHECK (canal IN ('llamada','whatsapp','presencial_tienda','email','otro')),
+    resultado               varchar(30)     NOT NULL
+                            CHECK (resultado IN ('contactado','no_contesta','promesa_pago','pago_realizado','rechaza','numero_errado')),
+    fecha_promesa_pago      date,
+    valor_promesa           numeric(14,2),
+    nota                    varchar(300),
+    automatica              boolean         NOT NULL DEFAULT false,
+    usuario_id              uuid            REFERENCES usuarios(id)
+);
+COMMENT ON TABLE gestiones_cobro IS 'Bitácora de seguimiento del cobro. La app valida horarios/frecuencia de la Ley 2300 de 2023. automatica = recordatorio enviado por el sistema (sin usuario).';
+
+
+-- @modulo: Compras y pedidos
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE ordenes_compra (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    proveedor_id            uuid            NOT NULL REFERENCES proveedores(id),
+    numero                  varchar(20)     NOT NULL,
+    fecha                   date            NOT NULL,
+    fecha_esperada          date,
+    condicion_pago          varchar(10)     NOT NULL DEFAULT 'contado'
+                            CHECK (condicion_pago IN ('contado','credito')),
+    estado                  varchar(20)     NOT NULL DEFAULT 'borrador'
+                            CHECK (estado IN ('borrador','enviada','parcial','recibida','cancelada')),
+    total_estimado          numeric(14,2)   NOT NULL DEFAULT 0,
+    notas                   varchar(300),
+    creado_por              uuid            NOT NULL REFERENCES usuarios(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, numero)
+);
+
+CREATE TABLE orden_compra_detalles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    orden_compra_id         uuid            NOT NULL REFERENCES ordenes_compra(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    referencia_proveedor    varchar(60),
+    cantidad_pedida         numeric(12,3)   NOT NULL CHECK (cantidad_pedida > 0),
+    cantidad_recibida       numeric(12,3)   NOT NULL DEFAULT 0,
+    costo_unitario          numeric(14,2),
+    UNIQUE (orden_compra_id, producto_id)
+);
+
+CREATE TABLE recepciones (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    orden_compra_id         uuid            REFERENCES ordenes_compra(id),
+    proveedor_id            uuid            NOT NULL REFERENCES proveedores(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    fecha                   date            NOT NULL,
+    numero_factura_proveedor varchar(40),
+    total                   numeric(14,2)   NOT NULL DEFAULT 0,
+    recibido_por            uuid            NOT NULL REFERENCES usuarios(id),
+    notas                   varchar(300)
+);
+COMMENT ON TABLE recepciones IS 'Entrada de mercancía (con o sin orden de compra). Suma stock y recalcula costo promedio.';
+
+CREATE TABLE recepcion_detalles (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    recepcion_id            uuid            NOT NULL REFERENCES recepciones(id),
+    orden_compra_detalle_id uuid            REFERENCES orden_compra_detalles(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
+    cantidad                numeric(12,3)   NOT NULL CHECK (cantidad > 0),
+    costo_unitario          numeric(14,2)   NOT NULL
+);
+
+
+-- @modulo: Calendario de pagos
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE obligaciones (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    sucursal_id             uuid            REFERENCES sucursales(id),
+    nombre                  varchar(120)    NOT NULL,
+    descripcion             varchar(300),
+    categoria_gasto_id      uuid            NOT NULL REFERENCES categorias_gasto(id),
+    proveedor_id            uuid            REFERENCES proveedores(id),
+    recepcion_id            uuid            REFERENCES recepciones(id),
+    monto_estimado          numeric(14,2)   NOT NULL,
+    tipo                    varchar(15)     NOT NULL
+                            CHECK (tipo IN ('unica','recurrente')),
+    frecuencia              varchar(15)
+                            CHECK (frecuencia IN ('semanal','quincenal','mensual','bimestral','trimestral','anual')),
+    dia_vencimiento         smallint        CHECK (dia_vencimiento BETWEEN 1 AND 31),
+    fecha_inicio            date            NOT NULL,
+    fecha_fin               date,
+    dias_aviso              smallint        NOT NULL DEFAULT 3,
+    notificar_whatsapp      boolean         NOT NULL DEFAULT true,
+    activa                  boolean         NOT NULL DEFAULT true,
+    creado_por              uuid            NOT NULL REFERENCES usuarios(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    CHECK (tipo = 'unica' OR frecuencia IS NOT NULL)
+);
+COMMENT ON TABLE obligaciones IS 'Pago del negocio: arriendo, servicios, nómina, cuota de proveedor a crédito (recepcion_id).';
+
+CREATE TABLE obligacion_pagos (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    obligacion_id           uuid            NOT NULL REFERENCES obligaciones(id),
+    fecha_vencimiento       date            NOT NULL,
+    monto                   numeric(14,2)   NOT NULL,
+    estado                  varchar(15)     NOT NULL DEFAULT 'pendiente'
+                            CHECK (estado IN ('pendiente','pagado','vencido','omitido')),
+    pagado_en               date,
+    monto_pagado            numeric(14,2),
+    gasto_id                uuid            UNIQUE REFERENCES gastos(id),
+    actualizado_por         uuid            REFERENCES usuarios(id),
+    UNIQUE (obligacion_id, fecha_vencimiento)
+);
+COMMENT ON TABLE obligacion_pagos IS 'Cada ocurrencia en el calendario. Al marcarla pagada se crea el gasto (flujo de caja).';
+CREATE INDEX ix_obligacion_pagos_venc ON obligacion_pagos (tenant_id, estado, fecha_vencimiento);
+
+
+-- @modulo: Notificaciones
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE eventos_notificacion (
+    codigo                  varchar(50)     PRIMARY KEY,
+    nombre                  varchar(120)    NOT NULL,
+    descripcion             varchar(300),
+    destinatario_defecto    varchar(20)     NOT NULL
+                            CHECK (destinatario_defecto IN ('dueno','vendedores','responsable','solicitante','cliente','todos')),
+    canal_inapp_defecto     boolean         NOT NULL DEFAULT true,
+    canal_push_defecto      boolean         NOT NULL DEFAULT true,
+    canal_whatsapp_defecto  boolean         NOT NULL DEFAULT false
+);
+COMMENT ON TABLE eventos_notificacion IS 'Catálogo global: VENTA_REGISTRADA, PRODUCTO_MODIFICADO, PAGO_PROXIMO, DIA_SIN_GANANCIA, RESUMEN_PERIODICO...';
+
+CREATE TABLE plantillas_whatsapp (
+    id                      uuid            PRIMARY KEY,
+    evento_codigo           varchar(50)     NOT NULL REFERENCES eventos_notificacion(codigo),
+    content_sid             varchar(64)     NOT NULL,
+    idioma                  varchar(10)     NOT NULL DEFAULT 'es',
+    categoria_meta          varchar(20)     NOT NULL DEFAULT 'utility'
+                            CHECK (categoria_meta IN ('utility','marketing','authentication')),
+    cuerpo_ejemplo          text,
+    activa                  boolean         NOT NULL DEFAULT true
+);
+COMMENT ON COLUMN plantillas_whatsapp.content_sid IS 'Identificador de la Content Template aprobada en Twilio (HX...).';
+
+CREATE TABLE recordatorios_cobro (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    cuota_id                uuid            REFERENCES credito_cuotas(id),
+    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
+    tipo                    varchar(20)     NOT NULL
+                            CHECK (tipo IN ('preventivo','dia_vencimiento','mora')),
+    programado_para         timestamptz     NOT NULL,
+    destino                 varchar(20)     NOT NULL,
+    plantilla_id            uuid            REFERENCES plantillas_whatsapp(id),
+    estado                  varchar(15)     NOT NULL DEFAULT 'programado'
+                            CHECK (estado IN ('programado','enviado','entregado','leido','fallido','omitido')),
+    motivo_omision          varchar(30)
+                            CHECK (motivo_omision IN ('sin_autorizacion','fuera_horario','festivo','ya_contactado_semana',
+                                                      'tope_whatsapp','credito_pagado','cliente_dado_de_baja')),
+    proveedor_mensaje_id    varchar(64),
+    costo_usd               numeric(10,5),
+    enviado_en              timestamptz,
+    gestion_cobro_id        uuid            UNIQUE REFERENCES gestiones_cobro(id)
+);
+COMMENT ON TABLE recordatorios_cobro IS 'Mensaje INFORMATIVO de WhatsApp al cliente final (sin link ni pasarela de pago). Cada envío crea una gestión de cobro automática para respetar la Ley 2300.';
+CREATE INDEX ix_recordatorios_programados ON recordatorios_cobro (estado, programado_para);
+
+CREATE TABLE reglas_notificacion (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    evento_codigo           varchar(50)     NOT NULL REFERENCES eventos_notificacion(codigo),
+    canal_inapp             boolean         NOT NULL DEFAULT true,
+    canal_push              boolean         NOT NULL DEFAULT true,
+    canal_whatsapp          boolean         NOT NULL DEFAULT false,
+    parametros              jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    activa                  boolean         NOT NULL DEFAULT true,
+    UNIQUE (tenant_id, evento_codigo)
+);
+COMMENT ON COLUMN reglas_notificacion.parametros IS 'Ej.: {"umbral_margen_pct": 10} o {"frecuencia_resumen": "semanal", "dia": "lunes"}.';
+
+CREATE TABLE preferencias_notificacion (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    evento_codigo           varchar(50)     NOT NULL REFERENCES eventos_notificacion(codigo),
+    recibir_push            boolean         NOT NULL DEFAULT true,
+    recibir_whatsapp        boolean         NOT NULL DEFAULT true,
+    UNIQUE (usuario_id, evento_codigo)
+);
+
+CREATE TABLE dispositivos_usuario (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    token_fcm               varchar(500)    NOT NULL UNIQUE,
+    plataforma              varchar(10)     NOT NULL
+                            CHECK (plataforma IN ('android','web','ios')),
+    descripcion             varchar(150),
+    activo                  boolean         NOT NULL DEFAULT true,
+    ultimo_uso              timestamptz     NOT NULL DEFAULT now()
+);
+
+CREATE TABLE notificaciones (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
+    evento_codigo           varchar(50)     NOT NULL REFERENCES eventos_notificacion(codigo),
+    titulo                  varchar(120)    NOT NULL,
+    mensaje                 varchar(500)    NOT NULL,
+    datos                   jsonb           NOT NULL DEFAULT '{}'::jsonb,
+    entidad_tipo            varchar(30),
+    entidad_id              uuid,
+    leida                   boolean         NOT NULL DEFAULT false,
+    leida_en                timestamptz,
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE notificaciones IS 'Centro de notificaciones in-app (campanita). Toda notificación queda aquí, sin importar el canal.';
+CREATE INDEX ix_notificaciones_usuario ON notificaciones (usuario_id, leida, creado_en DESC);
+
+CREATE TABLE envios_notificacion (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    notificacion_id         uuid            NOT NULL REFERENCES notificaciones(id),
+    canal                   varchar(10)     NOT NULL
+                            CHECK (canal IN ('push','whatsapp','email')),
+    destino                 varchar(500)    NOT NULL,
+    dispositivo_id          uuid            REFERENCES dispositivos_usuario(id),
+    proveedor_mensaje_id    varchar(64),
+    estado                  varchar(15)     NOT NULL DEFAULT 'pendiente'
+                            CHECK (estado IN ('pendiente','enviado','entregado','leido','fallido')),
+    intentos                smallint        NOT NULL DEFAULT 0,
+    error                   varchar(500),
+    costo_usd               numeric(10,5),
+    enviado_en              timestamptz,
+    actualizado_en          timestamptz
+);
+COMMENT ON COLUMN envios_notificacion.proveedor_mensaje_id IS 'SID del mensaje en Twilio o message id de FCM (para webhooks de estado).';
+
+CREATE TABLE uso_whatsapp_mensual (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    periodo                 date            NOT NULL,
+    mensajes_enviados       integer         NOT NULL DEFAULT 0,
+    costo_usd               numeric(12,5)   NOT NULL DEFAULT 0,
+    UNIQUE (tenant_id, periodo)
+);
+COMMENT ON TABLE uso_whatsapp_mensual IS 'Contador para el tope mensual por plan (planes.max_whatsapp_mes). Suma avisos al empresario y recordatorios a clientes. periodo = primer día del mes.';
+
+
+-- @modulo: Auditoría
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE auditoria (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            REFERENCES tenants(id),
+    usuario_id              uuid            REFERENCES usuarios(id),
+    impersonado_por         uuid            REFERENCES usuarios(id),
+    accion                  varchar(40)     NOT NULL,
+    entidad                 varchar(50)     NOT NULL,
+    entidad_id              uuid,
+    valores_anteriores      jsonb,
+    valores_nuevos          jsonb,
+    ip                      varchar(45),
+    fecha                   timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE auditoria IS 'Quién hizo qué y cuándo. impersonado_por = Super Admin actuando en soporte.';
+CREATE INDEX ix_auditoria_entidad ON auditoria (tenant_id, entidad, entidad_id);

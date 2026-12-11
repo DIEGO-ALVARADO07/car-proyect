@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Api/">
+    <Project Path="src/Api/Inventario.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Plataforma/">
+    <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Application/Inventario.Plataforma.Application.csproj" />
+    <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />
+    <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Infrastructure/Inventario.Plataforma.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/SharedKernel/">
+    <Project Path="src/SharedKernel/Inventario.SharedKernel.csproj" />
+  </Folder>
+</Solution>
