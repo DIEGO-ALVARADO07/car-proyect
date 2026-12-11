@@ -5,6 +5,8 @@ using Inventario.Plataforma.Application;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
 using Inventario.Plataforma.Infrastructure.Persistence;
+using Inventario.Proveedores.Application;
+using Inventario.Proveedores.Infrastructure;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -34,6 +36,8 @@ builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 // ---------- Módulos ----------
 builder.Services.AddPlataformaApplication();
 builder.Services.AddPlataformaInfrastructure(connectionString);
+builder.Services.AddProveedoresApplication();
+builder.Services.AddProveedoresInfrastructure(connectionString);
 
 // ---------- Seguridad ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -89,6 +93,7 @@ app.UseRateLimiter();
 app.MapHealthChecks("/salud");
 app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
+app.MapProveedoresEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

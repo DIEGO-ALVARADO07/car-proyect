@@ -1,0 +1,47 @@
+using Inventario.Plataforma.Infrastructure.Persistence;
+using Inventario.Proveedores.Infrastructure.Persistence;
+using Inventario.SharedKernel.Application;
+using Inventario.SharedKernel.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Inventario.Api.Persistencia;
+
+/// <summary>
+/// Lo usa SOLO "dotnet ef" (migraciones). Se conecta con el usuario administrador
+/// (ConnectionStrings:InventarioMigraciones), dueño de las tablas; la API en ejecución usa
+/// el usuario sin privilegios (ConnectionStrings:Inventario).
+/// </summary>
+public abstract class ModuloDesignTimeFactory<TContext>(string modulo) : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
+{
+    public TContext CreateDbContext(string[] args)
+    {
+        var config = new ConfigurationBuilder()
+            .AddUserSecrets<PlataformaDesignTimeFactory>(optional: true)
+            .AddEnvironmentVariables()
+            .Build();
+
+        var connectionString = config.GetConnectionString(NpgsqlModuleOptions.MigrationsConnectionStringName)
+            ?? throw new InvalidOperationException(
+                $"Falta la cadena de conexión '{NpgsqlModuleOptions.MigrationsConnectionStringName}' (usuario administrador).");
+
+        var options = new DbContextOptionsBuilder<TContext>();
+        options.UseInventarioNpgsql(connectionString, modulo);
+        return Crear(options.Options, new TenantContextSistema());
+    }
+
+    protected abstract TContext Crear(DbContextOptions<TContext> options, ITenantContext tenantContext);
+}
+
+public sealed class PlataformaDesignTimeFactory() : ModuloDesignTimeFactory<PlataformaDbContext>(PlataformaDbContext.Modulo)
+{
+    protected override PlataformaDbContext Crear(DbContextOptions<PlataformaDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class ProveedoresDesignTimeFactory() : ModuloDesignTimeFactory<ProveedoresDbContext>(ProveedoresDbContext.Modulo)
+{
+    protected override ProveedoresDbContext Crear(DbContextOptions<ProveedoresDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}

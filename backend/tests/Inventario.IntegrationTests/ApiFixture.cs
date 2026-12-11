@@ -1,9 +1,12 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Infrastructure.Persistence;
+using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -34,9 +37,12 @@ public sealed class ApiFixture : IAsyncLifetime
         await _postgres.StartAsync();
         AdminConnectionString = _postgres.GetConnectionString();
 
-        var options = new DbContextOptionsBuilder<PlataformaDbContext>();
-        options.UseInventarioNpgsql(AdminConnectionString, PlataformaDbContext.Modulo);
-        await using (var db = new PlataformaDbContext(options.Options, new TenantContextSistema()))
+        // Mismo orden que en producción: Plataforma primero (tenants y funciones de RLS).
+        await using (var db = new PlataformaDbContext(OpcionesAdmin<PlataformaDbContext>(PlataformaDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new ProveedoresDbContext(OpcionesAdmin<ProveedoresDbContext>(ProveedoresDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -88,6 +94,37 @@ public sealed class ApiFixture : IAsyncLifetime
         var options = new DbContextOptionsBuilder<PlataformaDbContext>();
         options.UseInventarioNpgsql(AppConnectionString, PlataformaDbContext.Modulo);
         return new PlataformaDbContext(options.Options, tenantContext);
+    }
+
+    /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>
+    public ProveedoresDbContext CrearProveedoresDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<ProveedoresDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, ProveedoresDbContext.Modulo);
+        return new ProveedoresDbContext(options.Options, tenantContext);
+    }
+
+    /// <summary>
+    /// Crea un usuario con el rol Vendedor en la empresa. (Todavía no hay endpoint para invitar
+    /// usuarios; se inserta con el administrador.) Devuelve el correo; la contraseña es la del Dueño.
+    /// </summary>
+    public async Task<string> CrearVendedorAsync(EmpresaPrueba empresa, CancellationToken ct)
+    {
+        var email = $"vendedor.{Guid.NewGuid():N}@pruebas.test";
+        var hash = new PasswordHasher<Usuario>().HashPassword(null!, empresa.DuenoPassword);
+
+        await using var db = new PlataformaDbContext(
+            OpcionesAdmin<PlataformaDbContext>(PlataformaDbContext.Modulo), new TenantContextSistema(empresa.TenantId));
+        db.Usuarios.Add(Usuario.CrearDeEmpresa(empresa.TenantId, "Vendedor de prueba", email, hash, Rol.VendedorId, DateTimeOffset.UtcNow));
+        await db.SaveChangesAsync(ct);
+        return email;
+    }
+
+    private DbContextOptions<TContext> OpcionesAdmin<TContext>(string modulo) where TContext : DbContext
+    {
+        var options = new DbContextOptionsBuilder<TContext>();
+        options.UseInventarioNpgsql(AdminConnectionString, modulo);
+        return options.Options;
     }
 
     public async Task<Tokens> LoginAsync(string email, string password, CancellationToken ct)

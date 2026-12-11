@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Modules\Plataforma\Inventario.Plataforma.Infrastructure\Inventario.Plataforma.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Proveedores\Inventario.Proveedores.Infrastructure\Inventario.Proveedores.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

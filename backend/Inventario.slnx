@@ -9,6 +9,11 @@
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Infrastructure/Inventario.Plataforma.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Proveedores/">
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Application/Inventario.Proveedores.Application.csproj" />
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Domain/Inventario.Proveedores.Domain.csproj" />
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Infrastructure/Inventario.Proveedores.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/SharedKernel.Infrastructure/">
     <Project Path="src/SharedKernel.Infrastructure/Inventario.SharedKernel.Infrastructure.csproj" />
   </Folder>
