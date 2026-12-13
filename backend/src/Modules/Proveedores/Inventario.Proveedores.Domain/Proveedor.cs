@@ -50,21 +50,20 @@ public sealed class Proveedor : AggregateRoot, ITenantEntity
     {
         ArgumentNullException.ThrowIfNull(datos);
 
-        if (string.IsNullOrWhiteSpace(datos.Nombre)) throw new DomainException("El nombre del proveedor es obligatorio.");
         if (datos.DiasCredito is < 0 or > MaxDiasCredito)
             throw new DomainException($"Los días de crédito deben estar entre 0 y {MaxDiasCredito}.");
 
-        Nombre = Texto(datos.Nombre, MaxNombre, "El nombre")!;
+        Nombre = Texto.Obligatorio(datos.Nombre, MaxNombre, "El nombre del proveedor");
         Codigo = NormalizarCodigo(datos.Codigo);
-        Nit = Texto(datos.Nit, MaxNit, "El NIT");
-        ContactoNombre = Texto(datos.ContactoNombre, MaxContacto, "El nombre del contacto");
-        Telefono = Texto(datos.Telefono, MaxTelefono, "El teléfono");
-        Whatsapp = Texto(datos.Whatsapp, MaxTelefono, "El WhatsApp");
+        Nit = Texto.Opcional(datos.Nit, MaxNit, "El NIT");
+        ContactoNombre = Texto.Opcional(datos.ContactoNombre, MaxContacto, "El nombre del contacto");
+        Telefono = Texto.Opcional(datos.Telefono, MaxTelefono, "El teléfono");
+        Whatsapp = Texto.Opcional(datos.Whatsapp, MaxTelefono, "El WhatsApp");
         Email = NormalizarEmail(datos.Email);
-        Direccion = Texto(datos.Direccion, MaxDireccion, "La dirección");
-        Ciudad = Texto(datos.Ciudad, MaxCiudad, "La ciudad");
+        Direccion = Texto.Opcional(datos.Direccion, MaxDireccion, "La dirección");
+        Ciudad = Texto.Opcional(datos.Ciudad, MaxCiudad, "La ciudad");
         DiasCredito = datos.DiasCredito;
-        Notas = Texto(datos.Notas, MaxNotas, "Las notas");
+        Notas = Texto.Opcional(datos.Notas, MaxNotas, "Las notas");
     }
 
     /// <summary>Un proveedor inactivo no se ofrece para productos ni pedidos nuevos, pero conserva su historia.</summary>
@@ -76,26 +75,14 @@ public sealed class Proveedor : AggregateRoot, ITenantEntity
     /// El código se guarda sin espacios a los lados y en mayúsculas, para que "prv-bosch" y
     /// "PRV-BOSCH" sean el mismo alias (en el Excel y en la búsqueda). Vacío = sin código.
     /// </summary>
-    public static string? NormalizarCodigo(string? codigo)
-    {
-        var limpio = Texto(codigo, MaxCodigo, "El código");
-        return limpio?.ToUpperInvariant();
-    }
+    public static string? NormalizarCodigo(string? codigo) => Texto.Codigo(codigo, MaxCodigo, "El código");
 
     private static string? NormalizarEmail(string? email)
     {
-        var limpio = Texto(email, MaxEmail, "El correo");
+        var limpio = Texto.Opcional(email, MaxEmail, "El correo");
         if (limpio is null) return null;
         if (!limpio.Contains('@', StringComparison.Ordinal) || limpio.Contains(' ', StringComparison.Ordinal))
             throw new DomainException("El correo del proveedor no es válido.");
         return limpio.ToLowerInvariant();
-    }
-
-    private static string? Texto(string? valor, int maximo, string campo)
-    {
-        if (string.IsNullOrWhiteSpace(valor)) return null;
-        var limpio = valor.Trim();
-        if (limpio.Length > maximo) throw new DomainException($"{campo} admite máximo {maximo} caracteres.");
-        return limpio;
     }
 }

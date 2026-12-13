@@ -1,6 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Inventario.Api.Endpoints;
 using Inventario.Api.Seguridad;
+using Inventario.Catalogo.Application;
+using Inventario.Catalogo.Infrastructure;
 using Inventario.Plataforma.Application;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
@@ -31,6 +35,7 @@ var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOption
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<IUsuarioActual, HttpUsuarioActual>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 
 // ---------- Módulos ----------
@@ -38,6 +43,12 @@ builder.Services.AddPlataformaApplication();
 builder.Services.AddPlataformaInfrastructure(connectionString);
 builder.Services.AddProveedoresApplication();
 builder.Services.AddProveedoresInfrastructure(connectionString);
+builder.Services.AddCatalogoApplication();
+builder.Services.AddCatalogoInfrastructure(connectionString);
+
+// Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 
 // ---------- Seguridad ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -94,6 +105,7 @@ app.MapHealthChecks("/salud");
 app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
 app.MapProveedoresEndpoints();
+app.MapCatalogoEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

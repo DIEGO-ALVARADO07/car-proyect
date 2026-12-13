@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
@@ -43,6 +44,9 @@ public sealed class ApiFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
         await using (var db = new ProveedoresDbContext(OpcionesAdmin<ProveedoresDbContext>(ProveedoresDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }        await using (var db = new CatalogoDbContext(OpcionesAdmin<CatalogoDbContext>(CatalogoDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -96,6 +100,13 @@ public sealed class ApiFixture : IAsyncLifetime
         return new PlataformaDbContext(options.Options, tenantContext);
     }
 
+    /// <summary>DbContext del Catálogo para una empresa dada, conectado como inventario_app.</summary>
+    public CatalogoDbContext CrearCatalogoDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<CatalogoDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, CatalogoDbContext.Modulo);
+        return new CatalogoDbContext(options.Options, tenantContext);
+    }
     /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>
     public ProveedoresDbContext CrearProveedoresDbContextApp(TenantContextBase tenantContext)
     {

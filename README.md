@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (módulo Proveedores listo).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (Proveedores y Catálogo básico listos).
 
 ## Estructura del repositorio
 
@@ -45,6 +45,7 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 # Cada módulo tiene sus propias migraciones. Plataforma va primero (crea tenants y las funciones de RLS).
 dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma.Infrastructure --startup-project src/Api --context PlataformaDbContext
 dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedores.Infrastructure --startup-project src/Api --context ProveedoresDbContext
+dotnet ef database update --project src/Modules/Catalogo/Inventario.Catalogo.Infrastructure --startup-project src/Api --context CatalogoDbContext
 ```
 
 Ejecutar:
@@ -68,6 +69,13 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/proveedores` | Permiso `proveedores.gestionar` | Crear proveedor (código/alias opcional, único por empresa) |
 | `PUT /api/v1/proveedores/{id}` | Permiso `proveedores.gestionar` | Editar proveedor |
 | `POST /api/v1/proveedores/{id}/inactivar` · `/activar` | Permiso `proveedores.gestionar` | Inactivar o reactivar (no se borra) |
+| `GET /api/v1/categorias` · `GET /api/v1/marcas` | Permiso `productos.ver` | Categorías (con subcategorías) y marcas |
+| `POST`/`PUT /api/v1/categorias`, `/api/v1/marcas` | Permiso `productos.gestionar` | Crear, renombrar, mover o inactivar; nombres únicos sin importar mayúsculas |
+| `GET /api/v1/productos?buscar=&categoriaId=&marcaId=&estado=&pagina=&tamano=` | Permiso `productos.ver` | Buscar productos; costo y margen solo con `productos.ver_costos` |
+| `GET /api/v1/productos/{id}` | Permiso `productos.ver` | Detalle del producto |
+| `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente` |
+| `POST /api/v1/productos/{id}/inactivar` · `/activar` | Permiso `productos.gestionar` | Inactivar o reactivar (no se borra) |
+| `GET /api/v1/productos/{id}/historial-precios` | Permiso `productos.ver_costos` | Cambios de precio y costo (quién, cuándo, antes y después) |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
 
@@ -80,7 +88,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión y el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento) y el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

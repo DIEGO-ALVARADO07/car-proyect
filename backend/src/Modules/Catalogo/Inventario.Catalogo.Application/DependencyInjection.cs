@@ -1,0 +1,27 @@
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Inventario.Catalogo.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registra los casos de uso del módulo Catálogo.</summary>
+    public static IServiceCollection AddCatalogoApplication(this IServiceCollection services)
+    {
+        services.AddScoped<ListarCategoriasHandler>();
+        services.AddScoped<CrearCategoriaHandler>();
+        services.AddScoped<ActualizarCategoriaHandler>();
+        services.AddScoped<CambiarEstadoCategoriaHandler>();
+
+        services.AddScoped<ListarMarcasHandler>();
+        services.AddScoped<CrearMarcaHandler>();
+        services.AddScoped<RenombrarMarcaHandler>();
+
+        services.AddScoped<CrearProductoHandler>();
+        services.AddScoped<ActualizarProductoHandler>();
+        services.AddScoped<CambiarEstadoProductoHandler>();
+        services.AddScoped<ObtenerProductoHandler>();
+        services.AddScoped<ListarProductosHandler>();
+        services.AddScoped<ListarHistorialPreciosHandler>();
+        return services;
+    }
+}

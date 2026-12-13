@@ -1,3 +1,4 @@
+using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
@@ -37,6 +38,12 @@ public abstract class ModuloDesignTimeFactory<TContext>(string modulo) : IDesign
 public sealed class PlataformaDesignTimeFactory() : ModuloDesignTimeFactory<PlataformaDbContext>(PlataformaDbContext.Modulo)
 {
     protected override PlataformaDbContext Crear(DbContextOptions<PlataformaDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class CatalogoDesignTimeFactory() : ModuloDesignTimeFactory<CatalogoDbContext>(CatalogoDbContext.Modulo)
+{
+    protected override CatalogoDbContext Crear(DbContextOptions<CatalogoDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }
 

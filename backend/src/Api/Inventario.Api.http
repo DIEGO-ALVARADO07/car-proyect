@@ -93,3 +93,55 @@ POST {{Api}}/api/v1/auth/logout
 Content-Type: application/json
 
 { "refreshToken": "{{login.response.body.$.refreshToken}}" }
+
+### Crear categoría principal
+# @name categoria
+POST {{Api}}/api/v1/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Frenos" }
+
+### Crear subcategoría
+POST {{Api}}/api/v1/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Pastillas", "categoriaPadreId": "{{categoria.response.body.$.id}}" }
+
+### Crear marca
+# @name marca
+POST {{Api}}/api/v1/marcas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Bosch" }
+
+### Crear producto completo (queda activo). Sin nombre, precio, costo o categoría queda pendiente.
+# @name producto
+POST {{Api}}/api/v1/productos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "referencia": "0986AB1234",
+  "nombre": "Pastillas de freno delanteras",
+  "categoriaId": "{{categoria.response.body.$.id}}",
+  "marcaId": "{{marca.response.body.$.id}}",
+  "precioVenta": 120000,
+  "costo": 75000,
+  "stockMinimo": 2,
+  "ubicacion": "Estante A3"
+}
+
+### Buscar productos (filtros opcionales: categoriaId, marcaId, estado=activo|pendiente|inactivo)
+GET {{Api}}/api/v1/productos?buscar=pastillas&pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Productos pendientes por completar
+GET {{Api}}/api/v1/productos?estado=pendiente
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Historial de precios y costos
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/historial-precios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

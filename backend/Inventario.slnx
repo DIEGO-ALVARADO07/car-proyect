@@ -4,6 +4,11 @@
     <Project Path="src/Api/Inventario.Api.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Catalogo/">
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Application/Inventario.Catalogo.Application.csproj" />
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Domain/Inventario.Catalogo.Domain.csproj" />
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Infrastructure/Inventario.Catalogo.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Plataforma/">
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Application/Inventario.Plataforma.Application.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />

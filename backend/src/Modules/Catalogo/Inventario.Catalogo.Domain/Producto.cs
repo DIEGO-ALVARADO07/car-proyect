@@ -1,0 +1,173 @@
+using Inventario.SharedKernel.Domain;
+
+namespace Inventario.Catalogo.Domain;
+
+public enum EstadoProducto
+{
+    /// <summary>Datos completos: se puede vender.</summary>
+    Activo,
+    /// <summary>Le faltan datos (ver <see cref="Producto.CamposFaltantes"/>); va a la bandeja de pendientes.</summary>
+    Pendiente,
+    /// <summary>Retirado del catálogo por el usuario; conserva su historia.</summary>
+    Inactivo,
+}
+
+/// <summary>Datos descriptivos del producto (precio y costo se cambian aparte, con historial).</summary>
+public sealed record DatosProducto(
+    string Referencia,
+    string? Nombre = null,
+    string? Descripcion = null,
+    Guid? CategoriaId = null,
+    Guid? MarcaId = null,
+    string? UnidadMedida = null,
+    decimal StockMinimo = 0,
+    decimal? StockMaximo = null,
+    string? Ubicacion = null);
+
+/// <summary>
+/// RF-CAT-01: artículo que vende el negocio. La referencia es única por empresa (RN-02).
+/// Un producto al que le faltan datos queda <see cref="EstadoProducto.Pendiente"/> con la lista
+/// de campos faltantes, en vez de rechazarse: así ninguna fila del Excel se pierde (RF-IMP-04).
+/// </summary>
+public sealed class Producto : AggregateRoot, ITenantEntity
+{
+    public const int MaxReferencia = 60;
+    public const int MaxNombre = 200;
+    public const int MaxDescripcion = 4000;
+    public const int MaxUnidad = 10;
+    public const int MaxUbicacion = 60;
+    public const string UnidadPorDefecto = "UND";
+
+    /// <summary>Nombres de los campos que pueden faltar (se guardan en campos_faltantes).</summary>
+    public static class Campos
+    {
+        public const string Nombre = "nombre";
+        public const string PrecioVenta = "precio_venta";
+        public const string Costo = "costo";
+        public const string Categoria = "categoria";
+    }
+
+    public Guid TenantId { get; private set; }
+    public string Referencia { get; private set; } = null!;
+    public string? Nombre { get; private set; }
+    public string? Descripcion { get; private set; }
+    public Guid? CategoriaId { get; private set; }
+    public Guid? MarcaId { get; private set; }
+    public string UnidadMedida { get; private set; } = UnidadPorDefecto;
+    public decimal? CostoPromedio { get; private set; }
+    public decimal? PrecioVenta { get; private set; }
+    public decimal StockMinimo { get; private set; }
+    public decimal? StockMaximo { get; private set; }
+    public string? Ubicacion { get; private set; }
+    public EstadoProducto Estado { get; private set; }
+    public string[] CamposFaltantes { get; private set; } = [];
+    public Guid? CreadoPor { get; private set; }
+    public DateTimeOffset CreadoEn { get; private set; }
+    public DateTimeOffset? ActualizadoEn { get; private set; }
+
+    private Producto() { }
+
+    /// <summary>Crea el producto sin precio ni costo; se asignan con <see cref="CambiarPrecios"/>.</summary>
+    public static Producto Crear(Guid tenantId, DatosProducto datos, Guid? creadoPor, DateTimeOffset ahora)
+    {
+        if (tenantId == Guid.Empty) throw new DomainException("El producto debe pertenecer a una empresa.");
+
+        var producto = new Producto { TenantId = tenantId, CreadoPor = creadoPor, CreadoEn = ahora };
+        producto.AplicarDatos(datos);
+        producto.RecalcularEstado();
+        return producto;
+    }
+
+    public void Actualizar(DatosProducto datos, DateTimeOffset ahora)
+    {
+        AplicarDatos(datos);
+        ActualizadoEn = ahora;
+        RecalcularEstado();
+    }
+
+    /// <summary>
+    /// RF-CAT-07: cambia precio de venta y costo. Devuelve el registro de historial si alguno de
+    /// los dos cambió (el que llama lo guarda), o null si quedaron iguales.
+    /// </summary>
+    public HistorialPrecio? CambiarPrecios(
+        decimal? precioVenta, decimal? costo, OrigenPrecio origen, Guid? usuarioId, DateTimeOffset ahora)
+    {
+        if (precioVenta is <= 0) throw new DomainException("El precio de venta debe ser mayor que cero.");
+        if (costo is < 0) throw new DomainException("El costo no puede ser negativo.");
+        ValidarDecimales(precioVenta, 2, "El precio de venta");
+        ValidarDecimales(costo, 2, "El costo");
+
+        if (precioVenta == PrecioVenta && costo == CostoPromedio) return null;
+
+        var precioAnterior = PrecioVenta;
+        var costoAnterior = CostoPromedio;
+        PrecioVenta = precioVenta;
+        CostoPromedio = costo;
+        ActualizadoEn = ahora;
+        RecalcularEstado();
+
+        return new HistorialPrecio(this, precioAnterior, costoAnterior, origen, usuarioId, ahora);
+    }
+
+    public void Inactivar(DateTimeOffset ahora)
+    {
+        Estado = EstadoProducto.Inactivo;
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>Vuelve a activo, o a pendiente si todavía le faltan datos.</summary>
+    public void Activar(DateTimeOffset ahora)
+    {
+        Estado = EstadoProducto.Activo;
+        ActualizadoEn = ahora;
+        RecalcularEstado();
+    }
+
+    /// <summary>RN-03: solo se vende un producto activo (con precio).</summary>
+    public bool SePuedeVender => Estado == EstadoProducto.Activo && PrecioVenta is > 0;
+
+    public static string NormalizarReferencia(string referencia) =>
+        Texto.Codigo(referencia, MaxReferencia, "La referencia")
+        ?? throw new DomainException("La referencia es obligatoria.");
+
+    private void AplicarDatos(DatosProducto datos)
+    {
+        ArgumentNullException.ThrowIfNull(datos);
+
+        if (datos.StockMinimo < 0) throw new DomainException("El stock mínimo no puede ser negativo.");
+        if (datos.StockMaximo is { } maximo && maximo < datos.StockMinimo)
+            throw new DomainException("El stock máximo no puede ser menor que el mínimo.");
+        ValidarDecimales(datos.StockMinimo, 3, "El stock mínimo");
+        ValidarDecimales(datos.StockMaximo, 3, "El stock máximo");
+
+        Referencia = NormalizarReferencia(datos.Referencia);
+        Nombre = Texto.Opcional(datos.Nombre, MaxNombre, "El nombre");
+        Descripcion = Texto.Opcional(datos.Descripcion, MaxDescripcion, "La descripción");
+        CategoriaId = datos.CategoriaId;
+        MarcaId = datos.MarcaId;
+        UnidadMedida = Texto.Codigo(datos.UnidadMedida, MaxUnidad, "La unidad de medida") ?? UnidadPorDefecto;
+        StockMinimo = datos.StockMinimo;
+        StockMaximo = datos.StockMaximo;
+        Ubicacion = Texto.Opcional(datos.Ubicacion, MaxUbicacion, "La ubicación");
+    }
+
+    /// <summary>Calcula los campos faltantes y, salvo que esté inactivo, el estado activo/pendiente.</summary>
+    private void RecalcularEstado()
+    {
+        var faltantes = new List<string>(4);
+        if (Nombre is null) faltantes.Add(Campos.Nombre);
+        if (PrecioVenta is null) faltantes.Add(Campos.PrecioVenta);
+        if (CostoPromedio is null) faltantes.Add(Campos.Costo);
+        if (CategoriaId is null) faltantes.Add(Campos.Categoria);
+        CamposFaltantes = [.. faltantes];
+
+        if (Estado != EstadoProducto.Inactivo)
+            Estado = faltantes.Count == 0 ? EstadoProducto.Activo : EstadoProducto.Pendiente;
+    }
+
+    private static void ValidarDecimales(decimal? valor, int decimales, string campo)
+    {
+        if (valor is { } v && decimal.Round(v, decimales) != v)
+            throw new DomainException($"{campo} admite máximo {decimales} decimales.");
+    }
+}
