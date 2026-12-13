@@ -76,6 +76,11 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente` |
 | `POST /api/v1/productos/{id}/inactivar` · `/activar` | Permiso `productos.gestionar` | Inactivar o reactivar (no se borra) |
 | `GET /api/v1/productos/{id}/historial-precios` | Permiso `productos.ver_costos` | Cambios de precio y costo (quién, cuándo, antes y después) |
+| `GET /api/v1/productos/{id}/proveedores` | Permiso `productos.ver` | Proveedores del producto, principal primero (costo solo con `productos.ver_costos`) |
+| `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
+| `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
+| `GET` · `PUT /api/v1/proveedores/{id}/marcas` | Permiso `proveedores.gestionar` | Marcas que maneja el proveedor (el PUT reemplaza la lista) |
+| `GET /api/v1/proveedores/{id}/productos` | Permiso `proveedores.gestionar` | Productos del proveedor agrupados por marca |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
 
@@ -88,7 +93,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento) y el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento) el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) y los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

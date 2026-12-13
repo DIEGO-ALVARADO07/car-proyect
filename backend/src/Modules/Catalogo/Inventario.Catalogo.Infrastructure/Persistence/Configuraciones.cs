@@ -68,6 +68,10 @@ internal sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         builder.HasIndex(p => new { p.TenantId, p.Nombre });
         builder.HasIndex(p => new { p.TenantId, p.Estado });
 
+        // Proveedores del producto: parte del agregado (se borran con él al quitarlos de la lista).
+        builder.HasMany(p => p.Proveedores).WithOne().HasForeignKey(pp => pp.ProductoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.Proveedores).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Ignore(p => p.SePuedeVender);
         builder.Ignore(p => p.DomainEvents);
     }
@@ -90,5 +94,51 @@ internal sealed class HistorialPrecioConfiguration : IEntityTypeConfiguration<Hi
 
         builder.HasOne<Producto>().WithMany().HasForeignKey(h => h.ProductoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(h => new { h.ProductoId, h.Fecha });
+    }
+}
+
+/// <summary>Tabla del módulo Proveedores, leída aquí sin crearla ni migrarla.</summary>
+internal sealed class ProveedorRefConfiguration : IEntityTypeConfiguration<ProveedorRef>
+{
+    public void Configure(EntityTypeBuilder<ProveedorRef> builder)
+    {
+        builder.ToTable("proveedores", t => t.ExcludeFromMigrations());
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Codigo).HasMaxLength(30);
+        builder.Property(p => p.Nombre).HasMaxLength(150).IsRequired();
+    }
+}
+
+internal sealed class ProveedorMarcaConfiguration : IEntityTypeConfiguration<ProveedorMarca>
+{
+    public void Configure(EntityTypeBuilder<ProveedorMarca> builder)
+    {
+        builder.ToTable("proveedor_marcas");
+        builder.HasKey(pm => new { pm.ProveedorId, pm.MarcaId });
+        builder.HasOne<ProveedorRef>().WithMany().HasForeignKey(pm => pm.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Marca>().WithMany().HasForeignKey(pm => pm.MarcaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(pm => new { pm.TenantId, pm.MarcaId });
+    }
+}
+
+internal sealed class ProductoProveedorConfiguration : IEntityTypeConfiguration<ProductoProveedor>
+{
+    public void Configure(EntityTypeBuilder<ProductoProveedor> builder)
+    {
+        builder.ToTable("producto_proveedores", t =>
+        {
+            t.HasCheckConstraint("ck_producto_proveedores_costo", "costo IS NULL OR costo >= 0");
+            t.HasCheckConstraint("ck_producto_proveedores_entrega", "tiempo_entrega_dias IS NULL OR tiempo_entrega_dias BETWEEN 0 AND 365");
+        });
+        builder.HasKey(pp => pp.Id);
+        builder.Property(pp => pp.Id).ValueGeneratedNever();
+        builder.Property(pp => pp.ReferenciaProveedor).HasMaxLength(ProductoProveedor.MaxReferencia);
+        builder.Property(pp => pp.Costo).HasPrecision(14, 2);
+
+        builder.HasOne<ProveedorRef>().WithMany().HasForeignKey(pp => pp.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(pp => new { pp.ProductoId, pp.ProveedorId }).IsUnique();
+        builder.HasIndex(pp => new { pp.TenantId, pp.ProveedorId });
+        // "Un solo principal por producto" se crea a mano en la migración como restricción
+        // diferible, para poder cambiar de principal en una sola transacción.
     }
 }

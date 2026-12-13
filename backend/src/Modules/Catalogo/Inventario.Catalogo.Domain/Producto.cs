@@ -26,6 +26,7 @@ public sealed record DatosProducto(
 
 /// <summary>
 /// RF-CAT-01: artículo que vende el negocio. La referencia es única por empresa (RN-02).
+/// Cada producto es de una sola marca (RN-24): la misma pieza en otra marca es otro producto.
 /// Un producto al que le faltan datos queda <see cref="EstadoProducto.Pendiente"/> con la lista
 /// de campos faltantes, en vez de rechazarse: así ninguna fila del Excel se pierde (RF-IMP-04).
 /// </summary>
@@ -45,7 +46,10 @@ public sealed class Producto : AggregateRoot, ITenantEntity
         public const string PrecioVenta = "precio_venta";
         public const string Costo = "costo";
         public const string Categoria = "categoria";
+        public const string Proveedor = "proveedor";
     }
+
+    private readonly List<ProductoProveedor> _proveedores = [];
 
     public Guid TenantId { get; private set; }
     public string Referencia { get; private set; } = null!;
@@ -64,6 +68,9 @@ public sealed class Producto : AggregateRoot, ITenantEntity
     public Guid? CreadoPor { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? ActualizadoEn { get; private set; }
+
+    /// <summary>Proveedor principal y alternos (RF-PRV-03). Hay que cargarlos para modificar el producto.</summary>
+    public IReadOnlyCollection<ProductoProveedor> Proveedores => _proveedores.AsReadOnly();
 
     private Producto() { }
 
@@ -123,6 +130,48 @@ public sealed class Producto : AggregateRoot, ITenantEntity
         RecalcularEstado();
     }
 
+    /// <summary>
+    /// RF-PRV-03: agrega o actualiza un proveedor del producto. El primero queda como principal;
+    /// si se marca otro como principal, el anterior pasa a alterno (un solo principal).
+    /// </summary>
+    /// <param name="conservarCosto">true si el usuario no puede ver costos: no cambia el costo guardado.</param>
+    /// <returns>true si el proveedor es nuevo para este producto.</returns>
+    public bool AsignarProveedor(CondicionesProveedor condiciones, bool conservarCosto, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(condiciones);
+
+        var existente = _proveedores.Find(p => p.ProveedorId == condiciones.ProveedorId);
+        var nuevo = existente is null;
+        var proveedor = existente ?? new ProductoProveedor(this, condiciones.ProveedorId);
+        proveedor.Aplicar(condiciones, conservarCosto && !nuevo);
+        if (nuevo) _proveedores.Add(proveedor);
+
+        if (condiciones.EsPrincipal || !_proveedores.Exists(p => p.EsPrincipal))
+        {
+            foreach (var otro in _proveedores) otro.EsPrincipal = false;
+            proveedor.EsPrincipal = true;
+        }
+
+        ActualizadoEn = ahora;
+        RecalcularEstado();
+        return nuevo;
+    }
+
+    /// <summary>Quita un proveedor. Si era el principal, el alterno más antiguo pasa a principal.</summary>
+    public bool QuitarProveedor(Guid proveedorId, DateTimeOffset ahora)
+    {
+        var proveedor = _proveedores.Find(p => p.ProveedorId == proveedorId);
+        if (proveedor is null) return false;
+
+        _proveedores.Remove(proveedor);
+        if (proveedor.EsPrincipal && _proveedores.Count > 0)
+            _proveedores.OrderBy(p => p.Id).First().EsPrincipal = true;
+
+        ActualizadoEn = ahora;
+        RecalcularEstado();
+        return true;
+    }
+
     /// <summary>RN-03: solo se vende un producto activo (con precio).</summary>
     public bool SePuedeVender => Estado == EstadoProducto.Activo && PrecioVenta is > 0;
 
@@ -154,11 +203,12 @@ public sealed class Producto : AggregateRoot, ITenantEntity
     /// <summary>Calcula los campos faltantes y, salvo que esté inactivo, el estado activo/pendiente.</summary>
     private void RecalcularEstado()
     {
-        var faltantes = new List<string>(4);
+        var faltantes = new List<string>(5);
         if (Nombre is null) faltantes.Add(Campos.Nombre);
         if (PrecioVenta is null) faltantes.Add(Campos.PrecioVenta);
         if (CostoPromedio is null) faltantes.Add(Campos.Costo);
         if (CategoriaId is null) faltantes.Add(Campos.Categoria);
+        if (_proveedores.Count == 0) faltantes.Add(Campos.Proveedor);
         CamposFaltantes = [.. faltantes];
 
         if (Estado != EstadoProducto.Inactivo)

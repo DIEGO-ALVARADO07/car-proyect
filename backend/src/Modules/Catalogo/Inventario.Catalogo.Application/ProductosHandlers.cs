@@ -28,11 +28,16 @@ public sealed record ProductoDto(
     string? Ubicacion,
     EstadoProducto Estado,
     string[] CamposFaltantes,
+    Guid? ProveedorPrincipalId,
+    string? ProveedorPrincipalNombre,
     DateTimeOffset CreadoEn,
     DateTimeOffset? ActualizadoEn);
 
 /// <param name="PuedeVerCostos">Si es false, el costo enviado se ignora y se conserva el actual.</param>
-public sealed record ProductoCommand(DatosProducto Datos, decimal? PrecioVenta, decimal? Costo, bool PuedeVerCostos);
+/// <param name="Proveedores">Solo al crear: proveedores iniciales. Después se manejan aparte.</param>
+public sealed record ProductoCommand(
+    DatosProducto Datos, decimal? PrecioVenta, decimal? Costo, bool PuedeVerCostos,
+    IReadOnlyList<CondicionesProveedor>? Proveedores = null);
 
 public sealed record ListarProductosQuery(
     string? Buscar, Guid? CategoriaId, Guid? MarcaId, EstadoProducto? Estado, int? Pagina, int? Tamano, bool VerCostos);
@@ -54,7 +59,11 @@ internal static class ProductoConsultas
             verCostos && p.PrecioVenta > 0 && p.CostoPromedio != null
                 ? (decimal?)Math.Round((p.PrecioVenta.Value - p.CostoPromedio.Value) * 100 / p.PrecioVenta.Value, 2)
                 : null,
-            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado, p.CamposFaltantes, p.CreadoEn, p.ActualizadoEn);
+            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado, p.CamposFaltantes,
+            p.Proveedores.Where(pp => pp.EsPrincipal).Select(pp => (Guid?)pp.ProveedorId).FirstOrDefault(),
+            db.Proveedores.Where(pr => p.Proveedores.Any(pp => pp.EsPrincipal && pp.ProveedorId == pr.Id))
+                .Select(pr => pr.Nombre).FirstOrDefault(),
+            p.CreadoEn, p.ActualizadoEn);
 
     public static Task<ProductoDto> ObtenerAsync(ICatalogoDbContext db, Guid id, bool verCostos, CancellationToken ct) =>
         db.Productos.AsNoTracking().Where(p => p.Id == id).Select(ADto(db, verCostos)).FirstAsync(ct);
@@ -104,6 +113,12 @@ public sealed class CrearProductoHandler(
             var costo = command.PuedeVerCostos ? command.Costo : null;
             var historial = producto.CambiarPrecios(command.PrecioVenta, costo, OrigenPrecio.Manual, usuario.UsuarioId, ahora);
 
+            foreach (var condiciones in command.Proveedores ?? [])
+            {
+                if (await AsignacionProveedores.AsignarAsync(db, producto, condiciones, command.PuedeVerCostos, ahora, ct) is { } errorProveedor)
+                    return Result.Failure<ProductoDto>(errorProveedor);
+            }
+
             db.Productos.Add(producto);
             if (historial is not null) db.HistorialPrecios.Add(historial);
             await db.SaveChangesAsync(ct);
@@ -123,7 +138,7 @@ public sealed class ActualizarProductoHandler(ICatalogoDbContext db, IUsuarioAct
     public async Task<Result<ProductoDto>> HandleAsync(Guid id, ProductoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var producto = await db.Productos.FirstOrDefaultAsync(p => p.Id == id, ct);
+        var producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (producto is null) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoNoEncontrado);
 
         if (await ProductoConsultas.ValidarAsync(db, producto.TenantId, producto.Id, command.Datos, ct) is { } error)
@@ -152,7 +167,7 @@ public sealed class CambiarEstadoProductoHandler(ICatalogoDbContext db, TimeProv
 {
     public async Task<Result<ProductoDto>> HandleAsync(Guid id, bool activo, bool verCostos, CancellationToken ct)
     {
-        var producto = await db.Productos.FirstOrDefaultAsync(p => p.Id == id, ct);
+        var producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (producto is null) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoNoEncontrado);
 
         if (activo) producto.Activar(clock.GetUtcNow());

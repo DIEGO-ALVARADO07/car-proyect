@@ -255,6 +255,128 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Catalogo.Domain.ProductoProveedor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Costo")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("costo");
+
+                    b.Property<bool>("EsPrincipal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_principal");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<string>("ReferenciaProveedor")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("referencia_proveedor");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int?>("TiempoEntregaDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("tiempo_entrega_dias");
+
+                    b.HasKey("Id")
+                        .HasName("pk_producto_proveedores");
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_producto_proveedores_proveedor_id");
+
+                    b.HasIndex("ProductoId", "ProveedorId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_producto_proveedores_producto_id_proveedor_id");
+
+                    b.HasIndex("TenantId", "ProveedorId")
+                        .HasDatabaseName("ix_producto_proveedores_tenant_id_proveedor_id");
+
+                    b.ToTable("producto_proveedores", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_producto_proveedores_costo", "costo IS NULL OR costo >= 0");
+
+                            t.HasCheckConstraint("ck_producto_proveedores_entrega", "tiempo_entrega_dias IS NULL OR tiempo_entrega_dias BETWEEN 0 AND 365");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.ProveedorMarca", b =>
+                {
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<Guid>("MarcaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marca_id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("ProveedorId", "MarcaId")
+                        .HasName("pk_proveedor_marcas");
+
+                    b.HasIndex("MarcaId")
+                        .HasDatabaseName("ix_proveedor_marcas_marca_id");
+
+                    b.HasIndex("TenantId", "MarcaId")
+                        .HasDatabaseName("ix_proveedor_marcas_tenant_id_marca_id");
+
+                    b.ToTable("proveedor_marcas", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.ProveedorRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_proveedores");
+
+                    b.ToTable("proveedores", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Catalogo.Domain.Categoria", b =>
                 {
                     b.HasOne("Inventario.Catalogo.Domain.Categoria", null)
@@ -287,6 +409,45 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MarcaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_productos_marcas_marca_id");
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.ProductoProveedor", b =>
+                {
+                    b.HasOne("Inventario.Catalogo.Domain.Producto", null)
+                        .WithMany("Proveedores")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_producto_proveedores_productos_producto_id");
+
+                    b.HasOne("Inventario.Catalogo.Domain.ProveedorRef", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_producto_proveedores_proveedor_ref_proveedor_id");
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.ProveedorMarca", b =>
+                {
+                    b.HasOne("Inventario.Catalogo.Domain.Marca", null)
+                        .WithMany()
+                        .HasForeignKey("MarcaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proveedor_marcas_marcas_marca_id");
+
+                    b.HasOne("Inventario.Catalogo.Domain.ProveedorRef", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proveedor_marcas_proveedor_ref_proveedor_id");
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.Producto", b =>
+                {
+                    b.Navigation("Proveedores");
                 });
 #pragma warning restore 612, 618
         }

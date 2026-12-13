@@ -117,7 +117,7 @@ Content-Type: application/json
 
 { "nombre": "Bosch" }
 
-### Crear producto completo (queda activo). Sin nombre, precio, costo o categoría queda pendiente.
+### Crear producto con su proveedor (queda activo). Sin nombre, precio, costo, categoría o proveedor queda pendiente.
 # @name producto
 POST {{Api}}/api/v1/productos
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
@@ -131,7 +131,8 @@ Content-Type: application/json
   "precioVenta": 120000,
   "costo": 75000,
   "stockMinimo": 2,
-  "ubicacion": "Estante A3"
+  "ubicacion": "Estante A3",
+  "proveedores": [ { "proveedorId": "{{proveedor.response.body.$.id}}", "referenciaProveedor": "BO-0986AB1234", "costo": 72000 } ]
 }
 
 ### Buscar productos (filtros opcionales: categoriaId, marcaId, estado=activo|pendiente|inactivo)
@@ -144,4 +145,26 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Historial de precios y costos
 GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/historial-precios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Marcas que maneja el proveedor (reemplaza la lista; dos proveedores pueden tener la misma marca)
+PUT {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/marcas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "marcaIds": ["{{marca.response.body.$.id}}"] }
+
+### Proveedores sugeridos para el producto (los que manejan su marca)
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/proveedores/sugeridos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Asignar proveedor al producto (el primero queda como principal)
+PUT {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/proveedores/{{proveedor.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "referenciaProveedor": "BO-0986AB1234", "costo": 72000, "esPrincipal": true, "tiempoEntregaDias": 2 }
+
+### Productos del proveedor agrupados por marca
+GET {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/productos
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

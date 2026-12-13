@@ -9,7 +9,7 @@ namespace Inventario.IntegrationTests;
 /// <summary>RF-CAT-01/05/07/09, RN-02 y RN-03: categorías, marcas, productos, historial y costos ocultos.</summary>
 public sealed class CatalogoTests(ApiFixture fixture)
 {
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    internal static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // ---------- Categorías y marcas ----------
 
@@ -58,6 +58,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
         using var client = await ClienteDuenoAsync(await fixture.CrearEmpresaAsync("Repuestos", Ct));
         var frenos = await CrearCategoriaAsync(client, "Frenos", null);
         var bosch = await CrearMarcaAsync(client, "Bosch");
+        var proveedor = await CrearProveedorAsync(client, "Distribuidora Bosch");
 
         var producto = await CrearProductoAsync(client, new
         {
@@ -68,6 +69,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
             precioVenta = 100000m,
             costo = 60000m,
             stockMinimo = 2m,
+            proveedores = new[] { new { proveedorId = proveedor, referenciaProveedor = "bo-1234", costo = 58000m } },
         });
 
         Assert.Equal("0986AB1234", producto.Referencia);
@@ -78,6 +80,8 @@ public sealed class CatalogoTests(ApiFixture fixture)
         Assert.Equal("UND", producto.UnidadMedida);
         Assert.Equal(60000m, producto.Costo);
         Assert.Equal(40m, producto.MargenPct);
+        Assert.Equal(proveedor, producto.ProveedorPrincipalId);
+        Assert.Equal("Distribuidora Bosch", producto.ProveedorPrincipalNombre);
 
         var historial = await client.GetFromJsonAsync<List<HistorialPrecioDto>>(
             $"/api/v1/productos/{producto.Id}/historial-precios", Ct);
@@ -98,7 +102,10 @@ public sealed class CatalogoTests(ApiFixture fixture)
         var pendiente = await CrearProductoAsync(client, new { referencia = "FA-100", precioVenta = 25000m });
 
         Assert.Equal("pendiente", pendiente.Estado);
-        Assert.Equal(["nombre", "costo", "categoria"], pendiente.CamposFaltantes);
+        Assert.Equal(["nombre", "costo", "categoria", "proveedor"], pendiente.CamposFaltantes);
+
+        var proveedor = await CrearProveedorAsync(client, "Filtros SA");
+        (await client.PutAsJsonAsync($"/api/v1/productos/{pendiente.Id}/proveedores/{proveedor}", new { }, Ct)).EnsureSuccessStatusCode();
 
         var completar = await client.PutAsJsonAsync($"/api/v1/productos/{pendiente.Id}", new
         {
@@ -167,10 +174,11 @@ public sealed class CatalogoTests(ApiFixture fixture)
         var frenos = await CrearCategoriaAsync(client, "Frenos", null);
         var pastillas = await CrearCategoriaAsync(client, "Pastillas", frenos.Id);
         var motor = await CrearCategoriaAsync(client, "Motor", null);
+        var proveedor = await CrearProveedorAsync(client, "Autopartes");
 
-        var disco = await CrearProductoAsync(client, Completo("DF-1", "Disco de freno", frenos.Id));
-        var pastilla = await CrearProductoAsync(client, Completo("PF-1", "Pastilla cerámica", pastillas.Id));
-        await CrearProductoAsync(client, Completo("BJ-1", "Bujía", motor.Id));
+        var disco = await CrearProductoAsync(client, Completo("DF-1", "Disco de freno", frenos.Id, proveedor));
+        var pastilla = await CrearProductoAsync(client, Completo("PF-1", "Pastilla cerámica", pastillas.Id, proveedor));
+        await CrearProductoAsync(client, Completo("BJ-1", "Bujía", motor.Id, proveedor));
         var pendiente = await CrearProductoAsync(client, new { referencia = "SIN-DATOS" });
 
         var deFrenos = await ListarAsync(client, $"?categoriaId={frenos.Id}");
@@ -290,10 +298,17 @@ public sealed class CatalogoTests(ApiFixture fixture)
 
     // ---------- Ayudantes ----------
 
-    private static object Completo(string referencia, string nombre, Guid categoriaId) =>
-        new { referencia, nombre, categoriaId, precioVenta = 1000m, costo = 500m };
+    private static object Completo(string referencia, string nombre, Guid categoriaId, Guid proveedorId) =>
+        new { referencia, nombre, categoriaId, precioVenta = 1000m, costo = 500m, proveedores = new[] { new { proveedorId } } };
 
-    private async Task<HttpClient> ClienteDuenoAsync(EmpresaPrueba empresa)
+    internal static async Task<Guid> CrearProveedorAsync(HttpClient client, string nombre, string? codigo = null)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/proveedores", new { nombre, codigo }, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ProveedorDto>(Ct))!.Id;
+    }
+
+    internal async Task<HttpClient> ClienteDuenoAsync(EmpresaPrueba empresa)
     {
         var tokens = await fixture.LoginAsync(empresa.DuenoEmail, empresa.DuenoPassword, Ct);
         return fixture.CrearCliente(tokens.AccessToken);
@@ -306,14 +321,14 @@ public sealed class CatalogoTests(ApiFixture fixture)
         return (await response.Content.ReadFromJsonAsync<CategoriaDto>(Ct))!;
     }
 
-    private static async Task<MarcaDto> CrearMarcaAsync(HttpClient client, string nombre)
+    internal static async Task<MarcaDto> CrearMarcaAsync(HttpClient client, string nombre)
     {
         var response = await client.PostAsJsonAsync("/api/v1/marcas", new { nombre }, Ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<MarcaDto>(Ct))!;
     }
 
-    private static async Task<ProductoDto> CrearProductoAsync(HttpClient client, object producto)
+    internal static async Task<ProductoDto> CrearProductoAsync(HttpClient client, object producto)
     {
         var response = await client.PostAsJsonAsync("/api/v1/productos", producto, Ct);
         response.EnsureSuccessStatusCode();
@@ -332,7 +347,7 @@ public sealed record ProductoDto(
     Guid Id, string Referencia, string? Nombre, string? Descripcion, Guid? CategoriaId, string? CategoriaNombre,
     Guid? MarcaId, string? MarcaNombre, string UnidadMedida, decimal? PrecioVenta, decimal? Costo, decimal? MargenPct,
     decimal StockMinimo, decimal? StockMaximo, string? Ubicacion, string Estado, string[] CamposFaltantes,
-    DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
+    Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
 
 public sealed record HistorialPrecioDto(
     Guid Id, decimal? PrecioAnterior, decimal? PrecioNuevo, decimal? CostoAnterior, decimal? CostoNuevo,

@@ -12,6 +12,16 @@ internal static class CatalogoEndpoints
 
     public sealed record MarcaRequest(string Nombre);
 
+    public sealed record MarcasDeProveedorRequest(List<Guid> MarcaIds);
+
+    /// <summary>Condiciones de un proveedor para un producto. Al crear el producto incluye ProveedorId.</summary>
+    public sealed record ProveedorDeProductoRequest(
+        Guid? ProveedorId, string? ReferenciaProveedor, decimal? Costo, bool? EsPrincipal, int? TiempoEntregaDias)
+    {
+        public CondicionesProveedor ACondiciones(Guid proveedorId) =>
+            new(proveedorId, ReferenciaProveedor, Costo, EsPrincipal ?? false, TiempoEntregaDias);
+    }
+
     public sealed record ProductoRequest(
         string Referencia,
         string? Nombre,
@@ -23,12 +33,14 @@ internal static class CatalogoEndpoints
         decimal? Costo,
         decimal? StockMinimo,
         decimal? StockMaximo,
-        string? Ubicacion)
+        string? Ubicacion,
+        List<ProveedorDeProductoRequest>? Proveedores)
     {
         public ProductoCommand ACommand(bool puedeVerCostos) => new(
             new DatosProducto(Referencia, Nombre, Descripcion, CategoriaId, MarcaId, UnidadMedida,
                 StockMinimo ?? 0, StockMaximo, Ubicacion),
-            PrecioVenta, Costo, puedeVerCostos);
+            PrecioVenta, Costo, puedeVerCostos,
+            Proveedores?.Where(p => p.ProveedorId is not null).Select(p => p.ACondiciones(p.ProveedorId!.Value)).ToList());
     }
 
     public static IEndpointRouteBuilder MapCatalogoEndpoints(this IEndpointRouteBuilder app)
@@ -36,6 +48,7 @@ internal static class CatalogoEndpoints
         MapCategorias(app.MapGroup("/api/v1/categorias").WithTags("Catálogo"));
         MapMarcas(app.MapGroup("/api/v1/marcas").WithTags("Catálogo"));
         MapProductos(app.MapGroup("/api/v1/productos").WithTags("Catálogo"));
+        MapProveedoresDeProductos(app);
         return app;
     }
 
@@ -140,6 +153,48 @@ internal static class CatalogoEndpoints
                 Responder(await handler.HandleAsync(id, ct)))
             .RequirePermiso(Permisos.ProductosVerCostos)
             .WithSummary("Historial de cambios de precio y costo");
+    }
+
+    private static void MapProveedoresDeProductos(IEndpointRouteBuilder app)
+    {
+        var productos = app.MapGroup("/api/v1/productos/{id:guid}/proveedores").WithTags("Catálogo");
+
+        productos.MapGet("/", async (Guid id, ClaimsPrincipal user, ListarProveedoresDeProductoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, VerCostos(user), ct)))
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Proveedores del producto (principal primero; costo solo con permiso)");
+
+        productos.MapGet("/sugeridos", async (Guid id, SugerirProveedoresHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Proveedores que manejan la marca del producto y aún no lo surten (sugerencia, no obligación)");
+
+        productos.MapPut("/{proveedorId:guid}", async (Guid id, Guid proveedorId, ProveedorDeProductoRequest r,
+                ClaimsPrincipal user, AsignarProveedorAProductoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r.ACondiciones(proveedorId), VerCostos(user), ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Agregar o actualizar un proveedor del producto (si no tenía la marca, se le agrega)");
+
+        productos.MapDelete("/{proveedorId:guid}", async (Guid id, Guid proveedorId, ClaimsPrincipal user,
+                QuitarProveedorDeProductoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, proveedorId, VerCostos(user), ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Quitar un proveedor del producto");
+
+        var proveedores = app.MapGroup("/api/v1/proveedores/{id:guid}").WithTags("Proveedores")
+            .RequirePermiso(Permisos.ProveedoresGestionar);
+
+        proveedores.MapGet("/marcas", async (Guid id, ListarMarcasDeProveedorHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .WithSummary("Marcas que maneja el proveedor");
+
+        proveedores.MapPut("/marcas", async (Guid id, MarcasDeProveedorRequest r, DefinirMarcasDeProveedorHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r.MarcaIds ?? [], ct)))
+            .WithSummary("Definir las marcas que maneja el proveedor (reemplaza la lista)");
+
+        proveedores.MapGet("/productos", async (Guid id, ClaimsPrincipal user, ProductosDeProveedorHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, VerCostos(user), ct)))
+            .WithSummary("Productos que surte el proveedor, agrupados por marca");
     }
 
     private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
