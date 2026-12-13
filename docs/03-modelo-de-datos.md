@@ -75,6 +75,9 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 |---|---|
 | `proveedores` | Con `codigo` (alias) opcional y único por empresa. |
 | `producto_proveedores` | Proveedor principal + alternos por producto, con costo y referencia del proveedor. Índice único parcial: un solo principal por producto. |
+| `proveedor_marcas` | Marcas que maneja cada proveedor (muchos a muchos: dos proveedores pueden tener la misma marca). Sugiere proveedores al asignarlos y agrupa por marca la vista por proveedor. |
+
+> **Marcas y productos (RN-24 a RN-26):** cada marca es un producto distinto, con su propia referencia, precio, costo y stock. `productos.marca_id` dice de qué marca es; `proveedor_marcas` dice qué marcas maneja cada proveedor; `producto_proveedores` guarda cuánto cobra y qué referencia usa cada proveedor por ese producto.
 
 ### 3.4 Importación de inventario
 ![Importación](database/diagramas/04_importacion_de_inventario.png)

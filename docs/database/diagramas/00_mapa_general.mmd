@@ -31,6 +31,7 @@ flowchart LR
         direction TB
         proveedores["proveedores"]
         producto_proveedores["producto_proveedores"]
+        proveedor_marcas["proveedor_marcas"]
     end
     style m2 fill:#fef3c7,stroke:#94a3b8,stroke-width:1px
     subgraph m3["Importación de inventario"]
@@ -124,6 +125,8 @@ flowchart LR
     productos --> historial_precios
     productos --> producto_proveedores
     proveedores --> producto_proveedores
+    proveedores --> proveedor_marcas
+    marcas --> proveedor_marcas
     importaciones_inventario --> importacion_filas
     productos --> importacion_filas
     productos --> existencias

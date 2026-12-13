@@ -170,8 +170,9 @@ Sistema nuevo e independiente. Se integra con:
 |---|---|---|---|
 | RF-PRV-01 | Crear, editar, inactivar y consultar proveedores: nombre, **código/alias** opcional (numérico o texto, único por empresa), NIT, contacto, teléfono, WhatsApp, correo, dirección, ciudad, días de crédito y notas. | M | 1 |
 | RF-PRV-02 | Buscar y filtrar proveedores por nombre o código/alias. | M | 1 |
-| RF-PRV-03 | Asociar a cada producto un **proveedor principal** y proveedores alternos, cada uno con su costo y la referencia que ese proveedor usa. | M | 1 |
-| RF-PRV-04 | Ver el listado de productos por proveedor (vista por proveedor) y el listado general. | M | 1 |
+| RF-PRV-03 | Asociar a cada producto un **proveedor principal** y proveedores alternos, cada uno con su costo y la referencia que ese proveedor usa. Al asignar, se **sugieren primero** los proveedores que manejan la marca del producto, sin bloquear a los demás (RN-26). | M | 1 |
+| RF-PRV-04 | Ver el listado de productos por proveedor (vista por proveedor) **agrupado por marca**, y el listado general. | M | 1 |
+| RF-PRV-05 | Registrar las **marcas que maneja cada proveedor**. Un proveedor puede tener varias marcas y una misma marca puede pertenecer a varios proveedores (RN-25). | M | 1 |
 
 ### 3.5 Inventario (INV)
 | ID | Requisito | Prior. | Fase |
@@ -372,6 +373,9 @@ Sistema nuevo e independiente. Se integra con:
 | RN-21 | Un abono se aplica en este orden: recargos → intereses → capital de la cuota más antigua. |
 | RN-22 | Los recordatorios al cliente son solo **informativos**, solo por WhatsApp autorizado y sujetos a RN-11; cuentan para el tope mensual de WhatsApp de la empresa. |
 | RN-23 | El cliente es un registro, no un usuario: no inicia sesión ni recibe notificaciones push. |
+| RN-24 | Cada producto es de **una sola marca**. La misma pieza en otra marca es **otro producto**, con su propia referencia, precio, costo y stock (ej. pastillas delanteras Spark Bosch y pastillas delanteras Spark Brembo). |
+| RN-25 | Un proveedor maneja **varias marcas** y una marca puede venderla **más de un proveedor** (relación muchos a muchos). El costo y la referencia de cada proveedor se registran por producto, porque el precio varía según el proveedor. |
+| RN-26 | Al asignar un proveedor a un producto se sugieren primero los que manejan su marca, **sin bloquear**: si el elegido no tenía esa marca registrada, se le agrega automáticamente. |
 
 ---
 
@@ -554,6 +558,7 @@ flowchart LR
 | D-02 | Aprobación del crédito | El Dueño aprueba **solo el primer crédito** de cada cliente; después cualquier vendedor puede venderle a crédito. | RF-CAR-15 a 20, RN-18 |
 | D-03 | WhatsApp al cliente final | **Sí**, recordatorio **informativo** (sin pasarela ni link de pago). El cliente es solo un registro, no inicia sesión. | RF-CAR-27 a 31, RN-22, RN-23 |
 | D-04 | Correo | **Gmail SMTP** con una cuenta dedicada *no-responder*. Las credenciales se entregarán para la Fase 0 y se guardarán como secreto, nunca en el repositorio. | Interfaces §6 |
+| D-05 | Marcas y proveedores (2026-12-13) | Cada marca es un **producto distinto** (referencia, precio y stock propios). El proveedor maneja varias marcas y una marca puede ser de varios proveedores; los productos se ven por proveedor, agrupados por marca. Al asignar proveedor se sugiere, no se bloquea. | RF-PRV-03 a 05, RN-24 a 26 |
 
 ### 9.2 Pendientes
 | # | Tema | Impacto |

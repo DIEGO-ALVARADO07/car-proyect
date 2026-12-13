@@ -25,7 +25,7 @@ GRANT USAGE ON SCHEMA public TO app_user;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO app_user;
 -- Sin DELETE general: los documentos se anulan. Se concede DELETE solo donde aplica.
 GRANT DELETE ON usuario_roles, usuario_sucursales, rol_permisos, producto_imagenes,
-                compatibilidades_producto, producto_proveedores, dispositivos_usuario,
+                compatibilidades_producto, producto_proveedores, proveedor_marcas, dispositivos_usuario,
                 preferencias_notificacion, refresh_tokens TO app_user;
 
 -- Kardex, auditoría y libro de caja: solo inserción (inmutables)

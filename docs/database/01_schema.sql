@@ -320,6 +320,16 @@ COMMENT ON TABLE producto_proveedores IS 'Un producto tiene un proveedor princip
 CREATE UNIQUE INDEX ux_producto_proveedor_principal
     ON producto_proveedores (producto_id) WHERE es_principal;
 
+CREATE TABLE proveedor_marcas (
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    proveedor_id            uuid            NOT NULL REFERENCES proveedores(id),
+    marca_id                uuid            NOT NULL REFERENCES marcas(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    PRIMARY KEY (proveedor_id, marca_id)
+);
+COMMENT ON TABLE proveedor_marcas IS 'Marcas que maneja cada proveedor (RN-25: muchos a muchos). Sirve para sugerir proveedores al asignarlos a un producto y para ver los productos de un proveedor agrupados por marca.';
+CREATE INDEX ix_proveedor_marcas_marca ON proveedor_marcas (tenant_id, marca_id);
+
 
 -- @modulo: Importación de inventario
 -- -----------------------------------------------------------------------------
