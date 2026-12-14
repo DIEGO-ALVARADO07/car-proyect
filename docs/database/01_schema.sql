@@ -401,7 +401,7 @@ CREATE TABLE movimientos_inventario (
                             CHECK (tipo IN ('carga_inicial','venta','anulacion_venta','devolucion',
                                             'compra','ajuste_conteo','ajuste_manual',
                                             'traslado_salida','traslado_entrada')),
-    cantidad                numeric(12,3)   NOT NULL,
+    cantidad                numeric(12,3)   NOT NULL CHECK (cantidad <> 0),
     costo_unitario          numeric(14,2),
     saldo_resultante        numeric(12,3)   NOT NULL,
     documento_tipo          varchar(30),

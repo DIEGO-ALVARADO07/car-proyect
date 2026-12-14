@@ -8,8 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Inventario.Catalogo.Application;
 
 /// <summary>
-/// Producto como lo ve el usuario. Costo y margen llegan en null si el usuario no tiene el
-/// permiso de ver costos (RF-CAT-09: el vendedor no ve costo ni margen).
+/// Producto como lo ve el usuario. Stock es el total de todas las sucursales (RF-INV-03).
+/// Costo y margen llegan en null si el usuario no tiene el permiso de ver costos
+/// (RF-CAT-09: el vendedor no ve costo ni margen).
 /// </summary>
 public sealed record ProductoDto(
     Guid Id,
@@ -28,6 +29,7 @@ public sealed record ProductoDto(
     decimal? StockMaximo,
     string? Ubicacion,
     EstadoProducto Estado,
+    decimal Stock,
     string[] CamposFaltantes,
     IReadOnlyDictionary<string, JsonElement> Atributos,
     Guid? ProveedorPrincipalId,
@@ -63,7 +65,9 @@ internal static class ProductoConsultas
             verCostos && p.PrecioVenta > 0 && p.CostoPromedio != null
                 ? (decimal?)Math.Round((p.PrecioVenta.Value - p.CostoPromedio.Value) * 100 / p.PrecioVenta.Value, 2)
                 : null,
-            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado, p.CamposFaltantes, p.Atributos,
+            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado,
+            db.Existencias.Where(e => e.ProductoId == p.Id).Sum(e => (decimal?)e.Cantidad) ?? 0,
+            p.CamposFaltantes, p.Atributos,
             p.Proveedores.Where(pp => pp.EsPrincipal).Select(pp => (Guid?)pp.ProveedorId).FirstOrDefault(),
             db.Proveedores.Where(pr => p.Proveedores.Any(pp => pp.EsPrincipal && pp.ProveedorId == pr.Id))
                 .Select(pr => pr.Nombre).FirstOrDefault(),

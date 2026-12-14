@@ -167,7 +167,9 @@ car-proyect/
 │   │   │   ├── Catalogo/                     # Productos, categorías, marcas, compatibilidades
 │   │   │   ├── Importacion/                  # Plantilla, validación, pendientes
 │   │   │   ├── Proveedores/
-│   │   │   ├── Inventario/                   # Kardex, existencias, conteos
+│   │   │   ├── Existencias/                  # Módulo Inventario: kardex, existencias, conteos
+│   │   │   │                                 # (en código se llama Existencias para no chocar
+│   │   │   │                                 # con el espacio de nombres raíz Inventario.*)
 │   │   │   ├── Ventas/                       # Ventas, devoluciones, detalle para facturar
 │   │   │   ├── Cartera/                      # Créditos, cuotas, abonos, gestiones de cobro
 │   │   │   ├── Caja/                         # Cajas, sesiones, movimientos, gastos, resúmenes

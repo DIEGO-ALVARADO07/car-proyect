@@ -5,6 +5,8 @@ using Inventario.Api.Endpoints;
 using Inventario.Api.Seguridad;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Infrastructure;
+using Inventario.Existencias.Application;
+using Inventario.Existencias.Infrastructure;
 using Inventario.Plataforma.Application;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
@@ -45,6 +47,8 @@ builder.Services.AddProveedoresApplication();
 builder.Services.AddProveedoresInfrastructure(connectionString);
 builder.Services.AddCatalogoApplication();
 builder.Services.AddCatalogoInfrastructure(connectionString);
+builder.Services.AddExistenciasApplication();
+builder.Services.AddExistenciasInfrastructure(connectionString);
 
 // Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -106,6 +110,7 @@ app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
 app.MapProveedoresEndpoints();
 app.MapCatalogoEndpoints();
+app.MapInventarioEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

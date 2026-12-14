@@ -15,6 +15,21 @@ public sealed class EmpresaRef
 }
 
 /// <summary>
+/// Vista de SOLO LECTURA del stock de un producto en una sucursal (tabla del módulo Inventario):
+/// el Catálogo la usa para mostrar el stock junto al precio (RF-VEN-02).
+/// </summary>
+public sealed class ExistenciaRef : ITenantEntity
+{
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid ProductoId { get; private set; }
+    public Guid SucursalId { get; private set; }
+    public decimal Cantidad { get; private set; }
+
+    private ExistenciaRef() { }
+}
+
+/// <summary>
 /// Vista de SOLO LECTURA de una plantilla de industria (tabla de Plataforma): qué atributos
 /// extra llevan los productos (RF-CAT-02) y si manejan compatibilidad vehicular (RF-CAT-03).
 /// </summary>

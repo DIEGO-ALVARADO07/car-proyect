@@ -346,7 +346,7 @@ public sealed record MarcaDto(Guid Id, string Nombre);
 public sealed record ProductoDto(
     Guid Id, string Referencia, string? Nombre, string? Descripcion, Guid? CategoriaId, string? CategoriaNombre,
     Guid? MarcaId, string? MarcaNombre, string UnidadMedida, decimal? PrecioVenta, decimal? Costo, decimal? MargenPct,
-    decimal StockMinimo, decimal? StockMaximo, string? Ubicacion, string Estado, string[] CamposFaltantes,
+    decimal StockMinimo, decimal? StockMaximo, string? Ubicacion, string Estado, decimal Stock, string[] CamposFaltantes,
     Dictionary<string, System.Text.Json.JsonElement> Atributos, Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
 
 public sealed record HistorialPrecioDto(

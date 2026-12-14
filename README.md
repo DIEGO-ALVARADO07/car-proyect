@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (Proveedores y Catálogo listos: productos, marcas por proveedor, atributos por industria, compatibilidades y búsqueda).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes).
 
 ## Estructura del repositorio
 
@@ -46,6 +46,7 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma.Infrastructure --startup-project src/Api --context PlataformaDbContext
 dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedores.Infrastructure --startup-project src/Api --context ProveedoresDbContext
 dotnet ef database update --project src/Modules/Catalogo/Inventario.Catalogo.Infrastructure --startup-project src/Api --context CatalogoDbContext
+dotnet ef database update --project src/Modules/Existencias/Inventario.Existencias.Infrastructure --startup-project src/Api --context ExistenciasDbContext
 ```
 
 Ejecutar:
@@ -80,6 +81,9 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente`. `atributos` se valida contra la plantilla de industria (al editar, sin `atributos` se conservan) |
 | `POST /api/v1/productos/{id}/inactivar` · `/activar` | Permiso `productos.gestionar` | Inactivar o reactivar (no se borra) |
 | `GET /api/v1/productos/{id}/historial-precios` | Permiso `productos.ver_costos` | Cambios de precio y costo (quién, cuándo, antes y después) |
+| `GET /api/v1/productos/{id}/existencias` | Permiso `productos.ver` | Stock del producto en cada sucursal y el total (el detalle y la búsqueda de productos ya traen `stock`) |
+| `GET /api/v1/productos/{id}/kardex?sucursalId=&desde=&hasta=&tipo=&pagina=&tamano=` | Permiso `productos.ver` | Movimientos del producto, más reciente primero; costo solo con `productos.ver_costos` |
+| `POST /api/v1/inventario/ajustes` | Permiso `inventario.ajustar` | Ajuste manual con motivo: `cantidadFinal` (lo contado) o `diferencia` (+/−); nunca deja stock negativo |
 | `GET /api/v1/productos/{id}/proveedores` | Permiso `productos.ver` | Proveedores del producto, principal primero (costo solo con `productos.ver_costos`) |
 | `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
 | `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
@@ -97,7 +101,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares y la búsqueda tolerante a errores.
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

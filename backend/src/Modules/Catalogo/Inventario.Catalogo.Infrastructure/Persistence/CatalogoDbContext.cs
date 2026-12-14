@@ -23,6 +23,7 @@ public sealed class CatalogoDbContext(DbContextOptions<CatalogoDbContext> option
     public DbSet<ProveedorMarca> ProveedorMarcas => Set<ProveedorMarca>();
     public DbSet<CompatibilidadVehicular> Compatibilidades => Set<CompatibilidadVehicular>();
     public IQueryable<ProveedorRef> Proveedores => Set<ProveedorRef>().AsNoTracking();
+    public IQueryable<ExistenciaRef> Existencias => Set<ExistenciaRef>().AsNoTracking();
     public IQueryable<EmpresaRef> Empresas => Set<EmpresaRef>().AsNoTracking();
     public IQueryable<PlantillaRef> Plantillas => Set<PlantillaRef>().AsNoTracking();
 }

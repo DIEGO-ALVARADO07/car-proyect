@@ -168,6 +168,21 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 GET {{Api}}/api/v1/productos?estado=pendiente
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
+### Ajuste de inventario: lo que se contó (o "diferencia": -2 para restar). El motivo es obligatorio.
+POST {{Api}}/api/v1/inventario/ajustes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productoId": "{{producto.response.body.$.id}}", "cantidadFinal": 12, "motivo": "Conteo inicial" }
+
+### Stock del producto por sucursal
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/existencias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Kardex del producto (filtros opcionales: sucursalId, desde, hasta, tipo=ajuste_manual|venta|compra|carga_inicial...)
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/kardex?pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
 ### Historial de precios y costos
 GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/historial-precios
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

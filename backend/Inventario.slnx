@@ -9,6 +9,11 @@
     <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Domain/Inventario.Catalogo.Domain.csproj" />
     <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Infrastructure/Inventario.Catalogo.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Existencias/">
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Application/Inventario.Existencias.Application.csproj" />
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Domain/Inventario.Existencias.Domain.csproj" />
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Infrastructure/Inventario.Existencias.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Plataforma/">
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Application/Inventario.Plataforma.Application.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />

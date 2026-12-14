@@ -122,6 +122,17 @@ internal sealed class CompatibilidadVehicularConfiguration : IEntityTypeConfigur
     }
 }
 
+/// <summary>Tabla existencias del módulo Inventario, leída aquí sin crearla ni migrarla.</summary>
+internal sealed class ExistenciaRefConfiguration : IEntityTypeConfiguration<ExistenciaRef>
+{
+    public void Configure(EntityTypeBuilder<ExistenciaRef> builder)
+    {
+        builder.ToTable("existencias", t => t.ExcludeFromMigrations());
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Cantidad).HasPrecision(12, 3);
+    }
+}
+
 /// <summary>Tabla tenants de Plataforma, leída aquí sin crearla ni migrarla.</summary>
 internal sealed class EmpresaRefConfiguration : IEntityTypeConfiguration<EmpresaRef>
 {

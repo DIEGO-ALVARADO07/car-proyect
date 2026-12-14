@@ -17,6 +17,9 @@ public interface ICatalogoDbContext
     /// <summary>Proveedores del módulo Proveedores, solo para leer.</summary>
     IQueryable<ProveedorRef> Proveedores { get; }
 
+    /// <summary>Stock por sucursal (tabla del módulo Inventario), solo para leer.</summary>
+    IQueryable<ExistenciaRef> Existencias { get; }
+
     /// <summary>Empresas (tabla de Plataforma), solo para leer qué plantilla de industria usan.</summary>
     IQueryable<EmpresaRef> Empresas { get; }
 
