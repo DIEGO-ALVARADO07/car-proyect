@@ -132,8 +132,33 @@ Content-Type: application/json
   "costo": 75000,
   "stockMinimo": 2,
   "ubicacion": "Estante A3",
-  "proveedores": [ { "proveedorId": "{{proveedor.response.body.$.id}}", "referenciaProveedor": "BO-0986AB1234", "costo": 72000 } ]
+  "proveedores": [ { "proveedorId": "{{proveedor.response.body.$.id}}", "referenciaProveedor": "BO-0986AB1234", "costo": 72000 } ],
+  "atributos": { "referencia_oem": "96549", "lado": "Delantero", "origen": "Homologado", "garantia_meses": 6 }
 }
+
+### Atributos extra de la plantilla de industria de mi empresa (para armar el formulario)
+GET {{Api}}/api/v1/catalogo/plantilla
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Agregar vehículo compatible (sin anioHasta = "desde 2010 en adelante")
+# @name compatibilidad
+POST {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "marcaVehiculo": "Chevrolet", "lineaModelo": "Spark GT", "anioDesde": 2010, "anioHasta": 2017, "motor": "1.2" }
+
+### Vehículos compatibles del producto
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Quitar vehículo compatible (PUT a la misma ruta para corregirlo)
+DELETE {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades/{{compatibilidad.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Búsqueda rápida para vender: tolera errores de tipeo y tildes; entiende vehículo y año
+GET {{Api}}/api/v1/productos/buscar?q=pastilas spark 2015&limite=10
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Buscar productos (filtros opcionales: categoriaId, marcaId, estado=activo|pendiente|inactivo)
 GET {{Api}}/api/v1/productos?buscar=pastillas&pagina=1&tamano=20

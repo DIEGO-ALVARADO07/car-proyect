@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Inventario.SharedKernel.Domain;
 
 namespace Inventario.Catalogo.Domain;
@@ -38,6 +39,7 @@ public sealed class Producto : AggregateRoot, ITenantEntity
     public const int MaxUnidad = 10;
     public const int MaxUbicacion = 60;
     public const string UnidadPorDefecto = "UND";
+    public const int MaxCompatibilidades = 300;
 
     /// <summary>Nombres de los campos que pueden faltar (se guardan en campos_faltantes).</summary>
     public static class Campos
@@ -50,6 +52,7 @@ public sealed class Producto : AggregateRoot, ITenantEntity
     }
 
     private readonly List<ProductoProveedor> _proveedores = [];
+    private readonly List<CompatibilidadVehicular> _compatibilidades = [];
 
     public Guid TenantId { get; private set; }
     public string Referencia { get; private set; } = null!;
@@ -65,12 +68,18 @@ public sealed class Producto : AggregateRoot, ITenantEntity
     public string? Ubicacion { get; private set; }
     public EstadoProducto Estado { get; private set; }
     public string[] CamposFaltantes { get; private set; } = [];
+
+    /// <summary>RF-CAT-02: atributos extra según la plantilla de industria (ej. referencia OEM, lado).</summary>
+    public IReadOnlyDictionary<string, JsonElement> Atributos { get; private set; } = new Dictionary<string, JsonElement>();
     public Guid? CreadoPor { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? ActualizadoEn { get; private set; }
 
     /// <summary>Proveedor principal y alternos (RF-PRV-03). Hay que cargarlos para modificar el producto.</summary>
     public IReadOnlyCollection<ProductoProveedor> Proveedores => _proveedores.AsReadOnly();
+
+    /// <summary>Vehículos compatibles (RF-CAT-03). Hay que cargarlos para modificarlos.</summary>
+    public IReadOnlyCollection<CompatibilidadVehicular> Compatibilidades => _compatibilidades.AsReadOnly();
 
     private Producto() { }
 
@@ -170,6 +179,55 @@ public sealed class Producto : AggregateRoot, ITenantEntity
         ActualizadoEn = ahora;
         RecalcularEstado();
         return true;
+    }
+
+    /// <summary>
+    /// RF-CAT-02: reemplaza los atributos extra. Se validan contra el esquema de la plantilla de
+    /// industria de la empresa (claves que no existen se rechazan; valores vacíos se quitan).
+    /// </summary>
+    public void DefinirAtributos(
+        IReadOnlyList<DefinicionAtributo> esquema, IReadOnlyDictionary<string, JsonElement>? valores, DateTimeOffset ahora)
+    {
+        Atributos = AtributosProducto.Normalizar(esquema, valores);
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>RF-CAT-03: agrega un vehículo compatible (no se permite repetir el mismo vehículo).</summary>
+    public CompatibilidadVehicular AgregarCompatibilidad(DatosCompatibilidad datos, DateTimeOffset ahora)
+    {
+        if (_compatibilidades.Count >= MaxCompatibilidades)
+            throw new DomainException($"Un producto admite máximo {MaxCompatibilidades} vehículos compatibles.");
+
+        var compatibilidad = new CompatibilidadVehicular(this, datos, ahora);
+        ValidarNoRepetida(compatibilidad);
+        _compatibilidades.Add(compatibilidad);
+        ActualizadoEn = ahora;
+        return compatibilidad;
+    }
+
+    /// <returns>La compatibilidad modificada, o null si no es de este producto.</returns>
+    public CompatibilidadVehicular? ActualizarCompatibilidad(Guid compatibilidadId, DatosCompatibilidad datos, DateTimeOffset ahora)
+    {
+        var compatibilidad = _compatibilidades.Find(c => c.Id == compatibilidadId);
+        if (compatibilidad is null) return null;
+
+        compatibilidad.Aplicar(datos, ahora);
+        ValidarNoRepetida(compatibilidad);
+        ActualizadoEn = ahora;
+        return compatibilidad;
+    }
+
+    public bool QuitarCompatibilidad(Guid compatibilidadId, DateTimeOffset ahora)
+    {
+        var quitada = _compatibilidades.RemoveAll(c => c.Id == compatibilidadId) > 0;
+        if (quitada) ActualizadoEn = ahora;
+        return quitada;
+    }
+
+    private void ValidarNoRepetida(CompatibilidadVehicular compatibilidad)
+    {
+        if (_compatibilidades.Exists(c => c.Id != compatibilidad.Id && c.MismoVehiculo(compatibilidad)))
+            throw new DomainException("Ese vehículo ya está en las compatibilidades del producto.");
     }
 
     /// <summary>RN-03: solo se vende un producto activo (con precio).</summary>

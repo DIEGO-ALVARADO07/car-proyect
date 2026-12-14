@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 using Inventario.Catalogo.Domain;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Domain;
@@ -28,6 +29,7 @@ public sealed record ProductoDto(
     string? Ubicacion,
     EstadoProducto Estado,
     string[] CamposFaltantes,
+    IReadOnlyDictionary<string, JsonElement> Atributos,
     Guid? ProveedorPrincipalId,
     string? ProveedorPrincipalNombre,
     DateTimeOffset CreadoEn,
@@ -35,9 +37,11 @@ public sealed record ProductoDto(
 
 /// <param name="PuedeVerCostos">Si es false, el costo enviado se ignora y se conserva el actual.</param>
 /// <param name="Proveedores">Solo al crear: proveedores iniciales. Después se manejan aparte.</param>
+/// <param name="Atributos">Atributos de la plantilla de industria. Al editar, null los deja como estaban.</param>
 public sealed record ProductoCommand(
     DatosProducto Datos, decimal? PrecioVenta, decimal? Costo, bool PuedeVerCostos,
-    IReadOnlyList<CondicionesProveedor>? Proveedores = null);
+    IReadOnlyList<CondicionesProveedor>? Proveedores = null,
+    IReadOnlyDictionary<string, JsonElement>? Atributos = null);
 
 public sealed record ListarProductosQuery(
     string? Buscar, Guid? CategoriaId, Guid? MarcaId, EstadoProducto? Estado, int? Pagina, int? Tamano, bool VerCostos);
@@ -59,7 +63,7 @@ internal static class ProductoConsultas
             verCostos && p.PrecioVenta > 0 && p.CostoPromedio != null
                 ? (decimal?)Math.Round((p.PrecioVenta.Value - p.CostoPromedio.Value) * 100 / p.PrecioVenta.Value, 2)
                 : null,
-            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado, p.CamposFaltantes,
+            p.StockMinimo, p.StockMaximo, p.Ubicacion, p.Estado, p.CamposFaltantes, p.Atributos,
             p.Proveedores.Where(pp => pp.EsPrincipal).Select(pp => (Guid?)pp.ProveedorId).FirstOrDefault(),
             db.Proveedores.Where(pr => p.Proveedores.Any(pp => pp.EsPrincipal && pp.ProveedorId == pr.Id))
                 .Select(pr => pr.Nombre).FirstOrDefault(),
@@ -112,6 +116,8 @@ public sealed class CrearProductoHandler(
             var producto = Producto.Crear(tenantId, command.Datos, usuario.UsuarioId, ahora);
             var costo = command.PuedeVerCostos ? command.Costo : null;
             var historial = producto.CambiarPrecios(command.PrecioVenta, costo, OrigenPrecio.Manual, usuario.UsuarioId, ahora);
+            if (command.Atributos is { Count: > 0 })
+                producto.DefinirAtributos(await PlantillaEmpresa.EsquemaAsync(db, tenantId, ct), command.Atributos, ahora);
 
             foreach (var condiciones in command.Proveedores ?? [])
             {
@@ -144,10 +150,12 @@ public sealed class ActualizarProductoHandler(ICatalogoDbContext db, IUsuarioAct
         if (await ProductoConsultas.ValidarAsync(db, producto.TenantId, producto.Id, command.Datos, ct) is { } error)
             return Result.Failure<ProductoDto>(error);
 
+        var esquema = command.Atributos is null ? null : await PlantillaEmpresa.EsquemaAsync(db, producto.TenantId, ct);
         var ahora = clock.GetUtcNow();
         try
         {
             producto.Actualizar(command.Datos, ahora);
+            if (esquema is not null) producto.DefinirAtributos(esquema, command.Atributos, ahora);
             var costo = command.PuedeVerCostos ? command.Costo : producto.CostoPromedio;
             var historial = producto.CambiarPrecios(command.PrecioVenta, costo, OrigenPrecio.Manual, usuario.UsuarioId, ahora);
             if (historial is not null) db.HistorialPrecios.Add(historial);

@@ -314,7 +314,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
         return fixture.CrearCliente(tokens.AccessToken);
     }
 
-    private static async Task<CategoriaDto> CrearCategoriaAsync(HttpClient client, string nombre, Guid? categoriaPadreId)
+    internal static async Task<CategoriaDto> CrearCategoriaAsync(HttpClient client, string nombre, Guid? categoriaPadreId)
     {
         var response = await client.PostAsJsonAsync("/api/v1/categorias", new { nombre, categoriaPadreId }, Ct);
         response.EnsureSuccessStatusCode();
@@ -347,7 +347,7 @@ public sealed record ProductoDto(
     Guid Id, string Referencia, string? Nombre, string? Descripcion, Guid? CategoriaId, string? CategoriaNombre,
     Guid? MarcaId, string? MarcaNombre, string UnidadMedida, decimal? PrecioVenta, decimal? Costo, decimal? MargenPct,
     decimal StockMinimo, decimal? StockMaximo, string? Ubicacion, string Estado, string[] CamposFaltantes,
-    Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
+    Dictionary<string, System.Text.Json.JsonElement> Atributos, Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
 
 public sealed record HistorialPrecioDto(
     Guid Id, decimal? PrecioAnterior, decimal? PrecioNuevo, decimal? CostoAnterior, decimal? CostoNuevo,

@@ -21,5 +21,8 @@ public sealed class CatalogoDbContext(DbContextOptions<CatalogoDbContext> option
     public DbSet<HistorialPrecio> HistorialPrecios => Set<HistorialPrecio>();
     public DbSet<ProductoProveedor> ProductoProveedores => Set<ProductoProveedor>();
     public DbSet<ProveedorMarca> ProveedorMarcas => Set<ProveedorMarca>();
+    public DbSet<CompatibilidadVehicular> Compatibilidades => Set<CompatibilidadVehicular>();
     public IQueryable<ProveedorRef> Proveedores => Set<ProveedorRef>().AsNoTracking();
+    public IQueryable<EmpresaRef> Empresas => Set<EmpresaRef>().AsNoTracking();
+    public IQueryable<PlantillaRef> Plantillas => Set<PlantillaRef>().AsNoTracking();
 }

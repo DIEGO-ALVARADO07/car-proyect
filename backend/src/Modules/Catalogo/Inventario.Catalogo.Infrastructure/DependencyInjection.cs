@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddDbContext<CatalogoDbContext>(options =>
             options.UseInventarioNpgsql(connectionString, CatalogoDbContext.Modulo));
         services.AddScoped<ICatalogoDbContext>(sp => sp.GetRequiredService<CatalogoDbContext>());
+        services.AddScoped<IBuscadorProductos, BuscadorProductos>();
         return services;
     }
 }

@@ -253,10 +253,17 @@ CREATE TABLE compatibilidades_producto (
     anio_desde              smallint,
     anio_hasta              smallint,
     motor                   varchar(40),
-    nota                    varchar(200)
+    nota                    varchar(200),
+    CHECK (anio_desde IS NULL OR anio_hasta IS NULL OR anio_desde <= anio_hasta)
 );
 COMMENT ON TABLE compatibilidades_producto IS 'Solo para plantillas con usa_compatibilidad = true (repuestos). Permite buscar "pastillas Spark 2015".';
-CREATE INDEX ix_compat_busqueda ON compatibilidades_producto (tenant_id, marca_vehiculo, linea_modelo);
+CREATE INDEX ix_compat_busqueda ON compatibilidades_producto (tenant_id, upper(marca_vehiculo), upper(linea_modelo));
+-- El mismo vehículo una sola vez por producto, sin importar mayúsculas.
+CREATE UNIQUE INDEX ux_compat_vehiculo ON compatibilidades_producto
+    (producto_id, upper(marca_vehiculo), upper(linea_modelo), anio_desde, anio_hasta, upper(motor)) NULLS NOT DISTINCT;
+-- RF-CAT-04: la búsqueda tolerante a errores usa las extensiones pg_trgm (word_similarity) y
+-- unaccent (sin tildes). Las crea la migración del Catálogo; no se incluyen aquí para que el
+-- script se pueda importar en herramientas de modelado.
 
 CREATE TABLE producto_imagenes (
     id                      uuid            PRIMARY KEY,

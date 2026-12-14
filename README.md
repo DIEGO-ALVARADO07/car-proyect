@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (Proveedores y Catálogo básico listos).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (Proveedores y Catálogo listos: productos, marcas por proveedor, atributos por industria, compatibilidades y búsqueda).
 
 ## Estructura del repositorio
 
@@ -72,8 +72,12 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/categorias` · `GET /api/v1/marcas` | Permiso `productos.ver` | Categorías (con subcategorías) y marcas |
 | `POST`/`PUT /api/v1/categorias`, `/api/v1/marcas` | Permiso `productos.gestionar` | Crear, renombrar, mover o inactivar; nombres únicos sin importar mayúsculas |
 | `GET /api/v1/productos?buscar=&categoriaId=&marcaId=&estado=&pagina=&tamano=` | Permiso `productos.ver` | Buscar productos; costo y margen solo con `productos.ver_costos` |
+| `GET /api/v1/productos/buscar?q=&limite=` | Permiso `productos.ver` | Búsqueda rápida para vender y autocompletar: tolera errores de tipeo y tildes, busca en referencia, nombre, marca, categoría, vehículos, referencias de proveedor y atributos; un año coincide con el rango de los vehículos ("pastillas spark 2015") |
 | `GET /api/v1/productos/{id}` | Permiso `productos.ver` | Detalle del producto |
-| `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente` |
+| `GET /api/v1/catalogo/plantilla` | Permiso `productos.ver` | Atributos extra de la plantilla de industria de la empresa y si usa compatibilidad vehicular |
+| `GET /api/v1/productos/{id}/compatibilidades` | Permiso `productos.ver` | Vehículos compatibles (marca, línea, años desde-hasta, motor) |
+| `POST` · `PUT` · `DELETE /api/v1/productos/{id}/compatibilidades[/{compatibilidadId}]` | Permiso `productos.gestionar` | Agregar, corregir o quitar un vehículo compatible (solo plantillas que lo usan; sin repetir vehículo) |
+| `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente`. `atributos` se valida contra la plantilla de industria (al editar, sin `atributos` se conservan) |
 | `POST /api/v1/productos/{id}/inactivar` · `/activar` | Permiso `productos.gestionar` | Inactivar o reactivar (no se borra) |
 | `GET /api/v1/productos/{id}/historial-precios` | Permiso `productos.ver_costos` | Cambios de precio y costo (quién, cuándo, antes y después) |
 | `GET /api/v1/productos/{id}/proveedores` | Permiso `productos.ver` | Proveedores del producto, principal primero (costo solo con `productos.ver_costos`) |
@@ -93,7 +97,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento) el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) y los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares y la búsqueda tolerante a errores.
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

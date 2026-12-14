@@ -147,7 +147,7 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     /// <summary>Crea una empresa nueva (con su Dueño) usando el Super Admin. Datos únicos por llamada.</summary>
-    public async Task<EmpresaPrueba> CrearEmpresaAsync(string nombre, CancellationToken ct)
+    public async Task<EmpresaPrueba> CrearEmpresaAsync(string nombre, CancellationToken ct, string? plantillaCodigo = null)
     {
         var sa = await LoginAsync(SuperAdminEmail, SuperAdminPassword, ct);
         using var client = CrearCliente(sa.AccessToken);
@@ -161,6 +161,7 @@ public sealed class ApiFixture : IAsyncLifetime
             duenoNombre = $"Dueño de {nombre}",
             duenoEmail = email,
             duenoPassword = password,
+            plantillaCodigo,
         }, ct);
         response.EnsureSuccessStatusCode();
         var creada = (await response.Content.ReadFromJsonAsync<EmpresaCreadaDto>(ct))!;

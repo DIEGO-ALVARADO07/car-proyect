@@ -55,6 +55,81 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                     b.ToTable("categorias", (string)null);
                 });
 
+            modelBuilder.Entity("Inventario.Catalogo.Domain.CompatibilidadVehicular", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short?>("AnioDesde")
+                        .HasColumnType("smallint")
+                        .HasColumnName("anio_desde");
+
+                    b.Property<short?>("AnioHasta")
+                        .HasColumnType("smallint")
+                        .HasColumnName("anio_hasta");
+
+                    b.Property<string>("LineaModelo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("linea_modelo");
+
+                    b.Property<string>("MarcaVehiculo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("marca_vehiculo");
+
+                    b.Property<string>("Motor")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("motor");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nota");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_compatibilidades_producto");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_compatibilidades_producto_producto_id");
+
+                    b.ToTable("compatibilidades_producto", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_compatibilidades_anios", "(anio_desde IS NULL OR anio_desde >= 1900) AND (anio_hasta IS NULL OR anio_hasta >= 1900) AND (anio_desde IS NULL OR anio_hasta IS NULL OR anio_desde <= anio_hasta)");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Catalogo.Domain.EmpresaRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PlantillaIndustriaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plantilla_industria_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenants");
+
+                    b.ToTable("tenants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Catalogo.Domain.HistorialPrecio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -137,6 +212,43 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                     b.ToTable("marcas", (string)null);
                 });
 
+            modelBuilder.Entity("Inventario.Catalogo.Domain.PlantillaRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("EsquemaAtributos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("esquema_atributos");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<bool>("UsaCompatibilidad")
+                        .HasColumnType("boolean")
+                        .HasColumnName("usa_compatibilidad");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plantillas_industria");
+
+                    b.ToTable("plantillas_industria", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Catalogo.Domain.Producto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -146,6 +258,13 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ActualizadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Atributos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("atributos")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.PrimitiveCollection<string[]>("CamposFaltantes")
                         .IsRequired()
@@ -386,6 +505,16 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_categorias_categorias_categoria_padre_id");
                 });
 
+            modelBuilder.Entity("Inventario.Catalogo.Domain.CompatibilidadVehicular", b =>
+                {
+                    b.HasOne("Inventario.Catalogo.Domain.Producto", null)
+                        .WithMany("Compatibilidades")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_compatibilidades_producto_productos_producto_id");
+                });
+
             modelBuilder.Entity("Inventario.Catalogo.Domain.HistorialPrecio", b =>
                 {
                     b.HasOne("Inventario.Catalogo.Domain.Producto", null)
@@ -447,6 +576,8 @@ namespace Inventario.Catalogo.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Inventario.Catalogo.Domain.Producto", b =>
                 {
+                    b.Navigation("Compatibilidades");
+
                     b.Navigation("Proveedores");
                 });
 #pragma warning restore 612, 618

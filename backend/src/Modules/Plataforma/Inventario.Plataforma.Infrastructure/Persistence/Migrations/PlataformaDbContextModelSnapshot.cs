@@ -46,6 +46,13 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("descripcion");
 
+                    b.Property<string>("EsquemaAtributos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("esquema_atributos")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -73,6 +80,7 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "REPUESTOS_AUTO",
                             CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Descripcion = "Almacenes de repuestos para carro y moto",
+                            EsquemaAtributos = "[{\"clave\":\"referencia_oem\",\"etiqueta\":\"Referencia OEM\",\"tipo\":\"texto\"},{\"clave\":\"referencias_alternas\",\"etiqueta\":\"Referencias alternas\",\"tipo\":\"lista\"},{\"clave\":\"lado\",\"etiqueta\":\"Lado\",\"tipo\":\"opcion\",\"opciones\":[\"Izquierdo\",\"Derecho\",\"Delantero\",\"Trasero\",\"N/A\"]},{\"clave\":\"origen\",\"etiqueta\":\"Origen\",\"tipo\":\"opcion\",\"opciones\":[\"Original\",\"Homologado\",\"Genérico\"]},{\"clave\":\"garantia_meses\",\"etiqueta\":\"Garantía (meses)\",\"tipo\":\"numero\"}]",
                             Nombre = "Repuestos automotrices",
                             UsaCompatibilidad = true
                         },
@@ -83,6 +91,7 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "GENERICO",
                             CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Descripcion = "Plantilla base sin atributos especiales",
+                            EsquemaAtributos = "[]",
                             Nombre = "Comercio general",
                             UsaCompatibilidad = false
                         });

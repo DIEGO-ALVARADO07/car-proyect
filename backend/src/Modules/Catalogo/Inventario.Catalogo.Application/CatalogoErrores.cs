@@ -17,6 +17,16 @@ internal static class CatalogoErrores
     public static readonly AppError ProductoNoEncontrado =
         AppError.NotFound("producto.no_encontrado", "El producto no existe.");
 
+    public static readonly AppError CompatibilidadNoEncontrada =
+        AppError.NotFound("compatibilidad.no_encontrada", "La compatibilidad no existe en este producto.");
+
+    public static readonly AppError CompatibilidadNoAplica =
+        AppError.Validation("compatibilidad.no_aplica",
+            "La plantilla de industria de la empresa no maneja compatibilidad vehicular.");
+
+    public static readonly AppError BusquedaCorta =
+        AppError.Validation("busqueda.texto", "Escriba al menos 2 letras o números para buscar.");
+
     public static AppError CategoriaRepetida(string nombre) =>
         AppError.Conflict("categoria.nombre_en_uso", $"Ya existe la categoría '{nombre}' en ese nivel.");
 

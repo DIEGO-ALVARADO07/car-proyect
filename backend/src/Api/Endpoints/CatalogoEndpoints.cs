@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Inventario.Api.Seguridad;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Domain;
@@ -34,13 +35,21 @@ internal static class CatalogoEndpoints
         decimal? StockMinimo,
         decimal? StockMaximo,
         string? Ubicacion,
-        List<ProveedorDeProductoRequest>? Proveedores)
+        List<ProveedorDeProductoRequest>? Proveedores,
+        Dictionary<string, JsonElement>? Atributos)
     {
         public ProductoCommand ACommand(bool puedeVerCostos) => new(
             new DatosProducto(Referencia, Nombre, Descripcion, CategoriaId, MarcaId, UnidadMedida,
                 StockMinimo ?? 0, StockMaximo, Ubicacion),
             PrecioVenta, Costo, puedeVerCostos,
-            Proveedores?.Where(p => p.ProveedorId is not null).Select(p => p.ACondiciones(p.ProveedorId!.Value)).ToList());
+            Proveedores?.Where(p => p.ProveedorId is not null).Select(p => p.ACondiciones(p.ProveedorId!.Value)).ToList(),
+            Atributos);
+    }
+
+    public sealed record CompatibilidadRequest(
+        string MarcaVehiculo, string? LineaModelo, int? AnioDesde, int? AnioHasta, string? Motor, string? Nota)
+    {
+        public DatosCompatibilidad ADatos() => new(MarcaVehiculo, LineaModelo, AnioDesde, AnioHasta, Motor, Nota);
     }
 
     public static IEndpointRouteBuilder MapCatalogoEndpoints(this IEndpointRouteBuilder app)
@@ -49,6 +58,13 @@ internal static class CatalogoEndpoints
         MapMarcas(app.MapGroup("/api/v1/marcas").WithTags("Catálogo"));
         MapProductos(app.MapGroup("/api/v1/productos").WithTags("Catálogo"));
         MapProveedoresDeProductos(app);
+        MapCompatibilidades(app.MapGroup("/api/v1/productos/{id:guid}/compatibilidades").WithTags("Catálogo"));
+
+        app.MapGet("/api/v1/catalogo/plantilla", async (ObtenerPlantillaCatalogoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(ct)))
+            .WithTags("Catálogo")
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Atributos extra y uso de compatibilidad según la plantilla de industria de la empresa");
         return app;
     }
 
@@ -120,6 +136,12 @@ internal static class CatalogoEndpoints
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Buscar productos por referencia o nombre, categoría, marca y estado");
+
+        grupo.MapGet("/buscar", async (string? q, int? limite, ClaimsPrincipal user,
+                BuscarProductosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(new BuscarProductosQuery(q, limite, VerCostos(user)), ct)))
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Búsqueda rápida para vender y autocompletar: tolera errores de tipeo y entiende vehículo y año");
 
         grupo.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerProductoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, VerCostos(user), ct)))
@@ -195,6 +217,31 @@ internal static class CatalogoEndpoints
         proveedores.MapGet("/productos", async (Guid id, ClaimsPrincipal user, ProductosDeProveedorHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, VerCostos(user), ct)))
             .WithSummary("Productos que surte el proveedor, agrupados por marca");
+    }
+
+    private static void MapCompatibilidades(RouteGroupBuilder grupo)
+    {
+        grupo.MapGet("/", async (Guid id, ListarCompatibilidadesHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Vehículos compatibles con el producto");
+
+        grupo.MapPost("/", async (Guid id, CompatibilidadRequest r, AgregarCompatibilidadHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r.ADatos(), ct), c => $"/api/v1/productos/{id}/compatibilidades/{c.Id}"))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Agregar un vehículo compatible (marca, línea, años desde-hasta, motor)");
+
+        grupo.MapPut("/{compatibilidadId:guid}", async (Guid id, Guid compatibilidadId, CompatibilidadRequest r,
+                ActualizarCompatibilidadHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, compatibilidadId, r.ADatos(), ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Corregir un vehículo compatible");
+
+        grupo.MapDelete("/{compatibilidadId:guid}", async (Guid id, Guid compatibilidadId,
+                QuitarCompatibilidadHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, compatibilidadId, ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Quitar un vehículo compatible");
     }
 
     private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
