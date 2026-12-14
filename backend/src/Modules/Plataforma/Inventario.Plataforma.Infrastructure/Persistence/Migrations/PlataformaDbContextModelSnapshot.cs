@@ -97,6 +97,115 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<Guid?>("ActualizadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actualizado_por");
+
+                    b.Property<bool>("PermitirStockNegativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("permitir_stock_negativo");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_configuraciones_empresa");
+
+                    b.HasIndex("ActualizadoPor")
+                        .HasDatabaseName("ix_configuraciones_empresa_actualizado_por");
+
+                    b.ToTable("configuraciones_empresa", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Consecutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Prefijo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prefijo");
+
+                    b.Property<long>("SiguienteNumero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("siguiente_numero");
+
+                    b.Property<Guid?>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TipoDocumento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_documento");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consecutivos");
+
+                    b.HasIndex("SucursalId")
+                        .HasDatabaseName("ix_consecutivos_sucursal_id");
+
+                    b.HasIndex("TenantId", "SucursalId", "TipoDocumento")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecutivos_tenant_id_sucursal_id_tipo_documento");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "SucursalId", "TipoDocumento"), false);
+
+                    b.ToTable("consecutivos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consecutivos_siguiente_numero", "siguiente_numero > 0");
+
+                            t.HasCheckConstraint("ck_consecutivos_tipo_documento", "tipo_documento IN ('venta','orden_compra','devolucion','abono','conteo')");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ValorUvt", b =>
+                {
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Anio")
+                        .HasName("pk_valores_uvt");
+
+                    b.ToTable("valores_uvt", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_valores_uvt_valor", "valor > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Anio = 2026,
+                            ActualizadoEn = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Valor = 52374m
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Planes.Plan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -411,6 +520,20 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "cartera.condonar",
                             Descripcion = "Condonar recargos por mora",
                             Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000029"),
+                            Codigo = "empresa.configurar",
+                            Descripcion = "Configurar las reglas del negocio (stock negativo, ventas)",
+                            Modulo = "Plataforma"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000030"),
+                            Codigo = "ventas.descuento_libre",
+                            Descripcion = "Dar descuentos sin el tope de porcentaje del vendedor",
+                            Modulo = "Ventas"
                         });
                 });
 
@@ -767,6 +890,38 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActualizadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_configuraciones_empresa_usuarios_actualizado_por");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", "TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_configuraciones_empresa_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Consecutivo", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_consecutivos_sucursales_sucursal_id");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consecutivos_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.RefreshToken", b =>
                 {
                     b.HasOne("Inventario.Plataforma.Domain.Seguridad.RefreshToken", null)
@@ -960,6 +1115,16 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                                 {
                                     RolId = new Guid("00000000-0000-7000-8003-000000000001"),
                                     PermisoId = new Guid("00000000-0000-7000-8002-000000000028")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000029")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000030")
                                 },
                                 new
                                 {

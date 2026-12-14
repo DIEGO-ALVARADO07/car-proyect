@@ -1,4 +1,5 @@
 using Inventario.Plataforma.Application.Auth;
+using Inventario.Plataforma.Application.Parametros;
 using Inventario.Plataforma.Application.Sucursales;
 using Inventario.Plataforma.Application.Tenants;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,11 @@ public static class DependencyInjection
         services.AddScoped<CrearSuperAdminInicialHandler>();
         services.AddScoped<CrearEmpresaHandler>();
         services.AddScoped<ListarSucursalesHandler>();
+        services.AddScoped<ObtenerConfiguracionEmpresaHandler>();
+        services.AddScoped<CambiarConfiguracionEmpresaHandler>();
+        services.AddScoped<ListarValoresUvtHandler>();
+        services.AddScoped<GuardarValorUvtHandler>();
+        services.AddScoped<DefinirDescuentoMaximoHandler>();
         return services;
     }
 }

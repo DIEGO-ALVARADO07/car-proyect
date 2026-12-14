@@ -3,17 +3,21 @@ erDiagram
         uuid id PK
         uuid tenant_id FK
         uuid sucursal_id FK
+        uuid usuario_id FK
         varchar nombre
         boolean activa
+        timestamptz creado_en
     }
     sesiones_caja {
         uuid id PK
         uuid tenant_id FK
         uuid caja_id FK
+        uuid sucursal_id FK
         uuid usuario_id FK
         timestamptz abierta_en
         numeric monto_apertura
         timestamptz cerrada_en
+        uuid cerrada_por FK
         numeric efectivo_esperado
         numeric efectivo_contado
         numeric diferencia
@@ -78,6 +82,9 @@ erDiagram
         uuid id PK
     }
     sucursales ||--o{ cajas : "sucursal_id"
+    usuarios ||--o{ cajas : "usuario_id"
+    sucursales ||--o{ sesiones_caja : "sucursal_id"
+    usuarios |o--o{ sesiones_caja : "cerrada_por"
     cajas ||--o{ sesiones_caja : "caja_id"
     usuarios ||--o{ sesiones_caja : "usuario_id"
     sucursales ||--o{ gastos : "sucursal_id"

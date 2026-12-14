@@ -1,4 +1,5 @@
 using Inventario.Plataforma.Domain.Industrias;
+using Inventario.Plataforma.Domain.Parametros;
 using Inventario.Plataforma.Domain.Planes;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Domain.Sucursales;
@@ -18,6 +19,8 @@ public interface IPlataformaDbContext
     DbSet<Rol> Roles { get; }
     DbSet<Permiso> Permisos { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<ValorUvt> ValoresUvt { get; }
+    DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

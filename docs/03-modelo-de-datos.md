@@ -52,7 +52,9 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `roles`, `permisos`, `rol_permisos`, `usuario_roles` | Autorización por permisos. Roles base (DUEÑO, VENDEDOR) con `tenant_id` nulo. |
 | `usuario_sucursales` | En qué sucursales opera cada usuario. |
 | `refresh_tokens` | Sesiones renovables y revocables. |
-| `consecutivos` | Numeración legible por empresa y sucursal (V-000123, OC-000045). |
+| `consecutivos` | Numeración legible por empresa y sucursal (V-000123, OC-000045), sin saltos: el número se toma dentro de la transacción del documento. |
+| `configuraciones_empresa` | Reglas que decide el Dueño (permitir stock negativo). Tabla aparte porque `tenants` solo la modifica el Super Admin. |
+| `valores_uvt` | UVT de cada año; marca las ventas de 5 UVT o más como "requiere factura electrónica". |
 | `festivos` | Catálogo global de festivos (lo carga el Super Admin). Evita recordatorios de cobro en festivos. |
 | `tasas_usura` | Tope legal mensual certificado por la Superfinanciera. Se usa para validar las tasas de interés de cada empresa. |
 
@@ -101,8 +103,8 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 
 | Tabla | Propósito |
 |---|---|
-| `cajas` | Cajas físicas por sucursal. |
-| `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia. Índice único: una sola sesión abierta por caja. |
+| `cajas` | Una caja por vendedor en cada sucursal (se crea al abrir caja por primera vez). |
+| `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia con justificación. Índices únicos: una sola sesión abierta por caja y por vendedor. |
 | `movimientos_caja` | Libro de caja (ventas, abonos, gastos, retiros). Solo **registra**; la app no procesa pagos. |
 | `categorias_gasto`, `gastos` | Gastos del negocio, con soporte. |
 | `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. Alimenta el panel y el aviso de día sin ganancia. |
@@ -113,7 +115,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | Tabla | Propósito |
 |---|---|
 | `clientes` | **Registro, no usuario** (no inicia sesión). Autorización de datos (Ley 1581), canal autorizado de cobro (Ley 2300), cupo y `credito_habilitado` (quién y cuándo lo aprobó). |
-| `ventas` | `tipo_venta` contado/crédito, `costo_total` congelado, `estado_facturacion` y `numero_factura_externa`. `CHECK`: crédito exige cliente. |
+| `ventas` | `tipo` contado/crédito, número consecutivo por sucursal, `costo_total` congelado, `requiere_factura_electronica` (≥ 5 UVT), `estado_facturacion` y `numero_factura_externa`. `CHECK`: crédito exige cliente; total = subtotal − descuentos. |
 | `venta_detalles` | Copia de referencia, descripción, precio y costo del momento. |
 | `venta_pagos` | Métodos de pago de la venta (puede ser mixto). |
 | `devoluciones`, `devolucion_detalles` | Devoluciones parciales o totales, con o sin reingreso al stock. |

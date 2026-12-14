@@ -35,7 +35,6 @@ erDiagram
         varchar zona_horaria
         char moneda
         date fecha_vencimiento_plan
-        jsonb configuracion
         timestamptz creado_en
         timestamptz actualizado_en
     }
@@ -114,6 +113,17 @@ erDiagram
         varchar prefijo
         bigint siguiente_numero
     }
+    configuraciones_empresa {
+        uuid tenant_id PK
+        boolean permitir_stock_negativo
+        uuid actualizado_por FK
+        timestamptz actualizado_en
+    }
+    valores_uvt {
+        integer anio PK
+        numeric valor
+        timestamptz actualizado_en
+    }
     festivos {
         date fecha PK
         char pais PK
@@ -142,3 +152,5 @@ erDiagram
     refresh_tokens |o--o{ refresh_tokens : "reemplazado_por_id"
     tenants ||--o{ consecutivos : "tenant_id"
     sucursales |o--o{ consecutivos : "sucursal_id"
+    tenants ||--o| configuraciones_empresa : "tenant_id"
+    usuarios |o--o{ configuraciones_empresa : "actualizado_por"

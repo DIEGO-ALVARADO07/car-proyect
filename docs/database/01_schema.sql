@@ -70,12 +70,11 @@ CREATE TABLE tenants (
     zona_horaria            varchar(50)     NOT NULL DEFAULT 'America/Bogota',
     moneda                  char(3)         NOT NULL DEFAULT 'COP',
     fecha_vencimiento_plan  date,
-    configuracion           jsonb           NOT NULL DEFAULT '{}'::jsonb,
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz
 );
 COMMENT ON TABLE tenants IS 'Cada empresa cliente del SaaS.';
-COMMENT ON COLUMN tenants.configuracion IS 'Umbral de margen para alerta, días de aviso, % descuento máximo por defecto, etc.';
+COMMENT ON TABLE tenants IS 'Solo el Super Admin la modifica (RLS). Las reglas que decide el Dueño van en configuraciones_empresa.';
 
 CREATE TABLE sucursales (
     id                      uuid            PRIMARY KEY,
@@ -168,10 +167,18 @@ CREATE TABLE consecutivos (
     tipo_documento          varchar(30)     NOT NULL
                             CHECK (tipo_documento IN ('venta','orden_compra','devolucion','abono','conteo')),
     prefijo                 varchar(10)     NOT NULL DEFAULT '',
-    siguiente_numero        bigint          NOT NULL DEFAULT 1,
-    UNIQUE (tenant_id, sucursal_id, tipo_documento)
+    siguiente_numero        bigint          NOT NULL DEFAULT 1 CHECK (siguiente_numero > 0),
+    UNIQUE NULLS NOT DISTINCT (tenant_id, sucursal_id, tipo_documento)
 );
-COMMENT ON TABLE consecutivos IS 'Numeración legible por empresa/sucursal (V-000123). Se incrementa con SELECT ... FOR UPDATE.';
+COMMENT ON TABLE consecutivos IS 'Numeración legible por empresa/sucursal (V-000123). Se toma con INSERT ... ON CONFLICT DO UPDATE dentro de la transacción del documento: la fila queda bloqueada y, si el documento falla, el número se devuelve (RN-17, sin saltos).';
+
+CREATE TABLE configuraciones_empresa (
+    tenant_id               uuid            PRIMARY KEY REFERENCES tenants(id),
+    permitir_stock_negativo boolean         NOT NULL DEFAULT false,
+    actualizado_por         uuid            REFERENCES usuarios(id),
+    actualizado_en          timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE configuraciones_empresa IS 'Reglas del negocio que decide el Dueño (RF-INV-09...). Sin fila = valores por defecto.';
 
 CREATE TABLE festivos (
     fecha                   date            NOT NULL,
@@ -191,6 +198,13 @@ CREATE TABLE tasas_usura (
     UNIQUE (modalidad, vigencia_desde)
 );
 COMMENT ON TABLE tasas_usura IS 'Tope legal certificado mensualmente por la Superintendencia Financiera. Lo carga el Super Admin; la app no deja configurar intereses por encima.';
+
+CREATE TABLE valores_uvt (
+    anio                    integer         PRIMARY KEY,
+    valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    actualizado_en          timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE valores_uvt IS 'UVT de cada año (DIAN), global. Venta >= 5 UVT => requiere factura electrónica (RF-VEN-17).';
 
 
 -- @modulo: Catálogo
@@ -468,19 +482,24 @@ CREATE TABLE cajas (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     nombre                  varchar(60)     NOT NULL,
     activa                  boolean         NOT NULL DEFAULT true,
-    UNIQUE (sucursal_id, nombre)
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (sucursal_id, usuario_id)
 );
+COMMENT ON TABLE cajas IS 'Una caja por vendedor en cada sucursal (D-08); se crea la primera vez que abre caja.';
 
 CREATE TABLE sesiones_caja (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     caja_id                 uuid            NOT NULL REFERENCES cajas(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     abierta_en              timestamptz     NOT NULL DEFAULT now(),
-    monto_apertura          numeric(14,2)   NOT NULL DEFAULT 0,
+    monto_apertura          numeric(14,2)   NOT NULL DEFAULT 0 CHECK (monto_apertura >= 0),
     cerrada_en              timestamptz,
+    cerrada_por             uuid            REFERENCES usuarios(id),
     efectivo_esperado       numeric(14,2),
     efectivo_contado        numeric(14,2),
     diferencia              numeric(14,2),
@@ -490,6 +509,7 @@ CREATE TABLE sesiones_caja (
 );
 COMMENT ON TABLE sesiones_caja IS 'Turno de caja de un vendedor: apertura -> movimientos -> cierre con arqueo.';
 CREATE UNIQUE INDEX ux_sesion_abierta_por_caja ON sesiones_caja (caja_id) WHERE estado = 'abierta';
+CREATE UNIQUE INDEX ux_sesion_abierta_por_usuario ON sesiones_caja (usuario_id) WHERE estado = 'abierta';
 
 CREATE TABLE categorias_gasto (
     id                      uuid            PRIMARY KEY,
@@ -526,14 +546,14 @@ CREATE TABLE movimientos_caja (
                             CHECK (tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion')),
     metodo_pago             varchar(20)     NOT NULL
                             CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
-    valor                   numeric(14,2)   NOT NULL,
+    valor                   numeric(14,2)   NOT NULL CHECK (valor <> 0),
     documento_tipo          varchar(30),
     documento_id            uuid,
     descripcion             varchar(200),
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     fecha                   timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE movimientos_caja IS 'Libro de la caja. valor con signo (+ ingreso, - egreso). Solo REGISTRA: la app no procesa pagos.';
+COMMENT ON TABLE movimientos_caja IS 'Libro de la caja. valor con signo (+ ingreso, - egreso). Solo REGISTRA: la app no procesa pagos. Inmutable: la API no puede editarlo ni borrarlo.';
 
 CREATE TABLE resumenes_diarios (
     id                      uuid            PRIMARY KEY,
@@ -562,8 +582,8 @@ COMMENT ON TABLE resumenes_diarios IS 'Foto del día para dashboard y alertas (d
 CREATE TABLE clientes (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
-    tipo_documento          varchar(5)      NOT NULL DEFAULT 'CC'
-                            CHECK (tipo_documento IN ('CC','CE','NIT','PAS','PPT','TI','OTRO')),
+    tipo_documento          varchar(5)      NOT NULL DEFAULT 'cc'
+                            CHECK (tipo_documento IN ('cc','ce','nit','pas','ppt','ti','otro')),
     numero_documento        varchar(20)     NOT NULL,
     nombre                  varchar(150)    NOT NULL,
     telefono                varchar(20),
@@ -578,15 +598,16 @@ CREATE TABLE clientes (
     autoriza_datos          boolean         NOT NULL DEFAULT false,
     autoriza_whatsapp       boolean         NOT NULL DEFAULT false,
     fecha_autorizacion      timestamptz,
-    notas                   text,
+    notas                   varchar(500),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    eliminado_en            timestamptz,
+    actualizado_en          timestamptz,
     UNIQUE (tenant_id, tipo_documento, numero_documento)
 );
 COMMENT ON TABLE clientes IS 'Registro del comprador para crédito, garantía y facturación. NO es un usuario: no inicia sesión.';
 COMMENT ON COLUMN clientes.credito_habilitado IS 'true cuando el Dueño aprobó su primer crédito; los siguientes créditos no requieren aprobación.';
 COMMENT ON COLUMN clientes.autoriza_datos IS 'Autorización de tratamiento de datos (Ley 1581 de 2012).';
 COMMENT ON COLUMN clientes.autoriza_whatsapp IS 'Canal autorizado para gestiones de cobro (Ley 2300 de 2023).';
+COMMENT ON COLUMN clientes.numero_documento IS 'Sin puntos ni espacios y en mayúsculas: 1.234.567 = 1234567.';
 
 CREATE TABLE ventas (
     id                      uuid            PRIMARY KEY,
@@ -594,8 +615,8 @@ CREATE TABLE ventas (
     sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
     numero                  varchar(20)     NOT NULL,
     fecha                   timestamptz     NOT NULL DEFAULT now(),
-    tipo_venta              varchar(10)     NOT NULL
-                            CHECK (tipo_venta IN ('contado','credito')),
+    tipo                    varchar(10)     NOT NULL
+                            CHECK (tipo IN ('contado','credito')),
     cliente_id              uuid            REFERENCES clientes(id),
     vendedor_id             uuid            NOT NULL REFERENCES usuarios(id),
     sesion_caja_id          uuid            NOT NULL REFERENCES sesiones_caja(id),
@@ -608,16 +629,20 @@ CREATE TABLE ventas (
     motivo_anulacion        varchar(200),
     anulada_por             uuid            REFERENCES usuarios(id),
     anulada_en              timestamptz,
+    requiere_factura_electronica boolean    NOT NULL DEFAULT false,
     estado_facturacion      varchar(20)     NOT NULL DEFAULT 'por_facturar'
-                            CHECK (estado_facturacion IN ('por_facturar','facturada','no_requiere')),
+                            CHECK (estado_facturacion IN ('por_facturar','facturada')),
     numero_factura_externa  varchar(40),
+    facturada_por           uuid            REFERENCES usuarios(id),
     facturada_en            timestamptz,
     notas                   varchar(300),
-    UNIQUE (tenant_id, numero),
-    CHECK (tipo_venta = 'contado' OR cliente_id IS NOT NULL)
+    UNIQUE (tenant_id, sucursal_id, numero),
+    CHECK (tipo = 'contado' OR cliente_id IS NOT NULL),
+    CHECK (total >= 0 AND total = subtotal - descuento_total)
 );
 COMMENT ON TABLE ventas IS 'Registro de la venta (la app NO cobra ni factura). costo_total congela el costo del momento para el margen real.';
 COMMENT ON COLUMN ventas.numero_factura_externa IS 'Número de la factura que el negocio emite a mano en su propio sistema.';
+COMMENT ON COLUMN ventas.requiere_factura_electronica IS 'RF-VEN-17: total >= 5 UVT del año de la venta (valores_uvt).';
 CREATE INDEX ix_ventas_fecha ON ventas (tenant_id, sucursal_id, fecha);
 CREATE INDEX ix_ventas_facturacion ON ventas (tenant_id, estado_facturacion);
 
@@ -634,7 +659,7 @@ CREATE TABLE venta_detalles (
     costo_unitario          numeric(14,2)   NOT NULL,
     subtotal                numeric(14,2)   NOT NULL
 );
-COMMENT ON TABLE venta_detalles IS 'referencia/descripcion/precio/costo son copia del momento: si luego cambia el producto, la venta no cambia.';
+COMMENT ON TABLE venta_detalles IS 'referencia/descripcion/precio/costo son copia del momento: si luego cambia el producto, la venta no cambia. descuento incluye la parte del descuento general que le toca a la línea.';
 
 CREATE TABLE venta_pagos (
     id                      uuid            PRIMARY KEY,

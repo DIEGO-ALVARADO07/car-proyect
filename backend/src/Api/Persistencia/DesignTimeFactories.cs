@@ -1,3 +1,4 @@
+using Inventario.Caja.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
@@ -5,6 +6,7 @@ using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
+using Inventario.Ventas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -58,6 +60,18 @@ public sealed class ExistenciasDesignTimeFactory() : ModuloDesignTimeFactory<Exi
 public sealed class ImportacionDesignTimeFactory() : ModuloDesignTimeFactory<ImportacionDbContext>(ImportacionDbContext.Modulo)
 {
     protected override ImportacionDbContext Crear(DbContextOptions<ImportacionDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class CajaDesignTimeFactory() : ModuloDesignTimeFactory<CajaDbContext>(CajaDbContext.Modulo)
+{
+    protected override CajaDbContext Crear(DbContextOptions<CajaDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class VentasDesignTimeFactory() : ModuloDesignTimeFactory<VentasDbContext>(VentasDbContext.Modulo)
+{
+    protected override VentasDbContext Crear(DbContextOptions<VentasDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }
 

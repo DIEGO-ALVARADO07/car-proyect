@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Inventario.Caja.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
@@ -8,6 +9,7 @@ using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
+using Inventario.Ventas.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -58,6 +60,14 @@ public sealed class ApiFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
         await using (var db = new ImportacionDbContext(OpcionesAdmin<ImportacionDbContext>(ImportacionDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new CajaDbContext(OpcionesAdmin<CajaDbContext>(CajaDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new VentasDbContext(OpcionesAdmin<VentasDbContext>(VentasDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -134,6 +144,14 @@ public sealed class ApiFixture : IAsyncLifetime
         return new ImportacionDbContext(options.Options, tenantContext);
     }
 
+    /// <summary>DbContext de Ventas para una empresa dada, conectado como inventario_app.</summary>
+    public VentasDbContext CrearVentasDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<VentasDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, VentasDbContext.Modulo);
+        return new VentasDbContext(options.Options, tenantContext);
+    }
+
     /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>
     public ProveedoresDbContext CrearProveedoresDbContextApp(TenantContextBase tenantContext)
     {
@@ -146,14 +164,16 @@ public sealed class ApiFixture : IAsyncLifetime
     /// Crea un usuario con el rol Vendedor en la empresa. (Todavía no hay endpoint para invitar
     /// usuarios; se inserta con el administrador.) Devuelve el correo; la contraseña es la del Dueño.
     /// </summary>
-    public async Task<string> CrearVendedorAsync(EmpresaPrueba empresa, CancellationToken ct)
+    public async Task<string> CrearVendedorAsync(EmpresaPrueba empresa, CancellationToken ct, decimal descuentoMaximoPct = 0)
     {
         var email = $"vendedor.{Guid.NewGuid():N}@pruebas.test";
         var hash = new PasswordHasher<Usuario>().HashPassword(null!, empresa.DuenoPassword);
 
         await using var db = new PlataformaDbContext(
             OpcionesAdmin<PlataformaDbContext>(PlataformaDbContext.Modulo), new TenantContextSistema(empresa.TenantId));
-        db.Usuarios.Add(Usuario.CrearDeEmpresa(empresa.TenantId, "Vendedor de prueba", email, hash, Rol.VendedorId, DateTimeOffset.UtcNow));
+        var vendedor = Usuario.CrearDeEmpresa(empresa.TenantId, "Vendedor de prueba", email, hash, Rol.VendedorId, DateTimeOffset.UtcNow);
+        vendedor.DefinirDescuentoMaximo(descuentoMaximoPct, DateTimeOffset.UtcNow);
+        db.Usuarios.Add(vendedor);
         await db.SaveChangesAsync(ct);
         return email;
     }

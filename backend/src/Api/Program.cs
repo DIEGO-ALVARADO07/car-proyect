@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Inventario.Api.Endpoints;
 using Inventario.Api.Seguridad;
+using Inventario.Caja.Application;
+using Inventario.Caja.Infrastructure;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Infrastructure;
 using Inventario.Existencias.Application;
@@ -17,6 +19,8 @@ using Inventario.Proveedores.Application;
 using Inventario.Proveedores.Infrastructure;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
+using Inventario.Ventas.Application;
+using Inventario.Ventas.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -55,6 +59,10 @@ builder.Services.AddExistenciasApplication();
 builder.Services.AddExistenciasInfrastructure();
 builder.Services.AddImportacionApplication();
 builder.Services.AddImportacionInfrastructure();
+builder.Services.AddCajaApplication();
+builder.Services.AddCajaInfrastructure();
+builder.Services.AddVentasApplication();
+builder.Services.AddVentasInfrastructure();
 
 // Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -118,6 +126,9 @@ app.MapProveedoresEndpoints();
 app.MapCatalogoEndpoints();
 app.MapInventarioEndpoints();
 app.MapImportacionEndpoints();
+app.MapEmpresaEndpoints();
+app.MapCajaEndpoints();
+app.MapVentasEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

@@ -1,5 +1,6 @@
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Domain.Industrias;
+using Inventario.Plataforma.Domain.Parametros;
 using Inventario.Plataforma.Domain.Planes;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Domain.Sucursales;
@@ -24,6 +25,9 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
     public DbSet<Rol> Roles => Set<Rol>();
     public DbSet<Permiso> Permisos => Set<Permiso>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<ValorUvt> ValoresUvt => Set<ValorUvt>();
+    public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa => Set<ConfiguracionEmpresa>();
+    public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

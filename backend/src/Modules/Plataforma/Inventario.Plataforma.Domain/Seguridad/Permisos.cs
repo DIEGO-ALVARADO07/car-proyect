@@ -34,6 +34,8 @@ public static class Permisos
     public const string CarteraAprobar = "cartera.aprobar";
     public const string CarteraPoliticas = "cartera.politicas";
     public const string CarteraCondonar = "cartera.condonar";
+    public const string EmpresaConfigurar = "empresa.configurar";
+    public const string VentasDescuentoLibre = "ventas.descuento_libre";
 
     /// <summary>Catálogo: (número fijo para el Id, código, módulo, descripción).</summary>
     public static readonly IReadOnlyList<(int Numero, string Codigo, string Modulo, string Descripcion)> Catalogo =
@@ -66,6 +68,8 @@ public static class Permisos
         (26, CarteraAprobar, "Cartera", "Aprobar o rechazar el primer crédito de un cliente y habilitarlo"),
         (27, CarteraPoliticas, "Cartera", "Configurar intereses, recargos, aprobación y recordatorios de crédito"),
         (28, CarteraCondonar, "Cartera", "Condonar recargos por mora"),
+        (29, EmpresaConfigurar, "Plataforma", "Configurar las reglas del negocio (stock negativo, ventas)"),
+        (30, VentasDescuentoLibre, "Ventas", "Dar descuentos sin el tope de porcentaje del vendedor"),
     ];
 
     /// <summary>Permisos del rol base VENDEDOR. El DUEÑO tiene todos.</summary>

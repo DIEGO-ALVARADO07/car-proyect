@@ -1,0 +1,198 @@
+using Inventario.SharedKernel.Domain;
+using Inventario.SharedKernel.Infrastructure.Persistence;
+using Inventario.Ventas.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Inventario.Ventas.Infrastructure.Persistence;
+
+// Las llaves foráneas a tenants y a sesiones_caja, la RLS y los permisos (la venta no se borra)
+// se crean a mano en la migración Inicial.
+
+internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
+{
+    public void Configure(EntityTypeBuilder<Cliente> builder)
+    {
+        builder.ToTable("clientes", t =>
+        {
+            t.HasCheckConstraint("ck_clientes_tipo_documento", "tipo_documento IN ('cc','ce','nit','pas','ppt','ti','otro')");
+            t.HasCheckConstraint("ck_clientes_cupo_credito", "cupo_credito >= 0");
+        });
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.TipoDocumento).ComoTexto(5);
+        builder.Property(c => c.NumeroDocumento).HasMaxLength(Cliente.MaxNumeroDocumento).IsRequired();
+        builder.Property(c => c.Nombre).HasMaxLength(Cliente.MaxNombre).IsRequired();
+        builder.Property(c => c.Telefono).HasMaxLength(Cliente.MaxTelefono);
+        builder.Property(c => c.Whatsapp).HasMaxLength(Cliente.MaxTelefono);
+        builder.Property(c => c.Email).HasMaxLength(Cliente.MaxEmail);
+        builder.Property(c => c.Direccion).HasMaxLength(Cliente.MaxDireccion);
+        builder.Property(c => c.Ciudad).HasMaxLength(Cliente.MaxCiudad);
+        builder.Property(c => c.CupoCredito).HasPrecision(14, 2);
+        builder.Property(c => c.Notas).HasMaxLength(Cliente.MaxNotas);
+
+        builder.HasIndex(c => new { c.TenantId, c.TipoDocumento, c.NumeroDocumento }).IsUnique();
+        builder.HasIndex(c => new { c.TenantId, c.Nombre });
+    }
+}
+
+internal sealed class VentaConfiguration : IEntityTypeConfiguration<Venta>
+{
+    public void Configure(EntityTypeBuilder<Venta> builder)
+    {
+        builder.ToTable("ventas", t =>
+        {
+            t.HasCheckConstraint("ck_ventas_tipo", "tipo IN ('contado','credito')");
+            t.HasCheckConstraint("ck_ventas_estado", "estado IN ('registrada','anulada')");
+            t.HasCheckConstraint("ck_ventas_estado_facturacion", "estado_facturacion IN ('por_facturar','facturada')");
+            t.HasCheckConstraint("ck_ventas_credito_con_cliente", "tipo = 'contado' OR cliente_id IS NOT NULL");
+            t.HasCheckConstraint("ck_ventas_total", "total >= 0 AND total = subtotal - descuento_total");
+            t.HasCheckConstraint("ck_ventas_anulacion", "estado = 'registrada' OR (motivo_anulacion IS NOT NULL AND anulada_en IS NOT NULL)");
+        });
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.Id).ValueGeneratedNever();
+        builder.Property(v => v.Numero).HasMaxLength(20).IsRequired();
+        builder.Property(v => v.Tipo).ComoTexto(10);
+        builder.Property(v => v.Estado).ComoTexto(20);
+        builder.Property(v => v.EstadoFacturacion).ComoTexto(20);
+        builder.Property(v => v.Subtotal).HasPrecision(14, 2);
+        builder.Property(v => v.DescuentoTotal).HasPrecision(14, 2);
+        builder.Property(v => v.Total).HasPrecision(14, 2);
+        builder.Property(v => v.CostoTotal).HasPrecision(14, 2);
+        builder.Property(v => v.MotivoAnulacion).HasMaxLength(Venta.MaxMotivo);
+        builder.Property(v => v.NumeroFacturaExterna).HasMaxLength(Venta.MaxNumeroFactura);
+        builder.Property(v => v.Notas).HasMaxLength(Venta.MaxNotas);
+        builder.Ignore(v => v.Margen);
+
+        builder.HasMany(v => v.Lineas).WithOne().HasForeignKey(l => l.VentaId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(v => v.Lineas).HasField("_lineas").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(v => v.Pagos).WithOne().HasForeignKey(p => p.VentaId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(v => v.Pagos).HasField("_pagos").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasOne<Cliente>().WithMany().HasForeignKey(v => v.ClienteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SucursalRef>().WithMany().HasForeignKey(v => v.SucursalId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ventas_sucursales_sucursal_id");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(v => v.VendedorId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ventas_usuarios_vendedor_id");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(v => v.AnuladaPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ventas_usuarios_anulada_por");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(v => v.FacturadaPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_ventas_usuarios_facturada_por");
+
+        // RN-17: el número es consecutivo por empresa y sucursal.
+        builder.HasIndex(v => new { v.TenantId, v.SucursalId, v.Numero }).IsUnique();
+        builder.HasIndex(v => new { v.TenantId, v.SucursalId, v.Fecha }).HasDatabaseName("ix_ventas_fecha");
+        builder.HasIndex(v => new { v.TenantId, v.EstadoFacturacion }).HasDatabaseName("ix_ventas_facturacion");
+        builder.HasIndex(v => new { v.VendedorId, v.Fecha });
+        builder.HasIndex(v => v.SesionCajaId);
+    }
+}
+
+internal sealed class VentaDetalleConfiguration : IEntityTypeConfiguration<VentaDetalle>
+{
+    public void Configure(EntityTypeBuilder<VentaDetalle> builder)
+    {
+        builder.ToTable("venta_detalles", t =>
+        {
+            t.HasCheckConstraint("ck_venta_detalles_cantidad", "cantidad > 0");
+            t.HasCheckConstraint("ck_venta_detalles_valores",
+                "precio_unitario >= 0 AND descuento >= 0 AND costo_unitario >= 0 AND subtotal >= 0");
+        });
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Referencia).HasMaxLength(60).IsRequired();
+        builder.Property(l => l.Descripcion).HasMaxLength(200).IsRequired();
+        builder.Property(l => l.Cantidad).HasPrecision(12, 3);
+        builder.Property(l => l.PrecioUnitario).HasPrecision(14, 2);
+        builder.Property(l => l.Descuento).HasPrecision(14, 2);
+        builder.Property(l => l.CostoUnitario).HasPrecision(14, 2);
+        builder.Property(l => l.Subtotal).HasPrecision(14, 2);
+        builder.HasOne<ProductoRef>().WithMany().HasForeignKey(l => l.ProductoId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_venta_detalles_productos_producto_id");
+        builder.HasIndex(l => new { l.TenantId, l.ProductoId });
+    }
+}
+
+internal sealed class VentaPagoConfiguration : IEntityTypeConfiguration<VentaPago>
+{
+    public void Configure(EntityTypeBuilder<VentaPago> builder)
+    {
+        builder.ToTable("venta_pagos", t =>
+        {
+            t.HasCheckConstraint("ck_venta_pagos_metodo_pago", $"metodo_pago IN {MetodosPago.Check}");
+            t.HasCheckConstraint("ck_venta_pagos_valor", "valor > 0");
+        });
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.MetodoPago).ComoTexto(20);
+        builder.Property(p => p.Valor).HasPrecision(14, 2);
+        builder.Property(p => p.Referencia).HasMaxLength(VentaPago.MaxReferencia);
+    }
+}
+
+// ---------- Tablas de otros módulos, leídas aquí sin crearlas ni migrarlas ----------
+
+internal sealed class ProductoRefConfiguration : IEntityTypeConfiguration<ProductoRef>
+{
+    public void Configure(EntityTypeBuilder<ProductoRef> builder)
+    {
+        builder.ToTable("productos", t => t.ExcludeFromMigrations());
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Referencia).HasMaxLength(60);
+        builder.Property(p => p.Nombre).HasMaxLength(200);
+        builder.Property(p => p.UnidadMedida).HasMaxLength(10);
+        builder.Property(p => p.PrecioVenta).HasPrecision(14, 2);
+        builder.Property(p => p.CostoPromedio).HasPrecision(14, 2);
+        builder.Property(p => p.Estado).HasMaxLength(20);
+    }
+}
+
+internal sealed class UsuarioRefConfiguration : IEntityTypeConfiguration<UsuarioRef>
+{
+    public void Configure(EntityTypeBuilder<UsuarioRef> builder)
+    {
+        builder.ToTable("usuarios", t => t.ExcludeFromMigrations());
+        builder.HasKey(u => u.Id);
+        builder.Property(u => u.Nombre).HasMaxLength(120);
+        builder.Property(u => u.DescuentoMaximoPct).HasPrecision(5, 2);
+    }
+}
+
+internal sealed class SucursalRefConfiguration : IEntityTypeConfiguration<SucursalRef>
+{
+    public void Configure(EntityTypeBuilder<SucursalRef> builder)
+    {
+        builder.ToTable("sucursales", t => t.ExcludeFromMigrations());
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Nombre).HasMaxLength(100);
+    }
+}
+
+internal sealed class EmpresaRefConfiguration : IEntityTypeConfiguration<EmpresaRef>
+{
+    public void Configure(EntityTypeBuilder<EmpresaRef> builder)
+    {
+        builder.ToTable("tenants", t => t.ExcludeFromMigrations());
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.ZonaHoraria).HasMaxLength(50);
+    }
+}
+
+internal sealed class ConfiguracionRefConfiguration : IEntityTypeConfiguration<ConfiguracionRef>
+{
+    public void Configure(EntityTypeBuilder<ConfiguracionRef> builder)
+    {
+        builder.ToTable("configuraciones_empresa", t => t.ExcludeFromMigrations());
+        builder.HasKey(c => c.TenantId);
+    }
+}
+
+internal sealed class ValorUvtRefConfiguration : IEntityTypeConfiguration<ValorUvtRef>
+{
+    public void Configure(EntityTypeBuilder<ValorUvtRef> builder)
+    {
+        builder.ToTable("valores_uvt", t => t.ExcludeFromMigrations());
+        builder.HasKey(u => u.Anio);
+        builder.Property(u => u.Valor).HasPrecision(14, 2);
+    }
+}

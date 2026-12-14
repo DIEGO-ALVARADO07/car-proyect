@@ -4,6 +4,11 @@
     <Project Path="src/Api/Inventario.Api.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Caja/">
+    <Project Path="src/Modules/Caja/Inventario.Caja.Application/Inventario.Caja.Application.csproj" />
+    <Project Path="src/Modules/Caja/Inventario.Caja.Domain/Inventario.Caja.Domain.csproj" />
+    <Project Path="src/Modules/Caja/Inventario.Caja.Infrastructure/Inventario.Caja.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Catalogo/">
     <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Application/Inventario.Catalogo.Application.csproj" />
     <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Domain/Inventario.Catalogo.Domain.csproj" />
@@ -28,6 +33,11 @@
     <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Application/Inventario.Proveedores.Application.csproj" />
     <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Domain/Inventario.Proveedores.Domain.csproj" />
     <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Infrastructure/Inventario.Proveedores.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Ventas/">
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Application/Inventario.Ventas.Application.csproj" />
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Domain/Inventario.Ventas.Domain.csproj" />
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Infrastructure/Inventario.Ventas.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/SharedKernel.Infrastructure/">
     <Project Path="src/SharedKernel.Infrastructure/Inventario.SharedKernel.Infrastructure.csproj" />

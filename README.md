@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes; Caja por vendedor con arqueo; Ventas de contado con clientes, anulación y facturación manual. Sigue: ventas a crédito y Cartera).
 
 ## Estructura del repositorio
 
@@ -48,6 +48,8 @@ dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedor
 dotnet ef database update --project src/Modules/Catalogo/Inventario.Catalogo.Infrastructure --startup-project src/Api --context CatalogoDbContext
 dotnet ef database update --project src/Modules/Existencias/Inventario.Existencias.Infrastructure --startup-project src/Api --context ExistenciasDbContext
 dotnet ef database update --project src/Modules/Importacion/Inventario.Importacion.Infrastructure --startup-project src/Api --context ImportacionDbContext
+dotnet ef database update --project src/Modules/Caja/Inventario.Caja.Infrastructure --startup-project src/Api --context CajaDbContext
+dotnet ef database update --project src/Modules/Ventas/Inventario.Ventas.Infrastructure --startup-project src/Api --context VentasDbContext
 ```
 
 Ejecutar:
@@ -98,6 +100,20 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
 | `GET` · `PUT /api/v1/proveedores/{id}/marcas` | Permiso `proveedores.gestionar` | Marcas que maneja el proveedor (el PUT reemplaza la lista) |
 | `GET /api/v1/proveedores/{id}/productos` | Permiso `proveedores.gestionar` | Productos del proveedor agrupados por marca |
+| `GET` · `PUT /api/v1/empresa/configuracion` | Usuario con sesión · permiso `empresa.configurar` | Reglas del negocio: `permitirStockNegativo` (por defecto no se vende sin stock) |
+| `PUT /api/v1/usuarios/{id}/descuento-maximo` | Permiso `usuarios.gestionar` | % máximo de descuento del vendedor (el Dueño tiene `ventas.descuento_libre`) |
+| `GET /api/v1/admin/uvt` · `PUT /api/v1/admin/uvt/{anio}` | Super Admin | Valor de la UVT por año; marca las ventas de 5 UVT o más como "requiere factura electrónica" |
+| `POST /api/v1/caja/sesiones` | Permiso `caja.operar` | Abrir caja con el monto inicial (una caja por vendedor y sucursal; una sola sesión abierta) |
+| `GET /api/v1/caja/sesiones/actual` · `/{id}` | Permiso `caja.operar` | Sesión con su libro de caja, totales por método y por tipo y el efectivo esperado |
+| `GET /api/v1/caja/sesiones?usuarioId=&sucursalId=&estado=&desde=&hasta=` | Permiso `caja.operar` | Historial de sesiones; el vendedor ve las suyas, `caja.supervisar` (Dueño) ve todas |
+| `POST /api/v1/caja/sesiones/{id}/movimientos` | Permiso `caja.operar` | `retiro` o `ingreso_otro` con motivo (no se retira más efectivo del que hay) |
+| `POST /api/v1/caja/sesiones/{id}/cerrar` | Permiso `caja.operar` | Arqueo: efectivo esperado contra contado; la diferencia exige justificación |
+| `POST /api/v1/ventas` | Permiso `ventas.registrar` | Venta de contado: líneas, descuentos, pagos mixtos y cliente opcional. Descuenta stock, entra a la caja y toma el consecutivo (V-000001) en una sola transacción |
+| `GET /api/v1/ventas?desde=&hasta=&vendedorId=&tipo=&clienteId=&estado=&facturacion=&requiereFacturaElectronica=&numero=` | Permiso `ventas.registrar` | Historial; `facturacion=por_facturar` es la bandeja por facturar. El vendedor ve las suyas |
+| `GET /api/v1/ventas/{id}` | Permiso `ventas.registrar` | Detalle para facturar a mano (cliente, líneas, descuentos, pagos); costo y margen solo con `productos.ver_costos` |
+| `POST /api/v1/ventas/{id}/anular` | Permiso `ventas.anular` | Anula con motivo: devuelve el stock y registra la salida del dinero; el número se conserva |
+| `PUT /api/v1/ventas/{id}/facturacion` | Permiso `ventas.facturacion` | N.º de la factura emitida a mano; la venta queda facturada |
+| `GET /api/v1/clientes?q=` · `GET` · `POST` · `PUT /api/v1/clientes[/{id}]` | Permiso `ventas.registrar` | Buscar, ver, crear o editar clientes (documento único; autorización de datos, Ley 1581) |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
 
@@ -110,7 +126,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo) y la importación desde Excel (encabezados propios, vista previa, duplicadas, proveedores por código o nombre, carga inicial, reporte y bandeja de pendientes).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo) la importación desde Excel (encabezados propios, vista previa, duplicadas, proveedores por código o nombre, carga inicial, reporte y bandeja de pendientes), la caja (una abierta por vendedor, retiros, arqueo con diferencia justificada) y las ventas de contado (stock, caja y consecutivo en una transacción, pagos que suman el total, tope de descuento, stock negativo configurable, anulación, facturación, 5 UVT, visibilidad por vendedor y 10 ventas simultáneas sin repetir número).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

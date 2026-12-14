@@ -1,6 +1,7 @@
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Plataforma.Infrastructure.Seguridad;
+using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +15,7 @@ public static class DependencyInjection
         services.AddModuloDbContext<PlataformaDbContext>(PlataformaDbContext.Modulo);
         services.AddScoped<IPlataformaDbContext>(sp => sp.GetRequiredService<PlataformaDbContext>());
         services.AddSingleton<IPasswordHasher, PasswordHasherService>();
+        services.AddScoped<IConsecutivos, Consecutivos>();
 
         return services;
     }

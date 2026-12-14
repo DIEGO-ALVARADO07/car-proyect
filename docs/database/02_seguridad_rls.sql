@@ -28,8 +28,8 @@ GRANT DELETE ON usuario_roles, usuario_sucursales, rol_permisos, producto_imagen
                 compatibilidades_producto, producto_proveedores, proveedor_marcas, dispositivos_usuario,
                 preferencias_notificacion, refresh_tokens TO app_user;
 
--- Kardex, auditoría y libro de caja: solo inserción (inmutables)
-REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja FROM app_user;
+-- Kardex, auditoría, libro de caja y líneas/pagos de la venta: solo inserción (inmutables)
+REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja, venta_detalles, venta_pagos FROM app_user;
 
 
 -- Funciones de contexto -------------------------------------------------------
@@ -129,6 +129,7 @@ CREATE POLICY p_tenant ON tenants
 REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
                          eventos_notificacion, plantillas_whatsapp,
                          festivos, tasas_usura FROM app_user;
+-- valores_uvt: el Super Admin la registra desde la API (INSERT/UPDATE), pero nunca se borra.
 
 -- Nota: rol_permisos, usuario_roles, usuario_sucursales y refresh_tokens no
 -- tienen tenant_id; se acceden siempre a través de usuarios/roles (ya filtrados).

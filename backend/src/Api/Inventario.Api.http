@@ -255,3 +255,79 @@ Content-Type: application/json
 ### Productos del proveedor agrupados por marca
 GET {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/productos
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Reglas del negocio: permitir vender sin stock (por defecto no)
+PUT {{Api}}/api/v1/empresa/configuracion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "permitirStockNegativo": false }
+
+### Abrir caja con el monto inicial (sin sucursalId = la principal)
+# @name caja
+POST {{Api}}/api/v1/caja/sesiones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "montoApertura": 50000 }
+
+### Venta de contado: pagos mixtos que suman el total; cliente opcional (si el documento existe, se usa ese)
+# @name venta
+POST {{Api}}/api/v1/ventas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "cliente": { "tipoDocumento": "cc", "numeroDocumento": "1.234.567", "nombre": "Ana Pérez", "telefono": "3001234567", "autorizaDatos": true },
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 1, "descuento": 0 } ],
+  "descuentoGeneral": 0,
+  "pagos": [ { "metodoPago": "efectivo", "valor": 60000 }, { "metodoPago": "nequi", "valor": 35000, "referencia": "NQ-123" } ]
+}
+
+### Detalle de la venta para facturar a mano
+GET {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bandeja "por facturar" (otros filtros: desde, hasta, vendedorId, clienteId, estado, requiereFacturaElectronica, numero)
+GET {{Api}}/api/v1/ventas?facturacion=por_facturar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Registrar el n.º de la factura emitida a mano
+PUT {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}/facturacion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "numeroFactura": "FE-1001" }
+
+### Anular la venta (devuelve stock; el dinero sale de la caja)
+POST {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}/anular
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "motivo": "El cliente desistió" }
+
+### Caja abierta: libro, totales por método y efectivo esperado
+GET {{Api}}/api/v1/caja/sesiones/actual
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Retiro de efectivo con motivo (o "tipo": "ingreso_otro")
+POST {{Api}}/api/v1/caja/sesiones/{{caja.response.body.$.id}}/movimientos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "tipo": "retiro", "valor": 20000, "descripcion": "Consignación en el banco" }
+
+### Cerrar caja: si lo contado no cuadra, la justificación es obligatoria
+POST {{Api}}/api/v1/caja/sesiones/{{caja.response.body.$.id}}/cerrar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "efectivoContado": 90000, "justificacion": null }
+
+### Buscar clientes por documento o nombre
+GET {{Api}}/api/v1/clientes?q=ana
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### UVT por año (Super Admin)
+GET {{Api}}/api/v1/admin/uvt
+Authorization: Bearer {{login.response.body.$.accessToken}}

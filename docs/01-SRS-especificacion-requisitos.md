@@ -192,7 +192,7 @@ Sistema nuevo e independiente. Se integra con:
 |---|---|---|---|
 | RF-VEN-01 | Para vender, el vendedor debe tener una **sesión de caja abierta**. | M | 1 |
 | RF-VEN-02 | Buscar productos (RF-CAT-04), ver precio y stock, y agregarlos al carrito con cantidad. | M | 1 |
-| RF-VEN-03 | Aplicar descuento por línea o total, sin superar el % máximo del vendedor. | S | 1 |
+| RF-VEN-03 | Aplicar descuento por línea o total, sin superar el % máximo del vendedor. El descuento total se reparte entre las líneas según su valor. El Dueño descuenta sin tope. | S | 1 |
 | RF-VEN-04 | Los productos *pendientes* sin precio aparecen bloqueados con aviso; no se pueden vender. | M | 1 |
 | RF-VEN-05 | Al confirmar, el vendedor **elige el tipo de venta: Contado o Crédito**. | M | 1 |
 | RF-VEN-06 | **Contado**: registrar uno o varios métodos de pago (efectivo, transferencia, Nequi, Daviplata, tarjeta, otro) cuya suma sea igual al total. | M | 1 |
@@ -261,7 +261,7 @@ Sistema nuevo e independiente. Se integra con:
 ### 3.8 Caja y gastos (CAJ)
 | ID | Requisito | Prior. | Fase |
 |---|---|---|---|
-| RF-CAJ-01 | Abrir caja con monto inicial. Solo una sesión abierta por caja. | M | 1 |
+| RF-CAJ-01 | Abrir caja con monto inicial. **Una caja por vendedor** en cada sucursal (se crea sola la primera vez) y solo una sesión abierta por caja y por vendedor (D-08). | M | 1 |
 | RF-CAJ-02 | Registrar en el libro de caja: ventas de contado, cuotas iniciales, abonos, gastos, otros ingresos y retiros. | M | 1 |
 | RF-CAJ-03 | Cerrar caja: el sistema calcula el efectivo esperado; el usuario digita el contado; se muestra la diferencia, que requiere justificación si no es cero. | M | 1 |
 | RF-CAJ-04 | Una diferencia en el cierre genera CIERRE_CAJA_DIFERENCIA al Dueño. | S | 3 |
@@ -589,6 +589,7 @@ flowchart TD
 | D-05 | Marcas y proveedores (2026-12-13) | Cada marca es un **producto distinto** (referencia, precio y stock propios). El proveedor maneja varias marcas y una marca puede ser de varios proveedores; los productos se ven por proveedor, agrupados por marca. Al asignar proveedor se sugiere, no se bloquea. | RF-PRV-03 a 05, RN-24 a 26 |
 | D-06 | Recepción con factura PDF (2026-12-13) | Se carga la factura del proveedor (PDF digital o escaneado) eligiendo **antes** el proveedor. Se revisa en una pantalla con solo esos productos, donde el empleado valida el **precio de venta**; el costo se toma de la factura. Nada se guarda hasta *Guardar*. Lo no reconocido se asocia o se crea ahí mismo. El pago se agenda desde el día de carga más los días de crédito del proveedor (60 por defecto). | RF-COM-06 a 12, RN-27 a 30 |
 | D-07 | Importación desde Excel (2026-12-13) | Categorías y marcas nuevas **se crean solas**. Sin referencia pero con nombre, se **genera una referencia** provisional. Duplicadas: **omitir por defecto**; al actualizar, el stock queda igual a la **cantidad del archivo** y las celdas vacías no borran datos. | RF-IMP-05, RF-IMP-06 |
+| D-08 | Caja y ventas (2026-12-13) | **Una caja por vendedor**: cada uno abre, opera y cierra la suya. Ventas se entrega en dos partes: primero **contado y caja**; la venta a crédito llega con la **Cartera**. El vendedor ve sus ventas y su caja; el Dueño ve todas. La configuración del negocio (permitir stock negativo) va en su propia tabla porque la fila de la empresa solo la modifica el Super Admin. | RF-CAJ-01 a 03, RF-VEN-01 a 12, RN-12 |
 
 ### 9.2 Pendientes
 | # | Tema | Impacto |

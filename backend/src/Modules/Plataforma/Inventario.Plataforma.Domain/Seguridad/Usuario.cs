@@ -101,6 +101,15 @@ public sealed class Usuario : AggregateRoot, ITenantOptionalEntity
         ActualizadoEn = ahora;
     }
 
+    /// <summary>RF-VEN-03: tope de descuento (0 a 100 %) que el vendedor puede dar en una venta.</summary>
+    public void DefinirDescuentoMaximo(decimal porcentaje, DateTimeOffset ahora)
+    {
+        if (porcentaje is < 0 or > 100) throw new DomainException("El descuento máximo debe estar entre 0 % y 100 %.");
+        if (decimal.Round(porcentaje, 2) != porcentaje) throw new DomainException("El descuento máximo admite máximo 2 decimales.");
+        DescuentoMaximoPct = porcentaje;
+        ActualizadoEn = ahora;
+    }
+
     public void AsignarRol(Guid rolId)
     {
         if (rolId == Guid.Empty) throw new DomainException("El rol no es válido.");
