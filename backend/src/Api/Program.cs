@@ -7,6 +7,8 @@ using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Infrastructure;
 using Inventario.Existencias.Application;
 using Inventario.Existencias.Infrastructure;
+using Inventario.Importacion.Application;
+using Inventario.Importacion.Infrastructure;
 using Inventario.Plataforma.Application;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Infrastructure;
@@ -41,14 +43,18 @@ builder.Services.AddScoped<IUsuarioActual, HttpUsuarioActual>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 
 // ---------- Módulos ----------
+// Una conexión por petición compartida por todos los módulos (transacciones entre módulos).
+builder.Services.AddInventarioPersistencia(connectionString);
 builder.Services.AddPlataformaApplication();
-builder.Services.AddPlataformaInfrastructure(connectionString);
+builder.Services.AddPlataformaInfrastructure();
 builder.Services.AddProveedoresApplication();
-builder.Services.AddProveedoresInfrastructure(connectionString);
+builder.Services.AddProveedoresInfrastructure();
 builder.Services.AddCatalogoApplication();
-builder.Services.AddCatalogoInfrastructure(connectionString);
+builder.Services.AddCatalogoInfrastructure();
 builder.Services.AddExistenciasApplication();
-builder.Services.AddExistenciasInfrastructure(connectionString);
+builder.Services.AddExistenciasInfrastructure();
+builder.Services.AddImportacionApplication();
+builder.Services.AddImportacionInfrastructure();
 
 // Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -111,6 +117,7 @@ app.MapPlataformaEndpoints();
 app.MapProveedoresEndpoints();
 app.MapCatalogoEndpoints();
 app.MapInventarioEndpoints();
+app.MapImportacionEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

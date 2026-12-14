@@ -179,6 +179,53 @@ Content-Type: application/json
 GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/existencias
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
+### Plantilla de importación (.xlsx): en VS Code usar "Save Response Body"
+GET {{Api}}/api/v1/importaciones/plantilla
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Subir el Excel: deja la vista previa (no guarda nada). Cambie la ruta del archivo.
+# @name importacion
+POST {{Api}}/api/v1/importaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=limite
+
+--limite
+Content-Disposition: form-data; name="archivo"; filename="inventario.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./inventario.xlsx
+--limite--
+
+### Filas de la vista previa (filtro opcional: resultado=ok|pendiente|duplicada|error)
+GET {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/filas?resultado=duplicada
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Duplicadas: actualizar todas (o "filas": [6, 9]); por defecto se omiten
+PUT {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/duplicados
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "accion": "actualizar" }
+
+### Confirmar: guarda productos y carga inicial en el kardex
+POST {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/confirmar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Reporte de filas con problemas (.xlsx)
+GET {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/reporte
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bandeja de pendientes: contador y qué falta
+GET {{Api}}/api/v1/productos/pendientes/resumen
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Completar pendientes en lote (los completos pasan a activo)
+PATCH {{Api}}/api/v1/productos/lote
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productoIds": ["{{producto.response.body.$.id}}"], "categoriaId": "{{categoria.response.body.$.id}}", "precioVenta": 120000 }
+
 ### Kardex del producto (filtros opcionales: sucursalId, desde, hasta, tipo=ajuste_manual|venta|compra|carga_inicial...)
 GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/kardex?pagina=1&tamano=20
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

@@ -1,5 +1,6 @@
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
+using Inventario.Importacion.Infrastructure.Persistence;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
@@ -51,6 +52,12 @@ public sealed class CatalogoDesignTimeFactory() : ModuloDesignTimeFactory<Catalo
 public sealed class ExistenciasDesignTimeFactory() : ModuloDesignTimeFactory<ExistenciasDbContext>(ExistenciasDbContext.Modulo)
 {
     protected override ExistenciasDbContext Crear(DbContextOptions<ExistenciasDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class ImportacionDesignTimeFactory() : ModuloDesignTimeFactory<ImportacionDbContext>(ImportacionDbContext.Modulo)
+{
+    protected override ImportacionDbContext Crear(DbContextOptions<ImportacionDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }
 

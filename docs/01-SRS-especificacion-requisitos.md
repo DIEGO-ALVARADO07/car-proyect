@@ -155,8 +155,8 @@ Sistema nuevo e independiente. Se integra con:
 | RF-IMP-02 | Subir un archivo .xlsx (máx. 10 MB, hasta 20.000 filas). | M | 1 |
 | RF-IMP-03 | El sistema valida fila por fila y muestra una **vista previa** antes de guardar, con el resultado de cada fila: OK, Pendiente, Duplicada o Error. | M | 1 |
 | RF-IMP-04 | Una fila **incompleta** (sin proveedor, precio, costo, categoría; proveedor/alias inexistente; cantidad no numérica) **igual se registra**, con estado *pendiente* y la lista de campos faltantes. **Ninguna fila se pierde.** | M | 1 |
-| RF-IMP-05 | Una fila **sin referencia ni nombre** es la única que se considera *Error* (no se puede identificar el producto) y aparece en el reporte descargable. | M | 1 |
-| RF-IMP-06 | Para filas **duplicadas** (referencia ya existente) el usuario elige: actualizar, omitir o crear como nuevo. | M | 1 |
+| RF-IMP-05 | Una fila **sin referencia ni nombre** es la única que se considera *Error* (no se puede identificar el producto) y aparece en el reporte descargable. Con nombre pero sin referencia, se genera una referencia provisional (SINREF-…). Categorías y marcas que no existen se crean automáticamente. | M | 1 |
+| RF-IMP-06 | Para filas **duplicadas** (referencia ya existente o repetida en el archivo) el usuario elige: omitir (por defecto), actualizar o crear como nuevo. Al **actualizar**, las celdas vacías no borran datos y el stock queda igual a la cantidad del archivo (la diferencia va al kardex como ajuste con motivo). | M | 1 |
 | RF-IMP-07 | El proveedor en el Excel se reconoce por **nombre o por código/alias**. Si no existe, se ofrece crearlo desde la vista previa. | M | 1 |
 | RF-IMP-08 | Al confirmar, la cantidad de cada fila se registra como movimiento de kardex "carga inicial". | M | 1 |
 | RF-IMP-09 | Resumen final: importados, pendientes, duplicados, errores; reporte descargable de filas con problema. | M | 1 |
@@ -588,6 +588,7 @@ flowchart TD
 | D-04 | Correo | **Gmail SMTP** con una cuenta dedicada *no-responder*. Las credenciales se entregarán para la Fase 0 y se guardarán como secreto, nunca en el repositorio. | Interfaces §6 |
 | D-05 | Marcas y proveedores (2026-12-13) | Cada marca es un **producto distinto** (referencia, precio y stock propios). El proveedor maneja varias marcas y una marca puede ser de varios proveedores; los productos se ven por proveedor, agrupados por marca. Al asignar proveedor se sugiere, no se bloquea. | RF-PRV-03 a 05, RN-24 a 26 |
 | D-06 | Recepción con factura PDF (2026-12-13) | Se carga la factura del proveedor (PDF digital o escaneado) eligiendo **antes** el proveedor. Se revisa en una pantalla con solo esos productos, donde el empleado valida el **precio de venta**; el costo se toma de la factura. Nada se guarda hasta *Guardar*. Lo no reconocido se asocia o se crea ahí mismo. El pago se agenda desde el día de carga más los días de crédito del proveedor (60 por defecto). | RF-COM-06 a 12, RN-27 a 30 |
+| D-07 | Importación desde Excel (2026-12-13) | Categorías y marcas nuevas **se crean solas**. Sin referencia pero con nombre, se **genera una referencia** provisional. Duplicadas: **omitir por defecto**; al actualizar, el stock queda igual a la **cantidad del archivo** y las celdas vacías no borran datos. | RF-IMP-05, RF-IMP-06 |
 
 ### 9.2 Pendientes
 | # | Tema | Impacto |

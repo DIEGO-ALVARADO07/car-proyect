@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventario.SharedKernel.Infrastructure.Persistence;
@@ -20,6 +21,20 @@ public static class NpgsqlModuleOptions
 
         return options
             .UseNpgsql(connectionString, npgsql =>
+                npgsql.MigrationsHistoryTable($"__ef_migraciones_{modulo}"))
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(RlsSessionInterceptor.Instance);
+    }
+
+    /// <summary>Igual, pero sobre una conexión ya creada (la conexión compartida de la petición).</summary>
+    public static DbContextOptionsBuilder UseInventarioNpgsql(
+        this DbContextOptionsBuilder options, DbConnection connection, string modulo)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(connection);
+
+        return options
+            .UseNpgsql(connection, npgsql =>
                 npgsql.MigrationsHistoryTable($"__ef_migraciones_{modulo}"))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(RlsSessionInterceptor.Instance);

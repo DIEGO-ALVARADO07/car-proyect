@@ -14,6 +14,11 @@
     <Project Path="src/Modules/Existencias/Inventario.Existencias.Domain/Inventario.Existencias.Domain.csproj" />
     <Project Path="src/Modules/Existencias/Inventario.Existencias.Infrastructure/Inventario.Existencias.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Importacion/">
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Application/Inventario.Importacion.Application.csproj" />
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Domain/Inventario.Importacion.Domain.csproj" />
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Infrastructure/Inventario.Importacion.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Plataforma/">
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Application/Inventario.Plataforma.Application.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />

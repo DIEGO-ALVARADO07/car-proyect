@@ -22,6 +22,7 @@ public interface IExistenciasDbContext
 /// <param name="Cantidad">Con signo: + entra, − sale. Se ignora si viene <paramref name="CantidadFinal"/>.</param>
 /// <param name="CantidadFinal">Solo ajustes: deja el stock en este valor (la diferencia se calcula con la fila bloqueada).</param>
 /// <param name="CostoUnitario">Null = el costo promedio actual del producto.</param>
+/// <param name="OmitirSiNoCambia">Con <paramref name="CantidadFinal"/>: si el stock ya está en ese valor, no registra nada en vez de fallar.</param>
 public sealed record SolicitudMovimiento(
     Guid ProductoId,
     Guid? SucursalId,
@@ -31,7 +32,8 @@ public sealed record SolicitudMovimiento(
     decimal? CostoUnitario = null,
     string? DocumentoTipo = null,
     Guid? DocumentoId = null,
-    string? Motivo = null);
+    string? Motivo = null,
+    bool OmitirSiNoCambia = false);
 
 public sealed record MovimientoDto(
     Guid Id,

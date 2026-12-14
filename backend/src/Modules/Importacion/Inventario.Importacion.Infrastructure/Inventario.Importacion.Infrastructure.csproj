@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Importacion.Application\Inventario.Importacion.Application.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel.Infrastructure\Inventario.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

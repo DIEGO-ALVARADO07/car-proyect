@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
+using Inventario.Importacion.Infrastructure.Persistence;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
@@ -53,6 +54,10 @@ public sealed class ApiFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
         await using (var db = new ExistenciasDbContext(OpcionesAdmin<ExistenciasDbContext>(ExistenciasDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new ImportacionDbContext(OpcionesAdmin<ImportacionDbContext>(ImportacionDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -119,6 +124,14 @@ public sealed class ApiFixture : IAsyncLifetime
         var options = new DbContextOptionsBuilder<ExistenciasDbContext>();
         options.UseInventarioNpgsql(AppConnectionString, ExistenciasDbContext.Modulo);
         return new ExistenciasDbContext(options.Options, tenantContext);
+    }
+
+    /// <summary>DbContext de Importación para una empresa dada, conectado como inventario_app.</summary>
+    public ImportacionDbContext CrearImportacionDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<ImportacionDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, ImportacionDbContext.Modulo);
+        return new ImportacionDbContext(options.Options, tenantContext);
     }
 
     /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>

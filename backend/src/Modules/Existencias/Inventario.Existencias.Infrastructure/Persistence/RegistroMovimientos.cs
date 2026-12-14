@@ -36,7 +36,7 @@ internal sealed class RegistroMovimientos(
         var transaccionPropia = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
-            var registrados = new MovimientoInventario[solicitudes.Count];
+            var registrados = new MovimientoInventario?[solicitudes.Count];
             foreach (var (solicitud, indice, sucursal) in orden)
             {
                 var producto = await db.Productos
@@ -52,7 +52,10 @@ internal sealed class RegistroMovimientos(
                 var existencia = await BloquearAsync(tenantId, solicitud.ProductoId, sucursalId, ahora, ct);
                 var cantidad = solicitud.CantidadFinal is { } final ? final - existencia.Cantidad : solicitud.Cantidad;
                 if (solicitud.CantidadFinal is not null && cantidad == 0)
+                {
+                    if (solicitud.OmitirSiNoCambia) continue;
                     return await DeshacerAsync(transaccionPropia, ExistenciasErrores.SinCambios, ct);
+                }
 
                 var movimiento = MovimientoInventario.Registrar(
                     tenantId, sucursalId, solicitud.ProductoId, solicitud.Tipo, cantidad, existencia.Cantidad,
@@ -72,7 +75,7 @@ internal sealed class RegistroMovimientos(
             await db.SaveChangesAsync(ct);
             if (transaccionPropia is not null) await transaccionPropia.CommitAsync(ct);
 
-            var ids = registrados.Select(m => m.Id).ToList();
+            var ids = registrados.OfType<MovimientoInventario>().Select(m => m.Id).ToList();
             var dtos = await ConsultasInventario.ADto(db, db.Movimientos.AsNoTracking().Where(m => ids.Contains(m.Id)), verCostos: true)
                 .ToListAsync(ct);
             return Result.Success(ids.Select(id => dtos.Single(d => d.Id == id)).ToList());

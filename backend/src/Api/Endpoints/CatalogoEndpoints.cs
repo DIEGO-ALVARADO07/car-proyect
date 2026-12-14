@@ -46,6 +46,11 @@ internal static class CatalogoEndpoints
             Atributos);
     }
 
+    /// <summary>Completar pendientes: los campos que lleguen se aplican a todos los productos.</summary>
+    public sealed record CompletarProductosRequest(
+        List<Guid> ProductoIds, string? Nombre, Guid? CategoriaId, Guid? MarcaId, Guid? ProveedorId,
+        decimal? PrecioVenta, decimal? Costo);
+
     public sealed record CompatibilidadRequest(
         string MarcaVehiculo, string? LineaModelo, int? AnioDesde, int? AnioHasta, string? Motor, string? Nota)
     {
@@ -136,6 +141,18 @@ internal static class CatalogoEndpoints
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Buscar productos por referencia o nombre, categoría, marca y estado");
+
+        grupo.MapGet("/pendientes/resumen", async (ResumenPendientesHandler handler, CancellationToken ct) =>
+                Results.Ok(await handler.HandleAsync(ct)))
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Contador de productos pendientes y qué les falta (panel del Dueño)");
+
+        grupo.MapPatch("/lote", async (CompletarProductosRequest r, ClaimsPrincipal user,
+                CompletarProductosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(new CompletarProductosCommand(r.ProductoIds ?? [], r.Nombre, r.CategoriaId,
+                    r.MarcaId, r.ProveedorId, r.PrecioVenta, r.Costo, VerCostos(user)), ct)))
+            .RequirePermiso(Permisos.ProductosGestionar)
+            .WithSummary("Completar uno o varios productos (bandeja de pendientes); los completos pasan solos a activo");
 
         grupo.MapGet("/buscar", async (string? q, int? limite, ClaimsPrincipal user,
                 BuscarProductosHandler handler, CancellationToken ct) =>

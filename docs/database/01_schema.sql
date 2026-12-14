@@ -349,17 +349,23 @@ CREATE TABLE importaciones_inventario (
     sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     nombre_archivo          varchar(200)    NOT NULL,
-    url_archivo             varchar(500),
-    estado                  varchar(20)     NOT NULL DEFAULT 'validando'
-                            CHECK (estado IN ('validando','vista_previa','procesada','cancelada','fallida')),
+    estado                  varchar(20)     NOT NULL DEFAULT 'vista_previa'
+                            CHECK (estado IN ('vista_previa','procesando','procesada','cancelada')),
     total_filas             integer         NOT NULL DEFAULT 0,
     filas_ok                integer         NOT NULL DEFAULT 0,
     filas_pendientes        integer         NOT NULL DEFAULT 0,
     filas_duplicadas        integer         NOT NULL DEFAULT 0,
     filas_error             integer         NOT NULL DEFAULT 0,
+    productos_creados       integer         NOT NULL DEFAULT 0,
+    productos_actualizados  integer         NOT NULL DEFAULT 0,
+    filas_omitidas          integer         NOT NULL DEFAULT 0,
+    filas_fallidas          integer         NOT NULL DEFAULT 0,
+    columnas_reconocidas    text[]          NOT NULL DEFAULT '{}',
+    proveedores_no_encontrados text[]       NOT NULL DEFAULT '{}',
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     procesada_en            timestamptz
 );
+COMMENT ON TABLE importaciones_inventario IS 'Excel subido. En vista_previa no toca el catálogo; al confirmar se procesa fila por fila (cada una en su transacción) y, si se interrumpe, confirmar de nuevo continúa.';
 
 CREATE TABLE importacion_filas (
     id                      uuid            PRIMARY KEY,
@@ -367,14 +373,22 @@ CREATE TABLE importacion_filas (
     importacion_id          uuid            NOT NULL REFERENCES importaciones_inventario(id),
     numero_fila             integer         NOT NULL,
     datos_originales        jsonb           NOT NULL,
+    datos                   jsonb           NOT NULL,
     resultado               varchar(20)     NOT NULL
                             CHECK (resultado IN ('ok','pendiente','duplicada','error')),
     errores                 jsonb           NOT NULL DEFAULT '[]'::jsonb,
     accion_duplicado        varchar(20)
                             CHECK (accion_duplicado IN ('actualizar','omitir','crear_nuevo')),
+    producto_existente_id   uuid            REFERENCES productos(id),
+    procesada               boolean         NOT NULL DEFAULT false,
     producto_id             uuid            REFERENCES productos(id),
+    estado_producto         varchar(20),
+    error_proceso           varchar(300),
     UNIQUE (importacion_id, numero_fila)
 );
+COMMENT ON COLUMN importacion_filas.datos_originales IS 'Celdas tal como venían (texto y número exacto), por columna reconocida.';
+COMMENT ON COLUMN importacion_filas.datos IS 'Datos interpretados que se guardarán en el catálogo (referencia, precios, proveedor, atributos, campos faltantes).';
+COMMENT ON COLUMN importacion_filas.errores IS 'Observaciones de la validación (lo que se recortó, ignoró o creará).';
 COMMENT ON TABLE importacion_filas IS 'Cada fila del Excel con su resultado. Ninguna fila se descarta: las incompletas crean el producto en estado pendiente.';
 
 

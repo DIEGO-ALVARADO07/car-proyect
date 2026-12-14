@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Importacion.Domain\Inventario.Importacion.Domain.csproj" />
+    <!-- Contratos públicos de los módulos que la importación alimenta -->
+    <ProjectReference Include="..\..\Catalogo\Inventario.Catalogo.Application\Inventario.Catalogo.Application.csproj" />
+    <ProjectReference Include="..\..\Existencias\Inventario.Existencias.Application\Inventario.Existencias.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -28,4 +28,8 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
   </ItemGroup>
+  <ItemGroup Label="Archivos">
+    <!-- Leer y generar .xlsx (licencia MIT) -->
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+  </ItemGroup>
 </Project>

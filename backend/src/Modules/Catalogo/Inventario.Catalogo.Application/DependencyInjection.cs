@@ -23,6 +23,9 @@ public static class DependencyInjection
         services.AddScoped<ListarProductosHandler>();
         services.AddScoped<ListarHistorialPreciosHandler>();
         services.AddScoped<BuscarProductosHandler>();
+        services.AddScoped<CompletarProductosHandler>();
+        services.AddScoped<ResumenPendientesHandler>();
+        services.AddScoped<ImportacionCatalogo>();
 
         services.AddScoped<ObtenerPlantillaCatalogoHandler>();
         services.AddScoped<ListarCompatibilidadesHandler>();

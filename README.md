@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes).
 
 ## Estructura del repositorio
 
@@ -47,6 +47,7 @@ dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma
 dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedores.Infrastructure --startup-project src/Api --context ProveedoresDbContext
 dotnet ef database update --project src/Modules/Catalogo/Inventario.Catalogo.Infrastructure --startup-project src/Api --context CatalogoDbContext
 dotnet ef database update --project src/Modules/Existencias/Inventario.Existencias.Infrastructure --startup-project src/Api --context ExistenciasDbContext
+dotnet ef database update --project src/Modules/Importacion/Inventario.Importacion.Infrastructure --startup-project src/Api --context ImportacionDbContext
 ```
 
 Ejecutar:
@@ -84,6 +85,14 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/productos/{id}/existencias` | Permiso `productos.ver` | Stock del producto en cada sucursal y el total (el detalle y la búsqueda de productos ya traen `stock`) |
 | `GET /api/v1/productos/{id}/kardex?sucursalId=&desde=&hasta=&tipo=&pagina=&tamano=` | Permiso `productos.ver` | Movimientos del producto, más reciente primero; costo solo con `productos.ver_costos` |
 | `POST /api/v1/inventario/ajustes` | Permiso `inventario.ajustar` | Ajuste manual con motivo: `cantidadFinal` (lo contado) o `diferencia` (+/−); nunca deja stock negativo |
+| `GET /api/v1/importaciones/plantilla` | Permiso `inventario.importar` | Plantilla .xlsx con las columnas de la industria (hojas Productos, Instrucciones y Ejemplos) |
+| `POST /api/v1/importaciones` (multipart, campo `archivo`) | Permiso `inventario.importar` | Sube el Excel (máx. 10 MB y 20.000 filas; reconoce encabezados propios como Código, Precio o Stock) y deja la **vista previa** sin guardar nada |
+| `GET /api/v1/importaciones/{id}` · `/filas?resultado=` | Permiso `inventario.importar` | Resumen (ok, pendientes, duplicadas, error, proveedores que no existen) y filas con sus observaciones |
+| `PUT /api/v1/importaciones/{id}/duplicados` | Permiso `inventario.importar` | Acción para duplicadas: `omitir` (por defecto), `actualizar` o `crear_nuevo`; todas o las `filas` indicadas |
+| `POST /api/v1/importaciones/{id}/revalidar` · `/confirmar` · `/cancelar` | Permiso `inventario.importar` | Revalidar (tras crear proveedores), guardar (productos + carga inicial en el kardex, fila por fila) o descartar |
+| `GET /api/v1/importaciones/{id}/reporte` | Permiso `inventario.importar` | Excel con las filas con problemas y el motivo |
+| `GET /api/v1/productos/pendientes/resumen` | Permiso `productos.ver` | Contador de productos pendientes y qué les falta |
+| `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo |
 | `GET /api/v1/productos/{id}/proveedores` | Permiso `productos.ver` | Proveedores del producto, principal primero (costo solo con `productos.ver_costos`) |
 | `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
 | `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
@@ -101,7 +110,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo) y la importación desde Excel (encabezados propios, vista previa, duplicadas, proveedores por código o nombre, carga inicial, reporte y bandeja de pendientes).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 
