@@ -139,7 +139,7 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 | Tabla | Propósito |
 |---|---|
 | `ordenes_compra`, `orden_compra_detalles` | Pedido a un proveedor (generado desde faltantes). |
-| `recepciones`, `recepcion_detalles` | Entrada de mercancía, total o parcial, con o sin orden. |
+| `recepciones`, `recepcion_detalles` | Entrada de mercancía, total o parcial, con o sin orden, a mano o cargando la **factura PDF** del proveedor. Queda `en_revision` hasta que el empleado valida el precio de venta y la confirma; solo entonces suma stock, actualiza costos y precios y crea la obligación de pago (RN-27 a 30). Una factura (proveedor + número) se carga una sola vez. |
 
 *Faltantes* no es una tabla: es una consulta sobre `existencias` ≤ `productos.stock_minimo`, unida con `producto_proveedores`.
 

@@ -30,10 +30,18 @@ erDiagram
         uuid orden_compra_id FK
         uuid proveedor_id FK
         uuid sucursal_id FK
+        varchar origen
+        varchar estado
         date fecha
         varchar numero_factura_proveedor
+        date fecha_factura
         numeric total
+        varchar archivo_key
+        varchar archivo_nombre
         uuid recibido_por FK
+        uuid confirmado_por FK
+        timestamptz confirmado_en
+        timestamptz creado_en
         varchar notas
     }
     recepcion_detalles {
@@ -42,8 +50,14 @@ erDiagram
         uuid recepcion_id FK
         uuid orden_compra_detalle_id FK
         uuid producto_id FK
+        smallint linea
+        varchar referencia_proveedor
+        varchar descripcion_factura
+        boolean incluida
         numeric cantidad
         numeric costo_unitario
+        numeric precio_venta_anterior
+        numeric precio_venta_nuevo
     }
     sucursales {
         uuid id PK
@@ -66,6 +80,7 @@ erDiagram
     proveedores ||--o{ recepciones : "proveedor_id"
     sucursales ||--o{ recepciones : "sucursal_id"
     usuarios ||--o{ recepciones : "recibido_por"
+    usuarios |o--o{ recepciones : "confirmado_por"
     recepciones ||--o{ recepcion_detalles : "recepcion_id"
     orden_compra_detalles |o--o{ recepcion_detalles : "orden_compra_detalle_id"
-    productos ||--o{ recepcion_detalles : "producto_id"
+    productos |o--o{ recepcion_detalles : "producto_id"

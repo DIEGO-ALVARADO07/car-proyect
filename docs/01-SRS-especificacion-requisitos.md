@@ -90,7 +90,7 @@ Sistema nuevo e independiente. Se integra con:
 7. Cartera: créditos, cuotas, abonos y gestiones de cobro.
 8. Caja: apertura, movimientos, cierre y arqueo; gastos.
 9. Flujo de caja y márgenes (diario, semanal, mensual).
-10. Faltantes, órdenes de compra, recepción y exportación a Excel.
+10. Faltantes, órdenes de compra, recepción de mercancía (también cargando la factura PDF del proveedor) y exportación a Excel.
 11. Calendario de pagos del negocio.
 12. Notificaciones in-app, push y WhatsApp.
 13. Auditoría.
@@ -286,8 +286,13 @@ Sistema nuevo e independiente. Se integra con:
 | RF-COM-03 | **Exportar a Excel** los faltantes filtrados o seleccionados, con código/alias del proveedor y referencia del proveedor. | M | 2 |
 | RF-COM-04 | Generar órdenes de compra desde los faltantes seleccionados, **una por proveedor**. | S | 2 |
 | RF-COM-05 | Exportar la orden de compra a Excel/PDF y compartirla por WhatsApp desde el dispositivo. | S | 2 |
-| RF-COM-06 | Recepción de mercancía total o parcial (con o sin orden): suma stock, actualiza costo promedio y registra el n.º de factura del proveedor. | S | 2 |
-| RF-COM-07 | Si la compra es a crédito, crea automáticamente una obligación en el calendario por el valor y la fecha según los días de crédito del proveedor. | S | 3 |
+| RF-COM-06 | Recepción de mercancía total o parcial (con o sin orden; a mano o desde la factura del proveedor, RF-COM-08): al **confirmarla** suma stock, actualiza el costo del proveedor y el costo promedio, y registra el n.º de factura del proveedor. | M | 2 |
+| RF-COM-07 | Al confirmar una recepción se crea automáticamente una obligación en el calendario por el total de la factura, con vencimiento = **día en que se cargó la factura + días de crédito del proveedor** (60 por defecto, RN-30). | M | 3 |
+| RF-COM-08 | **Cargar la factura del proveedor en PDF** (digital o escaneada/foto, máx. 10 MB) el día en que llega la mercancía. **Antes** de subirla se selecciona obligatoriamente el proveedor que la envió. | M | 2 |
+| RF-COM-09 | El sistema lee de la factura el número, la fecha, el total y cada línea (referencia del proveedor, descripción, cantidad y costo unitario), y cruza cada línea con los productos por la **referencia que usa ese proveedor** (RF-PRV-03). | M | 2 |
+| RF-COM-10 | **Pantalla de revisión**: muestra solo los productos de esa factura, ya preseleccionados, con su **precio de venta vigente**. El empleado revisa y ajusta el precio de venta **pieza por pieza**; también puede corregir una cantidad o desmarcar una línea que no llegó. **Nada se guarda en inventario, precios ni calendario hasta que oprime Guardar** (RN-27). | M | 2 |
+| RF-COM-11 | Las líneas que no se reconocen (producto o referencia inexistente) se marcan en la revisión: el empleado las **asocia** a un producto existente o **crea** el producto (queda *pendiente* si le faltan datos). La asociación queda guardada como referencia del proveedor y se reconoce sola en las próximas facturas. | M | 2 |
+| RF-COM-12 | El PDF original queda guardado con la recepción para consultarlo después. | S | 2 |
 
 ### 3.11 Calendario de pagos del negocio (CAL)
 | ID | Requisito | Prior. | Fase |
@@ -376,6 +381,10 @@ Sistema nuevo e independiente. Se integra con:
 | RN-24 | Cada producto es de **una sola marca**. La misma pieza en otra marca es **otro producto**, con su propia referencia, precio, costo y stock (ej. pastillas delanteras Spark Bosch y pastillas delanteras Spark Brembo). |
 | RN-25 | Un proveedor maneja **varias marcas** y una marca puede venderla **más de un proveedor** (relación muchos a muchos). El costo y la referencia de cada proveedor se registran por producto, porque el precio varía según el proveedor. |
 | RN-26 | Al asignar un proveedor a un producto se sugieren primero los que manejan su marca, **sin bloquear**: si el elegido no tenía esa marca registrada, se le agrega automáticamente. |
+| RN-27 | Una factura cargada queda **en revisión**: no cambia stock, costos, precios ni calendario hasta que el empleado la confirma con *Guardar*. Si la descarta, no deja ningún efecto. La lectura automática nunca guarda sin esa confirmación. |
+| RN-28 | Al confirmar la recepción, el **costo** se toma de la factura (actualiza el costo de ese proveedor y el costo promedio, RN-14) y el **precio de venta** queda el que validó el empleado. Los cambios quedan en el historial de precios con origen *recepción*. |
+| RN-29 | Una misma factura (proveedor + número de factura) se carga **una sola vez**: si ya existe, el sistema avisa y no la duplica, para no sumar dos veces el stock. |
+| RN-30 | La fecha de pago se cuenta desde el **día en que se carga la factura** (el día que llega la mercancía), no desde la fecha impresa en ella: vencimiento = día de carga + días de crédito del proveedor. Los días de crédito son **60 por defecto** y se ajustan por proveedor; con 0 días (contado) vence el mismo día. |
 
 ---
 
@@ -457,6 +466,7 @@ Sistema nuevo e independiente. Se integra con:
 | Twilio WhatsApp API | Mensajes al empresario | Content Templates aprobadas (categoría *utility*); webhook de estado de entrega. |
 | Firebase Cloud Messaging | Push Android y web | Plugin `@capacitor/push-notifications`; web push con service worker. |
 | Archivos .xlsx | Importar inventario y conteos; exportar reportes | ClosedXML; plantilla generada por el sistema. |
+| Facturas PDF de proveedores | Recepción de mercancía (RF-COM-08 a 12) | PDF digital: se extrae el texto. PDF escaneado o foto: requiere reconocimiento de texto (OCR). Como el proveedor se elige antes, la lectura puede usar el formato propio de cada proveedor. Tecnología por definir (P-08). |
 | Correo SMTP — **Gmail** | Recuperar contraseña, invitar usuarios, bienvenida a la empresa, verificación de correo | Cuenta Gmail dedicada tipo *no-responder*, `smtp.gmail.com:587` (STARTTLS) con **contraseña de aplicación**. Límite reportado: ~500 destinatarios/día. Detrás de una interfaz para migrar a un proveedor transaccional con dominio propio cuando exista la empresa. Ver [arquitectura §2.5](02-arquitectura-y-src.md#25-correo-electrónico). |
 | Almacenamiento de objetos | Fotos, soportes de gasto, archivos importados | Cloudflare R2 o S3 compatible. |
 
@@ -532,8 +542,26 @@ flowchart LR
     C --> E[Orden de compra por proveedor]
     E --> F[Recepción total o parcial]
     F --> G[Stock + costo promedio]
-    F --> H{¿Compra a crédito?}
-    H -- Sí --> I[Obligación en el calendario]
+    F --> I[Obligación en el calendario: día de carga + días de crédito]
+```
+
+### 7.5 Recepción cargando la factura PDF del proveedor
+```mermaid
+flowchart TD
+    A[Llega la mercancía con su factura] --> B[Seleccionar el proveedor]
+    B --> C[Cargar el PDF el mismo día]
+    C --> D{¿Ya se cargó esa factura?}
+    D -- Sí --> E[Aviso: no se duplica]
+    D -- No --> F[Leer número, total y líneas]
+    F --> G[Cruzar por referencia del proveedor]
+    G --> H[Pantalla de revisión: solo productos de la factura, preseleccionados]
+    H --> I[Líneas no reconocidas: asociar o crear producto]
+    H --> J[Empleado revisa el precio de venta pieza por pieza]
+    I --> K{¿Guardar?}
+    J --> K
+    K -- Descartar --> L[Sin efecto en inventario]
+    K -- Guardar --> M[Suma stock, costo de la factura, precio validado]
+    M --> N[Pago en el calendario: día de carga + días de crédito, 60 por defecto]
 ```
 
 ---
@@ -559,6 +587,7 @@ flowchart LR
 | D-03 | WhatsApp al cliente final | **Sí**, recordatorio **informativo** (sin pasarela ni link de pago). El cliente es solo un registro, no inicia sesión. | RF-CAR-27 a 31, RN-22, RN-23 |
 | D-04 | Correo | **Gmail SMTP** con una cuenta dedicada *no-responder*. Las credenciales se entregarán para la Fase 0 y se guardarán como secreto, nunca en el repositorio. | Interfaces §6 |
 | D-05 | Marcas y proveedores (2026-12-13) | Cada marca es un **producto distinto** (referencia, precio y stock propios). El proveedor maneja varias marcas y una marca puede ser de varios proveedores; los productos se ven por proveedor, agrupados por marca. Al asignar proveedor se sugiere, no se bloquea. | RF-PRV-03 a 05, RN-24 a 26 |
+| D-06 | Recepción con factura PDF (2026-12-13) | Se carga la factura del proveedor (PDF digital o escaneado) eligiendo **antes** el proveedor. Se revisa en una pantalla con solo esos productos, donde el empleado valida el **precio de venta**; el costo se toma de la factura. Nada se guarda hasta *Guardar*. Lo no reconocido se asocia o se crea ahí mismo. El pago se agenda desde el día de carga más los días de crédito del proveedor (60 por defecto). | RF-COM-06 a 12, RN-27 a 30 |
 
 ### 9.2 Pendientes
 | # | Tema | Impacto |
@@ -566,3 +595,4 @@ flowchart LR
 | P-05 | Nombre del producto: depende de la **empresa** (marca paraguas) que respaldará legalmente todos los productos. | Marca, dominio, correo con dominio propio, términos, responsable del tratamiento de datos |
 | P-06 | Texto exacto de las plantillas de WhatsApp (aprobación de Meta como *utility*). | Fase 3 |
 | P-07 | Contraseña de aplicación de Gmail (se configura como secreto al iniciar la Fase 0). | Fase 0 |
+| P-08 | Cómo leer las facturas PDF: extracción de texto para las digitales y OCR para las escaneadas (librería local o servicio en la nube, con su costo). Se decide con **muestras reales** de facturas de los proveedores del cliente 1. | Fase 2 (RF-COM-08 a 12) |
