@@ -9,6 +9,11 @@
     <Project Path="src/Modules/Caja/Inventario.Caja.Domain/Inventario.Caja.Domain.csproj" />
     <Project Path="src/Modules/Caja/Inventario.Caja.Infrastructure/Inventario.Caja.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Calendario/">
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Application/Inventario.Calendario.Application.csproj" />
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Domain/Inventario.Calendario.Domain.csproj" />
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Infrastructure/Inventario.Calendario.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Cartera/">
     <Project Path="src/Modules/Cartera/Inventario.Cartera.Application/Inventario.Cartera.Application.csproj" />
     <Project Path="src/Modules/Cartera/Inventario.Cartera.Domain/Inventario.Cartera.Domain.csproj" />

@@ -106,7 +106,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `cajas` | Una caja por vendedor en cada sucursal (se crea al abrir caja por primera vez). |
 | `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia con justificación. Índices únicos: una sola sesión abierta por caja y por vendedor. |
 | `movimientos_caja` | Libro de caja (ventas, abonos, gastos, retiros). Solo **registra**; la app no procesa pagos. |
-| `categorias_gasto`, `gastos` | Gastos del negocio, con soporte. |
+| `categorias_gasto`, `gastos` | Gastos del negocio por categoría. Si se pagan desde la caja salen del arqueo (`sesion_caja_id`); si no, solo cuentan en el flujo de caja. El pago de una obligación crea su gasto. |
 | `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. Alimenta el panel y el aviso de día sin ganancia. |
 
 ### 3.7 Clientes y ventas
@@ -150,8 +150,8 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 
 | Tabla | Propósito |
 |---|---|
-| `obligaciones` | Pago único o recurrente del negocio; puede venir de una compra a crédito (`recepcion_id`). |
-| `obligacion_pagos` | Cada ocurrencia en el calendario; al pagarla se crea el `gasto` (relación 1 a 1). |
+| `obligaciones` | Pago único o recurrente del negocio (semanal, quincenal, mensual, bimestral, trimestral, anual); la factura de una recepción confirmada crea la suya (`recepcion_id`, única). Las ocurrencias se calculan con la regla. |
+| `obligacion_pagos` | Solo las ocurrencias ajustadas, pagadas u omitidas, identificadas por `fecha_original`; al pagarla se crea el `gasto` (1 a 1). *Vencido* se calcula con la fecha de hoy. |
 
 ### 3.11 Notificaciones
 ![Notificaciones](database/diagramas/11_notificaciones.png)

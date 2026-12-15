@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Solo la abstracción de EF Core (DbSet, consultas); el proveedor PostgreSQL vive en Infrastructure -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Calendario.Domain\Inventario.Calendario.Domain.csproj" />
+    <!-- Contrato público de Caja: al pagar una ocurrencia se registra el gasto -->
+    <ProjectReference Include="..\..\Caja\Inventario.Caja.Application\Inventario.Caja.Application.csproj" />
+  </ItemGroup>
+</Project>

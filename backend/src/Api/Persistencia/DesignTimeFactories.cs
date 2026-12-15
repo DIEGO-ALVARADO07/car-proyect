@@ -1,4 +1,5 @@
 using Inventario.Caja.Infrastructure.Persistence;
+using Inventario.Calendario.Infrastructure.Persistence;
 using Inventario.Cartera.Infrastructure.Persistence;
 using Inventario.Compras.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
@@ -86,6 +87,12 @@ public sealed class CarteraDesignTimeFactory() : ModuloDesignTimeFactory<Cartera
 public sealed class ComprasDesignTimeFactory() : ModuloDesignTimeFactory<ComprasDbContext>(ComprasDbContext.Modulo)
 {
     protected override ComprasDbContext Crear(DbContextOptions<ComprasDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class CalendarioDesignTimeFactory() : ModuloDesignTimeFactory<CalendarioDbContext>(CalendarioDbContext.Modulo)
+{
+    protected override CalendarioDbContext Crear(DbContextOptions<CalendarioDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }
 

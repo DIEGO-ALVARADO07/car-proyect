@@ -1,3 +1,4 @@
+using Inventario.Calendario.Application;
 using Inventario.Catalogo.Application;
 using Inventario.Compras.Domain;
 using Inventario.Existencias.Application;
@@ -136,12 +137,13 @@ public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, TimePr
 /// RF-COM-06 / RN-27 / RN-28: el empleado oprime Guardar. En UNA transacción: suma el stock en el
 /// kardex con el costo de la factura, recalcula el costo promedio (RN-14), deja el precio de venta
 /// que validó, actualiza el costo y la referencia de ese proveedor, suma lo recibido a la orden y
-/// fija la fecha de pago = día de llegada + días de crédito del proveedor (RN-30).
+/// agenda el pago en el calendario: día de llegada + días de crédito del proveedor (RN-30, RF-COM-07).
 /// </summary>
 public sealed class ConfirmarRecepcionHandler(
     ServicioRecepciones servicio,
     IRegistroMovimientos kardex,
     RecepcionCatalogo catalogo,
+    IRegistroObligaciones calendario,
     IUnidadDeTrabajo unidad,
     IUsuarioActual usuario,
     TimeProvider clock)
@@ -159,7 +161,9 @@ public sealed class ConfirmarRecepcionHandler(
             if (await servicio.FacturaYaCargadaAsync(recepcion, ct2))
                 return Result.Failure<RecepcionDto>(ComprasErrores.FacturaDuplicada(recepcion.NumeroFacturaProveedor!));
 
-            var diasCredito = await db.Proveedores.Where(p => p.Id == recepcion.ProveedorId).Select(p => p.DiasCredito).FirstAsync(ct2);
+            var proveedor = await db.Proveedores.Where(p => p.Id == recepcion.ProveedorId)
+                .Select(p => new { p.Nombre, p.DiasCredito }).FirstAsync(ct2);
+            var diasCredito = proveedor.DiasCredito;
             var ahora = clock.GetUtcNow();
             try { recepcion.Confirmar(diasCredito, usuarioId, ahora); }
             catch (DomainException ex) { return Result.Failure<RecepcionDto>(AppError.Conflict("recepcion.estado", ex.Message)); }
@@ -199,6 +203,19 @@ public sealed class ConfirmarRecepcionHandler(
             }
 
             await db.SaveChangesAsync(ct2);
+
+            // RF-COM-07: la factura queda agendada para pagar (si tiene valor).
+            if (recepcion.Total > 0)
+            {
+                var nombre = recepcion.NumeroFacturaProveedor is { } numero
+                    ? $"Factura {numero} de {proveedor.Nombre}"
+                    : $"Mercancía de {proveedor.Nombre} recibida el {recepcion.Fecha.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}";
+                var obligacion = await calendario.CrearDeRecepcionAsync(new ObligacionDeRecepcion(
+                    recepcion.Id, recepcion.ProveedorId, recepcion.SucursalId, recepcion.Total, recepcion.FechaVencimientoPago!.Value,
+                    nombre.Length > 120 ? nombre[..120] : nombre), ct2);
+                if (!obligacion.IsSuccess) return Result.Failure<RecepcionDto>(obligacion.Error!);
+            }
+
             return Result.Success((await LecturaCompras.RecepcionAsync(db, id, ct2))!);
         }, ct);
     }

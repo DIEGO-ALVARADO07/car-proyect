@@ -13,6 +13,12 @@ public static class DependencyInjection
         services.AddScoped<ListarSesionesCajaHandler>();
         services.AddScoped<RegistrarMovimientoCajaHandler>();
         services.AddScoped<CerrarCajaHandler>();
+        services.AddScoped<IRegistroGastos, RegistroGastos>();
+        services.AddScoped<ListarCategoriasGastoHandler>();
+        services.AddScoped<GuardarCategoriaGastoHandler>();
+        services.AddScoped<RegistrarGastoHandler>();
+        services.AddScoped<ListarGastosHandler>();
+        services.AddScoped<ObtenerGastoHandler>();
         return services;
     }
 }

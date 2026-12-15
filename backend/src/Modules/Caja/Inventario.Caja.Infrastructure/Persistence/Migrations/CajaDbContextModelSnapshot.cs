@@ -70,6 +70,146 @@ namespace Inventario.Caja.Infrastructure.Persistence.Migrations
                     b.ToTable("cajas", (string)null);
                 });
 
+            modelBuilder.Entity("Inventario.Caja.Domain.CategoriaGasto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categorias_gasto");
+
+                    b.HasIndex("TenantId", "Nombre")
+                        .IsUnique()
+                        .HasDatabaseName("ix_categorias_gasto_tenant_id_nombre");
+
+                    b.ToTable("categorias_gasto", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Caja.Domain.EmpresaRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("zona_horaria");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenants");
+
+                    b.ToTable("tenants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Caja.Domain.Gasto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CategoriaGastoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("categoria_gasto_id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("metodo_pago");
+
+                    b.Property<Guid>("RegistradoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registrado_por");
+
+                    b.Property<Guid?>("SesionCajaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sesion_caja_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gastos");
+
+                    b.HasIndex("CategoriaGastoId")
+                        .HasDatabaseName("ix_gastos_categoria_gasto_id");
+
+                    b.HasIndex("RegistradoPor")
+                        .HasDatabaseName("ix_gastos_registrado_por");
+
+                    b.HasIndex("SesionCajaId")
+                        .HasDatabaseName("ix_gastos_sesion_caja_id");
+
+                    b.HasIndex("SucursalId")
+                        .HasDatabaseName("ix_gastos_sucursal_id");
+
+                    b.HasIndex("TenantId", "CategoriaGastoId")
+                        .HasDatabaseName("ix_gastos_tenant_id_categoria_gasto_id");
+
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_gastos_tenant_id_fecha");
+
+                    b.ToTable("gastos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gastos_estado", "estado IN ('registrado','anulado')");
+
+                            t.HasCheckConstraint("ck_gastos_metodo_pago", "metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')");
+
+                            t.HasCheckConstraint("ck_gastos_valor", "valor > 0");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Caja.Domain.MovimientoCaja", b =>
                 {
                     b.Property<Guid>("Id")
@@ -317,6 +457,36 @@ namespace Inventario.Caja.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cajas_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Inventario.Caja.Domain.Gasto", b =>
+                {
+                    b.HasOne("Inventario.Caja.Domain.CategoriaGasto", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaGastoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gastos_categorias_gasto_categoria_gasto_id");
+
+                    b.HasOne("Inventario.Caja.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gastos_usuarios_registrado_por");
+
+                    b.HasOne("Inventario.Caja.Domain.SesionCaja", null)
+                        .WithMany()
+                        .HasForeignKey("SesionCajaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_gastos_sesiones_sesion_caja_id");
+
+                    b.HasOne("Inventario.Caja.Domain.SucursalRef", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gastos_sucursales_sucursal_id");
                 });
 
             modelBuilder.Entity("Inventario.Caja.Domain.MovimientoCaja", b =>

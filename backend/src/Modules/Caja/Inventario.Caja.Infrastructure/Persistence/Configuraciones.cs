@@ -113,3 +113,53 @@ internal sealed class SucursalRefConfiguration : IEntityTypeConfiguration<Sucurs
         builder.Property(s => s.Nombre).HasMaxLength(100);
     }
 }
+
+internal sealed class CategoriaGastoConfiguration : IEntityTypeConfiguration<CategoriaGasto>
+{
+    public void Configure(EntityTypeBuilder<CategoriaGasto> builder)
+    {
+        builder.ToTable("categorias_gasto");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Nombre).HasMaxLength(CategoriaGasto.MaxNombre).IsRequired();
+        builder.HasIndex(c => new { c.TenantId, c.Nombre }).IsUnique();
+    }
+}
+
+internal sealed class GastoConfiguration : IEntityTypeConfiguration<Gasto>
+{
+    public void Configure(EntityTypeBuilder<Gasto> builder)
+    {
+        builder.ToTable("gastos", t =>
+        {
+            t.HasCheckConstraint("ck_gastos_valor", "valor > 0");
+            t.HasCheckConstraint("ck_gastos_metodo_pago", $"metodo_pago IN {MetodosPago.Check}");
+            t.HasCheckConstraint("ck_gastos_estado", "estado IN ('registrado','anulado')");
+        });
+        builder.HasKey(g => g.Id);
+        builder.Property(g => g.Id).ValueGeneratedNever();
+        builder.Property(g => g.Descripcion).HasMaxLength(Gasto.MaxDescripcion).IsRequired();
+        builder.Property(g => g.Valor).HasPrecision(14, 2);
+        builder.Property(g => g.MetodoPago).ComoTexto(20);
+        builder.Property(g => g.Estado).ComoTexto(20);
+
+        builder.HasOne<CategoriaGasto>().WithMany().HasForeignKey(g => g.CategoriaGastoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SesionCaja>().WithMany().HasForeignKey(g => g.SesionCajaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SucursalRef>().WithMany().HasForeignKey(g => g.SucursalId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_gastos_sucursales_sucursal_id");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(g => g.RegistradoPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_gastos_usuarios_registrado_por");
+        builder.HasIndex(g => new { g.TenantId, g.Fecha });
+        builder.HasIndex(g => new { g.TenantId, g.CategoriaGastoId });
+    }
+}
+
+internal sealed class EmpresaRefConfiguration : IEntityTypeConfiguration<EmpresaRef>
+{
+    public void Configure(EntityTypeBuilder<EmpresaRef> builder)
+    {
+        builder.ToTable("tenants", t => t.ExcludeFromMigrations());
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.ZonaHoraria).HasMaxLength(50);
+    }
+}

@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Inventario.Caja.Infrastructure.Persistence;
+using Inventario.Calendario.Infrastructure.Persistence;
 using Inventario.Cartera.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Compras.Infrastructure.Persistence;
@@ -78,6 +79,10 @@ public sealed class ApiFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
         await using (var db = new ComprasDbContext(OpcionesAdmin<ComprasDbContext>(ComprasDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new CalendarioDbContext(OpcionesAdmin<CalendarioDbContext>(CalendarioDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -176,6 +181,14 @@ public sealed class ApiFixture : IAsyncLifetime
         var options = new DbContextOptionsBuilder<ComprasDbContext>();
         options.UseInventarioNpgsql(AppConnectionString, ComprasDbContext.Modulo);
         return new ComprasDbContext(options.Options, tenantContext);
+    }
+
+    /// <summary>DbContext del Calendario para una empresa dada, conectado como inventario_app.</summary>
+    public CalendarioDbContext CrearCalendarioDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<CalendarioDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, CalendarioDbContext.Modulo);
+        return new CalendarioDbContext(options.Options, tenantContext);
     }
 
     /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>

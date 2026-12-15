@@ -520,6 +520,7 @@ CREATE TABLE categorias_gasto (
     activa                  boolean         NOT NULL DEFAULT true,
     UNIQUE (tenant_id, nombre)
 );
+COMMENT ON TABLE categorias_gasto IS 'RF-CAJ-06. La primera consulta crea las de uso común (arriendo, servicios públicos, nómina, transporte, compras a proveedores, impuestos, mantenimiento, otros).';
 
 CREATE TABLE gastos (
     id                      uuid            PRIMARY KEY,
@@ -532,13 +533,13 @@ CREATE TABLE gastos (
     metodo_pago             varchar(20)     NOT NULL
                             CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
     fecha                   date            NOT NULL,
-    soporte_url             varchar(500),
     registrado_por          uuid            NOT NULL REFERENCES usuarios(id),
     estado                  varchar(20)     NOT NULL DEFAULT 'registrado'
                             CHECK (estado IN ('registrado','anulado')),
     creado_en               timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON COLUMN gastos.sesion_caja_id IS 'Si se pagó en efectivo desde la caja, sale del arqueo de esa sesión.';
+COMMENT ON COLUMN gastos.sesion_caja_id IS 'Si se pagó desde la caja, sale del arqueo de esa sesión (movimiento tipo gasto). NULL = pagado por fuera (ej. transferencia desde el banco). La foto del soporte llega con el almacenamiento de archivos.';
+CREATE INDEX ix_gastos_fecha ON gastos (tenant_id, fecha);
 
 CREATE TABLE movimientos_caja (
     id                      uuid            PRIMARY KEY,
@@ -973,39 +974,45 @@ CREATE TABLE obligaciones (
     descripcion             varchar(300),
     categoria_gasto_id      uuid            NOT NULL REFERENCES categorias_gasto(id),
     proveedor_id            uuid            REFERENCES proveedores(id),
-    recepcion_id            uuid            REFERENCES recepciones(id),
-    monto_estimado          numeric(14,2)   NOT NULL,
+    recepcion_id            uuid            UNIQUE REFERENCES recepciones(id),
+    monto_estimado          numeric(14,2)   NOT NULL CHECK (monto_estimado > 0),
     tipo                    varchar(15)     NOT NULL
                             CHECK (tipo IN ('unica','recurrente')),
     frecuencia              varchar(15)
                             CHECK (frecuencia IN ('semanal','quincenal','mensual','bimestral','trimestral','anual')),
-    dia_vencimiento         smallint        CHECK (dia_vencimiento BETWEEN 1 AND 31),
+    dia_vencimiento         integer         CHECK (dia_vencimiento BETWEEN 1 AND 31),
     fecha_inicio            date            NOT NULL,
     fecha_fin               date,
-    dias_aviso              smallint        NOT NULL DEFAULT 3,
+    dias_aviso              integer         NOT NULL DEFAULT 3 CHECK (dias_aviso BETWEEN 0 AND 60),
     notificar_whatsapp      boolean         NOT NULL DEFAULT true,
     activa                  boolean         NOT NULL DEFAULT true,
     creado_por              uuid            NOT NULL REFERENCES usuarios(id),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    CHECK (tipo = 'unica' OR frecuencia IS NOT NULL)
+    actualizado_en          timestamptz,
+    CHECK (tipo = 'unica' OR frecuencia IS NOT NULL),
+    CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)
 );
-COMMENT ON TABLE obligaciones IS 'Pago del negocio: arriendo, servicios, nómina, cuota de proveedor a crédito (recepcion_id).';
+COMMENT ON TABLE obligaciones IS 'Pago del negocio: arriendo, servicios, nómina o la factura de un proveedor (recepcion_id, RF-COM-07). Las ocurrencias se calculan con la regla (fecha_inicio + frecuencia); solo se guardan las ajustadas, pagadas u omitidas.';
+COMMENT ON COLUMN obligaciones.dia_vencimiento IS 'Frecuencias por meses: día del mes de fecha_inicio; en meses más cortos vence el último día. Semanal y quincenal cuentan 7 y 15 días.';
 
 CREATE TABLE obligacion_pagos (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     obligacion_id           uuid            NOT NULL REFERENCES obligaciones(id),
+    fecha_original          date            NOT NULL,
     fecha_vencimiento       date            NOT NULL,
-    monto                   numeric(14,2)   NOT NULL,
+    monto                   numeric(14,2)   NOT NULL CHECK (monto > 0),
     estado                  varchar(15)     NOT NULL DEFAULT 'pendiente'
-                            CHECK (estado IN ('pendiente','pagado','vencido','omitido')),
+                            CHECK (estado IN ('pendiente','pagado','omitido')),
     pagado_en               date,
-    monto_pagado            numeric(14,2),
+    monto_pagado            numeric(14,2)   CHECK (monto_pagado IS NULL OR monto_pagado > 0),
     gasto_id                uuid            UNIQUE REFERENCES gastos(id),
     actualizado_por         uuid            REFERENCES usuarios(id),
-    UNIQUE (obligacion_id, fecha_vencimiento)
+    actualizado_en          timestamptz,
+    UNIQUE (obligacion_id, fecha_original),
+    CHECK (estado <> 'pagado' OR (gasto_id IS NOT NULL AND pagado_en IS NOT NULL))
 );
-COMMENT ON TABLE obligacion_pagos IS 'Cada ocurrencia en el calendario. Al marcarla pagada se crea el gasto (flujo de caja).';
+COMMENT ON TABLE obligacion_pagos IS 'Ocurrencia guardada porque se ajustó (RF-CAL-03), se pagó (RF-CAL-04, crea el gasto) o se omitió. fecha_original = la que da la regla; fecha_vencimiento puede moverse. "vencido" se calcula con la fecha de hoy.';
 CREATE INDEX ix_obligacion_pagos_venc ON obligacion_pagos (tenant_id, estado, fecha_vencimiento);
 
 

@@ -446,3 +446,45 @@ Content-Type: application/json
 ### Guardar: suma stock, costo promedio, precio y costo del proveedor; fecha de pago = llegada + días de crédito
 POST {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}/confirmar
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Categorías de gasto (la primera vez se crean las de uso común)
+# @name categoriasGasto
+GET {{Api}}/api/v1/gastos/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Gasto en efectivo: sale de la caja abierta (desdeCaja=false si se pagó por fuera)
+POST {{Api}}/api/v1/gastos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "categoriaGastoId": "{{categoriasGasto.response.body.$[0].id}}", "descripcion": "Domicilio de repuestos", "valor": 15000, "metodoPago": "efectivo" }
+
+### Obligación recurrente: arriendo cada mes el mismo día
+# @name obligacion
+POST {{Api}}/api/v1/calendario/obligaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Arriendo del local", "categoriaGastoId": "{{categoriasGasto.response.body.$[0].id}}", "montoEstimado": 1500000, "frecuencia": "mensual", "fechaInicio": "2027-01-05", "diasAviso": 3 }
+
+### Calendario del mes con totales pendiente, vencido y pagado
+GET {{Api}}/api/v1/calendario?mes=2027-01
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Próximos pagos (lo vencido y lo de los próximos 30 días)
+GET {{Api}}/api/v1/calendario/proximos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Ajustar solo la ocurrencia de enero (la fecha de la ruta es la original)
+PUT {{Api}}/api/v1/calendario/obligaciones/{{obligacion.response.body.$.id}}/ocurrencias/2027-01-05
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "monto": 1550000, "fechaVencimiento": "2027-01-07" }
+
+### Pagarla: registra el gasto en el flujo de caja
+POST {{Api}}/api/v1/calendario/obligaciones/{{obligacion.response.body.$.id}}/ocurrencias/2027-01-05/pagar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "metodoPago": "transferencia" }

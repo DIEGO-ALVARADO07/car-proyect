@@ -11,6 +11,11 @@ public interface ICajaDbContext
     DbSet<CajaRegistradora> Cajas { get; }
     DbSet<SesionCaja> Sesiones { get; }
     DbSet<MovimientoCaja> Movimientos { get; }
+    DbSet<CategoriaGasto> CategoriasGasto { get; }
+    DbSet<Gasto> Gastos { get; }
+
+    /// <summary>Empresas (tenants), solo para leer la zona horaria.</summary>
+    IQueryable<EmpresaRef> Empresas { get; }
 
     /// <summary>Usuarios de Plataforma, solo para leer.</summary>
     IQueryable<UsuarioRef> Usuarios { get; }
