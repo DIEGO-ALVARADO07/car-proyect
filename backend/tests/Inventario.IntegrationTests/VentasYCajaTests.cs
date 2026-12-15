@@ -511,7 +511,7 @@ public sealed record VentaDto(
     Guid VendedorId, string VendedorNombre, Guid SesionCajaId, ClienteResumenDto? Cliente, decimal Subtotal,
     decimal DescuentoTotal, decimal Total, decimal? CostoTotal, decimal? Margen, bool RequiereFacturaElectronica,
     string EstadoFacturacion, string? NumeroFacturaExterna, DateTimeOffset? FacturadaEn, string? MotivoAnulacion,
-    DateTimeOffset? AnuladaEn, string? Notas, List<VentaLineaDto> Lineas, List<VentaPagoDto> Pagos);
+    DateTimeOffset? AnuladaEn, string? Notas, List<VentaLineaDto> Lineas, List<VentaPagoDto> Pagos, Guid? CreditoId = null);
 
 public sealed record VentaResumenDto(
     Guid Id, string Numero, DateTimeOffset Fecha, string Tipo, string Estado, Guid VendedorId, string VendedorNombre,

@@ -93,5 +93,33 @@ internal static class LecturaClientes
 
     public static ClienteDto ADto(Cliente c) => new(
         c.Id, c.TipoDocumento, c.NumeroDocumento, c.Nombre, c.Telefono, c.Whatsapp, c.Email, c.Direccion, c.Ciudad,
-        c.AutorizaDatos, c.AutorizaWhatsapp, c.FechaAutorizacion, c.CreditoHabilitado, c.CupoCredito, c.Notas, c.CreadoEn);
+        c.AutorizaDatos, c.AutorizaWhatsapp, c.FechaAutorizacion, c.CreditoHabilitado, c.CreditoHabilitadoEn, c.CupoCredito, c.Notas, c.CreadoEn);
+}
+
+/// <summary>
+/// RF-CAR-19: el Dueño habilita o deshabilita el crédito de un cliente y fija su cupo (0 = sin tope).
+/// Habilitar o deshabilitar exige el permiso de aprobar créditos.
+/// </summary>
+public sealed class ConfigurarCreditoClienteHandler(IVentasDbContext db, IUsuarioActual usuario, TimeProvider clock)
+{
+    public async Task<Result<ClienteDto>> HandleAsync(Guid id, bool? habilitado, decimal? cupo, bool puedeAprobar, CancellationToken ct)
+    {
+        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ClienteDto>(VentasErrores.SinUsuario);
+        var cliente = await db.Clientes.FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (cliente is null) return Result.Failure<ClienteDto>(VentasErrores.ClienteNoEncontrado);
+
+        var ahora = clock.GetUtcNow();
+        if (habilitado is { } h && h != cliente.CreditoHabilitado)
+        {
+            if (!puedeAprobar) return Result.Failure<ClienteDto>(VentasErrores.SinPermisoHabilitar);
+            if (h) cliente.HabilitarCredito(usuarioId, ahora);
+            else cliente.DeshabilitarCredito(ahora);
+        }
+
+        try { if (cupo is { } valor) cliente.DefinirCupo(valor, ahora); }
+        catch (DomainException ex) { return Result.Failure<ClienteDto>(VentasErrores.Datos(ex)); }
+
+        await db.SaveChangesAsync(ct);
+        return Result.Success(LecturaClientes.ADto(cliente));
+    }
 }

@@ -4,9 +4,10 @@ namespace Inventario.Ventas.Application;
 
 public static class DependencyInjection
 {
-    /// <summary>Registra los casos de uso del módulo Ventas (ventas de contado y clientes).</summary>
+    /// <summary>Registra los casos de uso del módulo Ventas (ventas, solicitudes de crédito y clientes).</summary>
     public static IServiceCollection AddVentasApplication(this IServiceCollection services)
     {
+        services.AddScoped<ServicioVentas>();
         services.AddScoped<RegistrarVentaHandler>();
         services.AddScoped<ObtenerVentaHandler>();
         services.AddScoped<ListarVentasHandler>();
@@ -16,6 +17,12 @@ public static class DependencyInjection
         services.AddScoped<ActualizarClienteHandler>();
         services.AddScoped<ObtenerClienteHandler>();
         services.AddScoped<BuscarClientesHandler>();
+        services.AddScoped<ConfigurarCreditoClienteHandler>();
+        services.AddScoped<AprobarSolicitudCreditoHandler>();
+        services.AddScoped<RechazarSolicitudCreditoHandler>();
+        services.AddScoped<CancelarSolicitudCreditoHandler>();
+        services.AddScoped<ListarSolicitudesCreditoHandler>();
+        services.AddScoped<ObtenerSolicitudCreditoHandler>();
         return services;
     }
 }

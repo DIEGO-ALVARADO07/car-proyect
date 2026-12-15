@@ -2,7 +2,7 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes; Caja por vendedor con arqueo; Ventas de contado con clientes, anulación y facturación manual. Sigue: ventas a crédito y Cartera).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes; Caja por vendedor con arqueo; Ventas de contado y a crédito con clientes, anulación y facturación manual; Cartera con aprobación del primer crédito, plan de cuotas con intereses y tope de usura, abonos y gestiones de cobro. Siguen: compras y faltantes, calendario de pagos y auditoría).
 
 ## Estructura del repositorio
 
@@ -50,6 +50,7 @@ dotnet ef database update --project src/Modules/Existencias/Inventario.Existenci
 dotnet ef database update --project src/Modules/Importacion/Inventario.Importacion.Infrastructure --startup-project src/Api --context ImportacionDbContext
 dotnet ef database update --project src/Modules/Caja/Inventario.Caja.Infrastructure --startup-project src/Api --context CajaDbContext
 dotnet ef database update --project src/Modules/Ventas/Inventario.Ventas.Infrastructure --startup-project src/Api --context VentasDbContext
+dotnet ef database update --project src/Modules/Cartera/Inventario.Cartera.Infrastructure --startup-project src/Api --context CarteraDbContext
 ```
 
 Ejecutar:
@@ -103,17 +104,28 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET` · `PUT /api/v1/empresa/configuracion` | Usuario con sesión · permiso `empresa.configurar` | Reglas del negocio: `permitirStockNegativo` (por defecto no se vende sin stock) |
 | `PUT /api/v1/usuarios/{id}/descuento-maximo` | Permiso `usuarios.gestionar` | % máximo de descuento del vendedor (el Dueño tiene `ventas.descuento_libre`) |
 | `GET /api/v1/admin/uvt` · `PUT /api/v1/admin/uvt/{anio}` | Super Admin | Valor de la UVT por año; marca las ventas de 5 UVT o más como "requiere factura electrónica" |
+| `GET /api/v1/admin/tasas-usura` · `PUT /api/v1/admin/tasas-usura/{desde}` | Super Admin | Tasa de usura (efectivo anual) por periodo, sin cruzar periodos; tope para los intereses de todas las empresas |
 | `POST /api/v1/caja/sesiones` | Permiso `caja.operar` | Abrir caja con el monto inicial (una caja por vendedor y sucursal; una sola sesión abierta) |
 | `GET /api/v1/caja/sesiones/actual` · `/{id}` | Permiso `caja.operar` | Sesión con su libro de caja, totales por método y por tipo y el efectivo esperado |
 | `GET /api/v1/caja/sesiones?usuarioId=&sucursalId=&estado=&desde=&hasta=` | Permiso `caja.operar` | Historial de sesiones; el vendedor ve las suyas, `caja.supervisar` (Dueño) ve todas |
 | `POST /api/v1/caja/sesiones/{id}/movimientos` | Permiso `caja.operar` | `retiro` o `ingreso_otro` con motivo (no se retira más efectivo del que hay) |
 | `POST /api/v1/caja/sesiones/{id}/cerrar` | Permiso `caja.operar` | Arqueo: efectivo esperado contra contado; la diferencia exige justificación |
-| `POST /api/v1/ventas` | Permiso `ventas.registrar` | Venta de contado: líneas, descuentos, pagos mixtos y cliente opcional. Descuenta stock, entra a la caja y toma el consecutivo (V-000001) en una sola transacción |
+| `POST /api/v1/ventas` | Permiso `ventas.registrar` | Venta de contado (líneas, descuentos, pagos mixtos, cliente opcional) o a crédito (`tipo=credito`, cliente, cuota inicial en `pagos` y `credito`: cuotas, frecuencia, primer vencimiento). Descuenta stock, entra a la caja, toma el consecutivo (V-000001) y crea el crédito en una sola transacción. `202` = solicitud al Dueño (primer crédito del cliente) |
 | `GET /api/v1/ventas?desde=&hasta=&vendedorId=&tipo=&clienteId=&estado=&facturacion=&requiereFacturaElectronica=&numero=` | Permiso `ventas.registrar` | Historial; `facturacion=por_facturar` es la bandeja por facturar. El vendedor ve las suyas |
 | `GET /api/v1/ventas/{id}` | Permiso `ventas.registrar` | Detalle para facturar a mano (cliente, líneas, descuentos, pagos); costo y margen solo con `productos.ver_costos` |
 | `POST /api/v1/ventas/{id}/anular` | Permiso `ventas.anular` | Anula con motivo: devuelve el stock y registra la salida del dinero; el número se conserva |
 | `PUT /api/v1/ventas/{id}/facturacion` | Permiso `ventas.facturacion` | N.º de la factura emitida a mano; la venta queda facturada |
 | `GET /api/v1/clientes?q=` · `GET` · `POST` · `PUT /api/v1/clientes[/{id}]` | Permiso `ventas.registrar` | Buscar, ver, crear o editar clientes (documento único; autorización de datos, Ley 1581) |
+| `PUT /api/v1/clientes/{id}/credito` | Permiso `cartera.gestionar` | Cupo de crédito (0 = sin tope); habilitar o deshabilitar el crédito exige `cartera.aprobar` |
+| `GET /api/v1/solicitudes-credito?estado=&clienteId=` · `GET /{id}` | Permiso `ventas.registrar` | Solicitudes del primer crédito; el vendedor ve las suyas, `cartera.aprobar` (Dueño) ve todas |
+| `POST /api/v1/solicitudes-credito/{id}/aprobar` · `/rechazar` | Permiso `cartera.aprobar` | Aprobar registra la venta a crédito y habilita al cliente; rechazar exige motivo |
+| `POST /api/v1/solicitudes-credito/{id}/cancelar` | Permiso `ventas.registrar` | El vendedor retira su solicitud pendiente |
+| `GET /api/v1/cartera/politica` · `PUT` | `cartera.ver` · `cartera.politicas` | Aprobación del primer crédito, bloqueo por mora, interés (ninguno, sobre saldo, fijo), recargos y recordatorios; la tasa no supera la usura vigente |
+| `POST /api/v1/cartera/simulacion` | Permiso `ventas.registrar` | Plan de cuotas con capital, interés y tasa efectiva anual antes de vender |
+| `GET /api/v1/cartera/creditos?clienteId=&estado=&responsableId=&moraMinima=&moraMaxima=` | Permiso `cartera.ver` | Cartera con saldo, próxima cuota, días de mora y estado; primero los de más mora |
+| `GET /api/v1/cartera/creditos/{id}` · `GET /api/v1/cartera/clientes/{id}` | Permiso `cartera.ver` | Crédito con cuotas, abonos y gestiones; ficha del cliente con su saldo total y cupo disponible |
+| `POST /api/v1/cartera/creditos/{id}/abonos` | Permiso `cartera.abonar` | Abono (A-000001) a la cuota más antigua; no supera el saldo y entra a la caja abierta |
+| `POST /api/v1/cartera/creditos/{id}/gestiones` | Permiso `cartera.abonar` | Gestión de cobro: canal, resultado y promesa de pago |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
 
@@ -126,7 +138,7 @@ cd backend
 dotnet test --solution Inventario.slnx
 ```
 
-Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo) la importación desde Excel (encabezados propios, vista previa, duplicadas, proveedores por código o nombre, carga inicial, reporte y bandeja de pendientes), la caja (una abierta por vendedor, retiros, arqueo con diferencia justificada) y las ventas de contado (stock, caja y consecutivo en una transacción, pagos que suman el total, tope de descuento, stock negativo configurable, anulación, facturación, 5 UVT, visibilidad por vendedor y 10 ventas simultáneas sin repetir número).
+Cubren el aislamiento entre empresas en sus dos capas (filtro de EF Core y Row Level Security), el login, el bloqueo por intentos fallidos, la renovación de sesión, el módulo Proveedores (código/alias único por empresa, búsqueda, paginación, permisos y aislamiento), el Catálogo (subcategorías, productos pendientes, historial de precios, costos ocultos al vendedor y aislamiento) los proveedores de cada producto (un solo principal, marcas por proveedor, sugerencias y vista por marca), los atributos por plantilla de industria, las compatibilidades vehiculares, la búsqueda tolerante a errores y el inventario (kardex inmutable, existencias por sucursal, ajustes que no dejan stock negativo y movimientos simultáneos sin perder saldo) la importación desde Excel (encabezados propios, vista previa, duplicadas, proveedores por código o nombre, carga inicial, reporte y bandeja de pendientes), la caja (una abierta por vendedor, retiros, arqueo con diferencia justificada) las ventas de contado (stock, caja y consecutivo en una transacción, pagos que suman el total, tope de descuento, stock negativo configurable, anulación, facturación, 5 UVT, visibilidad por vendedor y 10 ventas simultáneas sin repetir número) y la cartera (venta a crédito con solo la cuota inicial en caja, solicitud del primer crédito con aprobación, rechazo, cancelación y vencimiento, abonos a la cuota más antigua, anulación solo sin abonos, mora, cupo, intereses con tope de usura y condiciones congeladas en el crédito).
 
 Las migraciones de EF Core son la fuente de verdad de la base de datos. Los scripts de `docs/database` son el diseño de referencia completo.
 

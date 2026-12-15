@@ -35,6 +35,51 @@ public sealed class ValorUvt
 }
 
 /// <summary>
+/// RF-CAR-22 / RN-19: tasa de usura (tasa efectiva anual máxima) que certifica la
+/// Superintendencia Financiera para un periodo, normalmente un mes. La carga el Super Admin y vale
+/// para todas las empresas: ninguna puede cobrar intereses por encima.
+/// </summary>
+public sealed class TasaUsura
+{
+    public const string ConsumoOrdinario = "consumo_ordinario";
+    public const int MaxFuente = 200;
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public string Modalidad { get; private set; } = ConsumoOrdinario;
+    public DateOnly VigenciaDesde { get; private set; }
+    public DateOnly VigenciaHasta { get; private set; }
+    public decimal TasaEfectivaAnualPct { get; private set; }
+
+    /// <summary>Resolución o enlace de donde se tomó la tasa.</summary>
+    public string? Fuente { get; private set; }
+    public DateTimeOffset ActualizadoEn { get; private set; }
+
+    private TasaUsura() { }
+
+    public static TasaUsura Crear(DateOnly desde, DateOnly hasta, decimal tasaEfectivaAnualPct, string? fuente, DateTimeOffset ahora)
+    {
+        var tasa = new TasaUsura { VigenciaDesde = desde };
+        tasa.Actualizar(hasta, tasaEfectivaAnualPct, fuente, ahora);
+        return tasa;
+    }
+
+    public void Actualizar(DateOnly hasta, decimal tasaEfectivaAnualPct, string? fuente, DateTimeOffset ahora)
+    {
+        if (VigenciaDesde.Year is < 2000 or > 2100) throw new DomainException("La fecha de inicio de la vigencia no es válida.");
+        if (hasta < VigenciaDesde) throw new DomainException("La vigencia termina antes de empezar.");
+        if (hasta.DayNumber - VigenciaDesde.DayNumber > 366) throw new DomainException("La vigencia de la tasa de usura no puede pasar de un año.");
+        if (tasaEfectivaAnualPct is <= 0 or >= 1000) throw new DomainException("La tasa de usura debe estar entre 0 y 1000 % efectivo anual.");
+        if (decimal.Round(tasaEfectivaAnualPct, 3) != tasaEfectivaAnualPct)
+            throw new DomainException("La tasa de usura admite máximo 3 decimales.");
+
+        VigenciaHasta = hasta;
+        TasaEfectivaAnualPct = tasaEfectivaAnualPct;
+        Fuente = Texto.Opcional(fuente, MaxFuente, "La fuente");
+        ActualizadoEn = ahora;
+    }
+}
+
+/// <summary>
 /// Reglas del negocio que decide el Dueño. Va en su propia tabla (y no en tenants) porque la fila
 /// de la empresa solo la modifica el Super Admin. Si la empresa no tiene fila, valen los valores
 /// por defecto.

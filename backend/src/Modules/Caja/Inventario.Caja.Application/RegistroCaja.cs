@@ -12,14 +12,14 @@ namespace Inventario.Caja.Application;
 /// </summary>
 internal sealed class RegistroCaja(ICajaDbContext db, IUsuarioActual usuario, TimeProvider clock) : IRegistroCaja
 {
-    public async Task<SesionAbiertaDto?> SesionAbiertaDelUsuarioAsync(CancellationToken ct)
-    {
-        if (usuario.UsuarioId is not { } usuarioId) return null;
-        return await db.Sesiones.AsNoTracking()
+    public async Task<SesionAbiertaDto?> SesionAbiertaDelUsuarioAsync(CancellationToken ct) =>
+        usuario.UsuarioId is { } usuarioId ? await SesionAbiertaDeUsuarioAsync(usuarioId, ct) : null;
+
+    public Task<SesionAbiertaDto?> SesionAbiertaDeUsuarioAsync(Guid usuarioId, CancellationToken ct) =>
+        db.Sesiones.AsNoTracking()
             .Where(s => s.UsuarioId == usuarioId && s.Estado == EstadoSesionCaja.Abierta)
             .Select(s => new SesionAbiertaDto(s.Id, s.CajaId, s.SucursalId, s.UsuarioId))
             .FirstOrDefaultAsync(ct);
-    }
 
     public Task<SesionAbiertaDto?> SesionAbiertaAsync(Guid sesionId, CancellationToken ct) =>
         db.Sesiones.AsNoTracking()

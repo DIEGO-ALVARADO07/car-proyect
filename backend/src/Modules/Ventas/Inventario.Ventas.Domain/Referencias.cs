@@ -69,3 +69,13 @@ public sealed class ValorUvtRef
 
     private ValorUvtRef() { }
 }
+
+/// <summary>Crédito de la Cartera creado por una venta a crédito (1 a 1).</summary>
+public sealed class CreditoRef : ITenantEntity
+{
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid VentaId { get; private set; }
+
+    private CreditoRef() { }
+}

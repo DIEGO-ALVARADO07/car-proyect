@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Inventario.Caja.Infrastructure.Persistence;
+using Inventario.Cartera.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
@@ -68,6 +69,10 @@ public sealed class ApiFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
         await using (var db = new VentasDbContext(OpcionesAdmin<VentasDbContext>(VentasDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
+        await using (var db = new CarteraDbContext(OpcionesAdmin<CarteraDbContext>(CarteraDbContext.Modulo), new TenantContextSistema()))
         {
             await db.Database.MigrateAsync();
         }
@@ -150,6 +155,14 @@ public sealed class ApiFixture : IAsyncLifetime
         var options = new DbContextOptionsBuilder<VentasDbContext>();
         options.UseInventarioNpgsql(AppConnectionString, VentasDbContext.Modulo);
         return new VentasDbContext(options.Options, tenantContext);
+    }
+
+    /// <summary>DbContext de Cartera para una empresa dada, conectado como inventario_app.</summary>
+    public CarteraDbContext CrearCarteraDbContextApp(TenantContextBase tenantContext)
+    {
+        var options = new DbContextOptionsBuilder<CarteraDbContext>();
+        options.UseInventarioNpgsql(AppConnectionString, CarteraDbContext.Modulo);
+        return new CarteraDbContext(options.Options, tenantContext);
     }
 
     /// <summary>DbContext de Proveedores para una empresa dada, conectado como inventario_app.</summary>

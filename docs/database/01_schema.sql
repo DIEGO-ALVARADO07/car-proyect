@@ -193,11 +193,13 @@ CREATE TABLE tasas_usura (
     modalidad               varchar(40)     NOT NULL DEFAULT 'consumo_ordinario',
     vigencia_desde          date            NOT NULL,
     vigencia_hasta          date            NOT NULL,
-    tasa_efectiva_anual_pct numeric(6,3)    NOT NULL,
+    tasa_efectiva_anual_pct numeric(6,3)    NOT NULL CHECK (tasa_efectiva_anual_pct > 0),
     fuente                  varchar(200),
-    UNIQUE (modalidad, vigencia_desde)
+    actualizado_en          timestamptz     NOT NULL DEFAULT now(),
+    UNIQUE (modalidad, vigencia_desde),
+    CHECK (vigencia_hasta >= vigencia_desde)
 );
-COMMENT ON TABLE tasas_usura IS 'Tope legal certificado mensualmente por la Superintendencia Financiera. Lo carga el Super Admin; la app no deja configurar intereses por encima.';
+COMMENT ON TABLE tasas_usura IS 'Tope legal (efectivo anual) que certifica la Superintendencia Financiera por periodo. Lo carga el Super Admin; los periodos no se cruzan. Ni la política ni la tasa real de un plan pueden superarla (RF-CAR-22).';
 
 CREATE TABLE valores_uvt (
     anio                    integer         PRIMARY KEY,
@@ -700,28 +702,28 @@ CREATE TABLE devolucion_detalles (
 -- -----------------------------------------------------------------------------
 
 CREATE TABLE politicas_credito (
-    id                          uuid            PRIMARY KEY,
-    tenant_id                   uuid            NOT NULL UNIQUE REFERENCES tenants(id),
+    tenant_id                   uuid            PRIMARY KEY REFERENCES tenants(id),
     requiere_aprobacion_primer_credito boolean  NOT NULL DEFAULT true,
     bloquear_si_mora            boolean         NOT NULL DEFAULT true,
-    horas_validez_solicitud     smallint        NOT NULL DEFAULT 24,
+    horas_validez_solicitud     integer         NOT NULL DEFAULT 24 CHECK (horas_validez_solicitud BETWEEN 1 AND 168),
     tipo_interes                varchar(25)     NOT NULL DEFAULT 'ninguno'
                                 CHECK (tipo_interes IN ('ninguno','simple_sobre_saldo','fijo_sobre_total')),
-    tasa_interes_mensual_pct    numeric(6,3)    NOT NULL DEFAULT 0 CHECK (tasa_interes_mensual_pct >= 0),
+    tasa_interes_mensual_pct    numeric(6,3)    NOT NULL DEFAULT 0,
     recargo_mora_tipo           varchar(20)     NOT NULL DEFAULT 'ninguno'
                                 CHECK (recargo_mora_tipo IN ('ninguno','valor_fijo','porcentaje_cuota')),
     recargo_mora_valor          numeric(14,2)   NOT NULL DEFAULT 0 CHECK (recargo_mora_valor >= 0),
     recargo_mora_periodicidad   varchar(10)     NOT NULL DEFAULT 'unico'
                                 CHECK (recargo_mora_periodicidad IN ('unico','mensual')),
-    dias_gracia                 smallint        NOT NULL DEFAULT 0,
+    dias_gracia                 integer         NOT NULL DEFAULT 0 CHECK (dias_gracia BETWEEN 0 AND 90),
     recordatorio_whatsapp_activo boolean        NOT NULL DEFAULT false,
-    dias_recordatorio_previo    smallint        NOT NULL DEFAULT 2,
+    dias_recordatorio_previo    integer         NOT NULL DEFAULT 2,
     recordar_dia_vencimiento    boolean         NOT NULL DEFAULT true,
-    recordar_mora_cada_dias     smallint        NOT NULL DEFAULT 7 CHECK (recordar_mora_cada_dias >= 7),
+    recordar_mora_cada_dias     integer         NOT NULL DEFAULT 7 CHECK (recordar_mora_cada_dias >= 7),
     actualizado_por             uuid            REFERENCES usuarios(id),
-    actualizado_en              timestamptz
+    actualizado_en              timestamptz,
+    CHECK (tasa_interes_mensual_pct >= 0 AND (tipo_interes <> 'ninguno' OR tasa_interes_mensual_pct = 0))
 );
-COMMENT ON TABLE politicas_credito IS 'Reglas de crédito que define el Dueño: aprobación, intereses, recargos por mora y recordatorios. Se copian al crédito al crearlo.';
+COMMENT ON TABLE politicas_credito IS 'Reglas de crédito que define el Dueño (una por empresa; sin fila valen los valores por defecto): aprobación, intereses, recargos por mora y recordatorios. Se copian al crédito al crearlo (RN-20).';
 
 CREATE TABLE solicitudes_credito (
     id                      uuid            PRIMARY KEY,
@@ -732,7 +734,7 @@ CREATE TABLE solicitudes_credito (
     carrito                 jsonb           NOT NULL,
     total                   numeric(14,2)   NOT NULL,
     cuota_inicial           numeric(14,2)   NOT NULL DEFAULT 0,
-    numero_cuotas           smallint        NOT NULL DEFAULT 1,
+    numero_cuotas           integer         NOT NULL DEFAULT 1,
     frecuencia              varchar(15)     NOT NULL DEFAULT 'unica'
                             CHECK (frecuencia IN ('unica','semanal','quincenal','mensual')),
     fecha_primer_vencimiento date           NOT NULL,
@@ -743,11 +745,15 @@ CREATE TABLE solicitudes_credito (
     motivo_rechazo          varchar(200),
     venta_id                uuid            UNIQUE REFERENCES ventas(id),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    expira_en               timestamptz     NOT NULL
+    expira_en               timestamptz     NOT NULL,
+    CHECK (cuota_inicial >= 0 AND cuota_inicial < total),
+    CHECK (estado <> 'aprobada' OR venta_id IS NOT NULL),
+    CHECK (estado <> 'rechazada' OR motivo_rechazo IS NOT NULL)
 );
-COMMENT ON TABLE solicitudes_credito IS 'Primer crédito de un cliente: el vendedor solicita, el Dueño aprueba o rechaza. Al aprobar se registra la venta y el cliente queda con crédito habilitado.';
-COMMENT ON COLUMN solicitudes_credito.carrito IS 'Productos, cantidades, precios y descuentos. El stock no se descuenta hasta aprobar.';
+COMMENT ON TABLE solicitudes_credito IS 'Primer crédito de un cliente (módulo Ventas): el vendedor solicita, el Dueño aprueba o rechaza. Al aprobar se registra la venta y el cliente queda con crédito habilitado. Una pendiente que pasó expira_en se muestra como vencida.';
+COMMENT ON COLUMN solicitudes_credito.carrito IS 'Productos, cantidades, precios y descuentos ofrecidos, más la cuota inicial y sus métodos de pago. El stock no se descuenta hasta aprobar.';
 CREATE INDEX ix_solicitudes_pendientes ON solicitudes_credito (tenant_id, estado, creado_en);
+CREATE UNIQUE INDEX ux_solicitudes_credito_pendiente_por_cliente ON solicitudes_credito (cliente_id) WHERE estado = 'pendiente';
 
 CREATE TABLE creditos (
     id                      uuid            PRIMARY KEY,
@@ -765,23 +771,30 @@ CREATE TABLE creditos (
     recargo_mora_tipo       varchar(20)     NOT NULL DEFAULT 'ninguno'
                             CHECK (recargo_mora_tipo IN ('ninguno','valor_fijo','porcentaje_cuota')),
     recargo_mora_valor      numeric(14,2)   NOT NULL DEFAULT 0,
-    dias_gracia             smallint        NOT NULL DEFAULT 0,
+    recargo_mora_periodicidad varchar(10)   NOT NULL DEFAULT 'unico'
+                            CHECK (recargo_mora_periodicidad IN ('unico','mensual')),
+    dias_gracia             integer         NOT NULL DEFAULT 0,
     interes_total           numeric(14,2)   NOT NULL DEFAULT 0,
     recargos_total          numeric(14,2)   NOT NULL DEFAULT 0,
     saldo                   numeric(14,2)   NOT NULL,
-    numero_cuotas           smallint        NOT NULL DEFAULT 1,
+    numero_cuotas           integer         NOT NULL DEFAULT 1,
     frecuencia              varchar(15)     NOT NULL DEFAULT 'unica'
                             CHECK (frecuencia IN ('unica','semanal','quincenal','mensual')),
     fecha_inicio            date            NOT NULL,
     fecha_vencimiento_final date            NOT NULL,
     estado                  varchar(20)     NOT NULL DEFAULT 'al_dia'
-                            CHECK (estado IN ('al_dia','vencido','pagado','anulado','incobrable')),
-    responsable_id          uuid            REFERENCES usuarios(id),
-    notas                   text,
-    creado_en               timestamptz     NOT NULL DEFAULT now()
+                            CHECK (estado IN ('al_dia','pagado','anulado','incobrable')),
+    responsable_id          uuid            NOT NULL REFERENCES usuarios(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    anulado_en              timestamptz,
+    CHECK (cuota_inicial >= 0 AND cuota_inicial < valor_total),
+    CHECK (saldo >= 0 AND saldo <= valor_total - cuota_inicial + interes_total + recargos_total),
+    CHECK (estado <> 'pagado' OR saldo = 0),
+    CHECK (fecha_vencimiento_final > fecha_inicio)
 );
-COMMENT ON TABLE creditos IS 'Cuenta por cobrar creada por una venta a crédito. Solo registro y seguimiento: el software no cobra.';
+COMMENT ON TABLE creditos IS 'Cuenta por cobrar creada por una venta a crédito. Solo registro y seguimiento: el software no cobra. "vencido" no se guarda: es un crédito al_dia con una cuota sin pagar ya vencida.';
 COMMENT ON COLUMN creditos.tasa_interes_mensual_pct IS 'Copia de la política vigente al crear el crédito. Cambiar la política no altera créditos existentes.';
+COMMENT ON COLUMN creditos.tasa_efectiva_anual_pct IS 'Tasa efectiva anual REAL del plan (iguala las cuotas con el capital en sus fechas). Es la que se compara con la usura.';
 COMMENT ON COLUMN creditos.saldo IS 'Capital + intereses + recargos aplicados − abonos.';
 CREATE INDEX ix_creditos_estado ON creditos (tenant_id, estado);
 
@@ -789,17 +802,20 @@ CREATE TABLE credito_cuotas (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     credito_id              uuid            NOT NULL REFERENCES creditos(id),
-    numero                  smallint        NOT NULL,
+    numero                  integer         NOT NULL CHECK (numero > 0),
     fecha_vencimiento       date            NOT NULL,
     valor_capital           numeric(14,2)   NOT NULL,
     valor_interes           numeric(14,2)   NOT NULL DEFAULT 0,
     valor_recargos          numeric(14,2)   NOT NULL DEFAULT 0,
     valor_pagado            numeric(14,2)   NOT NULL DEFAULT 0,
     estado                  varchar(20)     NOT NULL DEFAULT 'pendiente'
-                            CHECK (estado IN ('pendiente','parcial','pagada','vencida')),
-    UNIQUE (credito_id, numero)
+                            CHECK (estado IN ('pendiente','parcial','pagada')),
+    UNIQUE (credito_id, numero),
+    CHECK (valor_capital >= 0 AND valor_interes >= 0 AND valor_recargos >= 0 AND valor_pagado >= 0),
+    CHECK (valor_pagado <= valor_capital + valor_interes + valor_recargos)
 );
-COMMENT ON TABLE credito_cuotas IS 'Valor de la cuota = capital + interés + recargos aplicados.';
+COMMENT ON TABLE credito_cuotas IS 'Valor de la cuota = capital + interés + recargos aplicados. "vencida" se calcula con la fecha de hoy.';
+CREATE INDEX ix_credito_cuotas_vencimiento ON credito_cuotas (tenant_id, fecha_vencimiento);
 
 CREATE TABLE cargos_credito (
     id                      uuid            PRIMARY KEY,
@@ -823,20 +839,21 @@ CREATE TABLE abonos (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
     numero                  varchar(20)     NOT NULL,
     fecha                   timestamptz     NOT NULL DEFAULT now(),
     valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
     metodo_pago             varchar(20)     NOT NULL
                             CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
     referencia              varchar(60),
-    sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
+    sesion_caja_id          uuid            NOT NULL REFERENCES sesiones_caja(id),
     registrado_por          uuid            NOT NULL REFERENCES usuarios(id),
     estado                  varchar(20)     NOT NULL DEFAULT 'registrado'
                             CHECK (estado IN ('registrado','anulado')),
     notas                   varchar(200),
-    UNIQUE (tenant_id, numero)
+    UNIQUE (tenant_id, sucursal_id, numero)
 );
-COMMENT ON TABLE abonos IS 'Pago parcial o total registrado sobre un crédito. Se aplica a las cuotas más antiguas primero.';
+COMMENT ON TABLE abonos IS 'Pago registrado sobre un crédito (A-000001, consecutivo por sucursal). Se aplica a las cuotas más antiguas primero y entra a la caja de quien lo recibe con su método de pago.';
 
 CREATE TABLE gestiones_cobro (
     id                      uuid            PRIMARY KEY,
@@ -851,9 +868,11 @@ CREATE TABLE gestiones_cobro (
     valor_promesa           numeric(14,2),
     nota                    varchar(300),
     automatica              boolean         NOT NULL DEFAULT false,
-    usuario_id              uuid            REFERENCES usuarios(id)
+    usuario_id              uuid            REFERENCES usuarios(id),
+    CHECK (resultado <> 'promesa_pago' OR (fecha_promesa_pago IS NOT NULL AND valor_promesa > 0)),
+    CHECK (automatica OR usuario_id IS NOT NULL)
 );
-COMMENT ON TABLE gestiones_cobro IS 'Bitácora de seguimiento del cobro. La app valida horarios/frecuencia de la Ley 2300 de 2023. automatica = recordatorio enviado por el sistema (sin usuario).';
+COMMENT ON TABLE gestiones_cobro IS 'Bitácora de seguimiento del cobro (no se edita ni se borra). automatica = recordatorio enviado por el sistema (sin usuario).';
 
 
 -- @modulo: Compras y pedidos

@@ -14,6 +14,13 @@ public sealed record ValorUvtDto(int Anio, decimal Valor, decimal TopeFacturaEle
 
 public sealed record DescuentoMaximoDto(Guid UsuarioId, string Nombre, decimal DescuentoMaximoPct);
 
+/// <param name="TasaMensualEquivalentePct">La tasa mensual que da esa tasa efectiva anual (referencia para el Dueño).</param>
+public sealed record TasaUsuraDto(
+    DateOnly VigenciaDesde, DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, decimal TasaMensualEquivalentePct,
+    string? Fuente, DateTimeOffset ActualizadoEn);
+
+public sealed record TasaUsuraCommand(DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, string? Fuente);
+
 internal static class ParametrosErrores
 {
     public static readonly AppError SinEmpresa =
@@ -24,6 +31,9 @@ internal static class ParametrosErrores
 
     public static readonly AppError UsuarioNoEncontrado =
         AppError.NotFound("usuario.no_encontrado", "El usuario no existe en la empresa.");
+
+    public static readonly AppError UsuraSolapada =
+        AppError.Conflict("usura.solapada", "Ya hay una tasa de usura cargada para parte de ese periodo.");
 
     public static AppError Datos(string codigo, DomainException ex) => AppError.Validation(codigo, ex.Message);
 }
@@ -112,5 +122,60 @@ public sealed class DefinirDescuentoMaximoHandler(IPlataformaDbContext db, ITena
 
         await db.SaveChangesAsync(ct);
         return Result.Success(new DescuentoMaximoDto(usuario.Id, usuario.Nombre, usuario.DescuentoMaximoPct));
+    }
+}
+
+/// <summary>RF-CAR-22: tasas de usura cargadas, la más reciente primero.</summary>
+public sealed class ListarTasasUsuraHandler(IPlataformaDbContext db)
+{
+    public async Task<List<TasaUsuraDto>> HandleAsync(CancellationToken ct)
+    {
+        var tasas = await db.TasasUsura.AsNoTracking()
+            .Where(t => t.Modalidad == TasaUsura.ConsumoOrdinario)
+            .OrderByDescending(t => t.VigenciaDesde)
+            .ToListAsync(ct);
+        return [.. tasas.Select(LecturaUsura.Dto)];
+    }
+}
+
+/// <summary>
+/// El Super Admin registra (o corrige) la tasa de usura de un periodo, identificado por su fecha
+/// de inicio. Los periodos no se pueden cruzar: en cada día rige una sola tasa.
+/// </summary>
+public sealed class GuardarTasaUsuraHandler(IPlataformaDbContext db, TimeProvider clock)
+{
+    public async Task<Result<TasaUsuraDto>> HandleAsync(DateOnly desde, TasaUsuraCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var solapada = await db.TasasUsura.AnyAsync(t =>
+            t.Modalidad == TasaUsura.ConsumoOrdinario && t.VigenciaDesde != desde
+            && t.VigenciaDesde <= command.VigenciaHasta && t.VigenciaHasta >= desde, ct);
+        if (solapada) return Result.Failure<TasaUsuraDto>(ParametrosErrores.UsuraSolapada);
+
+        try
+        {
+            var tasa = await db.TasasUsura.FirstOrDefaultAsync(t => t.Modalidad == TasaUsura.ConsumoOrdinario && t.VigenciaDesde == desde, ct);
+            if (tasa is null)
+                db.TasasUsura.Add(tasa = TasaUsura.Crear(desde, command.VigenciaHasta, command.TasaEfectivaAnualPct, command.Fuente, clock.GetUtcNow()));
+            else
+                tasa.Actualizar(command.VigenciaHasta, command.TasaEfectivaAnualPct, command.Fuente, clock.GetUtcNow());
+
+            await db.SaveChangesAsync(ct);
+            return Result.Success(LecturaUsura.Dto(tasa));
+        }
+        catch (DomainException ex)
+        {
+            return Result.Failure<TasaUsuraDto>(ParametrosErrores.Datos("usura.datos", ex));
+        }
+    }
+}
+
+internal static class LecturaUsura
+{
+    public static TasaUsuraDto Dto(TasaUsura t)
+    {
+        var mensual = (Math.Pow(1 + (double)t.TasaEfectivaAnualPct / 100, 1.0 / 12) - 1) * 100;
+        return new TasaUsuraDto(
+            t.VigenciaDesde, t.VigenciaHasta, t.TasaEfectivaAnualPct, decimal.Round((decimal)mensual, 3), t.Fuente, t.ActualizadoEn);
     }
 }

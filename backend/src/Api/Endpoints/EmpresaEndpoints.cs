@@ -13,6 +13,8 @@ internal static class EmpresaEndpoints
 
     public sealed record DescuentoMaximoRequest(decimal Porcentaje);
 
+    public sealed record TasaUsuraRequest(DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, string? Fuente);
+
     public static IEndpointRouteBuilder MapEmpresaEndpoints(this IEndpointRouteBuilder app)
     {
         var empresa = app.MapGroup("/api/v1/empresa").WithTags("Empresa");
@@ -42,6 +44,15 @@ internal static class EmpresaEndpoints
         admin.MapPut("/{anio:int}", async (int anio, UvtRequest r, GuardarValorUvtHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(anio, r.Valor, ct)))
             .WithSummary("Registra o corrige la UVT de un año");
+
+        var usura = app.MapGroup("/api/v1/admin/tasas-usura").WithTags("Super Admin").RequireSuperAdmin();
+
+        usura.MapGet("", async (ListarTasasUsuraHandler handler, CancellationToken ct) => Results.Ok(await handler.HandleAsync(ct)))
+            .WithSummary("Tasas de usura cargadas (efectivo anual), la más reciente primero (RF-CAR-22)");
+
+        usura.MapPut("/{desde}", async (DateOnly desde, TasaUsuraRequest r, GuardarTasaUsuraHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(desde, new TasaUsuraCommand(r.VigenciaHasta, r.TasaEfectivaAnualPct, r.Fuente), ct)))
+            .WithSummary("Registra o corrige la tasa de usura del periodo que empieza en {desde} (aaaa-mm-dd)");
 
         return app;
     }

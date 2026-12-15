@@ -1,5 +1,6 @@
 using Inventario.Caja.Application;
 using Inventario.Caja.Domain;
+using Inventario.Cartera.Application;
 using Inventario.Existencias.Application;
 using Inventario.Existencias.Domain;
 using Inventario.SharedKernel.Application;
@@ -14,10 +15,16 @@ public sealed record LineaVentaCommand(Guid ProductoId, decimal Cantidad, decima
 
 public sealed record PagoVentaCommand(MetodoPago MetodoPago, decimal Valor, string? Referencia);
 
+/// <summary>RF-CAR-01: el plan que pide el cliente.</summary>
+public sealed record PlanCreditoCommand(int NumeroCuotas, FrecuenciaCuotas Frecuencia, DateOnly FechaPrimerVencimiento);
+
 /// <param name="ClienteId">Cliente existente, o bien...</param>
-/// <param name="Cliente">...los datos de uno nuevo (si el documento ya existe, se usa ese cliente).</param>
+/// <param name="Cliente">...los datos de uno nuevo (si el documento ya existe, se usa ese cliente; en
+/// crédito además se actualizan sus datos y autorizaciones con lo que se diligenció).</param>
 /// <param name="DescuentoGeneral">Descuento sobre toda la venta en pesos; se reparte entre las líneas.</param>
+/// <param name="Pagos">Contado: los pagos (suman el total). Crédito: la cuota inicial (puede no haber).</param>
 /// <param name="DescuentoSinTope">El usuario puede descontar sin el tope de porcentaje (Dueño).</param>
+/// <param name="PuedeAprobarCredito">El usuario aprueba créditos (Dueño): no necesita solicitud.</param>
 public sealed record RegistrarVentaCommand(
     TipoVenta Tipo,
     Guid? ClienteId,
@@ -27,7 +34,9 @@ public sealed record RegistrarVentaCommand(
     IReadOnlyList<PagoVentaCommand> Pagos,
     string? Notas,
     bool DescuentoSinTope,
-    bool VerCostos);
+    bool VerCostos,
+    PlanCreditoCommand? Credito = null,
+    bool PuedeAprobarCredito = false);
 
 public sealed record VentasQuery(
     DateTimeOffset? Desde,
@@ -44,99 +53,281 @@ public sealed record VentasQuery(
     bool VerTodas);
 
 /// <summary>
-/// RF-VEN-01 a 09: registra una venta de contado. En UNA transacción: toma el consecutivo,
-/// guarda la venta con el costo congelado, descuenta el stock en el kardex y registra los pagos
-/// en la caja abierta del vendedor. Si algo falla (stock insuficiente, caja cerrada), no queda nada.
+/// RF-VEN-01 a 09: registra una venta. De contado, en UNA transacción: toma el consecutivo, guarda
+/// la venta con el costo congelado, descuenta el stock en el kardex y registra los pagos en la caja
+/// abierta del vendedor. A crédito (RF-VEN-07): igual, pero a la caja entra solo la cuota inicial y
+/// se crea el crédito con su plan; si el cliente aún no tiene crédito habilitado y la política lo
+/// pide, queda una solicitud para el Dueño y no se toca ni el stock ni la caja (RF-CAR-15).
 /// </summary>
 public sealed class RegistrarVentaHandler(
     IVentasDbContext db,
     IRegistroCaja caja,
-    IRegistroMovimientos kardex,
-    IConsecutivos consecutivos,
+    IRegistroCreditos creditos,
+    ServicioVentas servicio,
     IUnidadDeTrabajo unidad,
     ITenantContext tenant,
     IUsuarioActual usuario,
     TimeProvider clock)
 {
-    public const string PrefijoVenta = "V-";
-
-    public async Task<Result<VentaDto>> HandleAsync(RegistrarVentaCommand command, CancellationToken ct)
+    public async Task<Result<RegistroVentaDto>> HandleAsync(RegistrarVentaCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         if (tenant.TenantId is not { } tenantId) return Falla(VentasErrores.SinEmpresa);
         if (usuario.UsuarioId is not { } usuarioId) return Falla(VentasErrores.SinUsuario);
-        if (command.Tipo == TipoVenta.Credito) return Falla(VentasErrores.CreditoNoDisponible);
         if (command.Lineas is not { Count: > 0 }) return Falla(VentasErrores.SinLineas);
         if (command.ClienteId is not null && command.Cliente is not null) return Falla(VentasErrores.ClienteAmbiguo);
+        var esCredito = command.Tipo == TipoVenta.Credito;
+        if (esCredito && command.ClienteId is null && command.Cliente is null) return Falla(VentasErrores.CreditoSinCliente);
+        if (esCredito && command.Credito is null) return Falla(VentasErrores.CreditoSinPlan);
 
         // RF-VEN-01: sin caja abierta no hay venta.
         var sesion = await caja.SesionAbiertaDelUsuarioAsync(ct);
         if (sesion is null) return Falla(CajaErrores.SinSesion);
 
-        var lineas = await PrepararLineasAsync(command.Lineas, ct);
+        var lineas = await servicio.PrepararLineasAsync(command.Lineas, ct);
         if (!lineas.IsSuccess) return Falla(lineas.Error!);
 
-        if (!command.DescuentoSinTope && await ValidarTopeDescuentoAsync(usuarioId, lineas.Value, command.DescuentoGeneral ?? 0, ct) is { } exceso)
+        var descuentoGeneral = command.DescuentoGeneral ?? 0;
+        if (!command.DescuentoSinTope && await servicio.ValidarTopeDescuentoAsync(usuarioId, lineas.Value, descuentoGeneral, ct) is { } exceso)
             return Falla(exceso);
 
-        var permitirNegativo = await db.Configuraciones
-            .Where(c => c.TenantId == tenantId).Select(c => c.PermitirStockNegativo).FirstOrDefaultAsync(ct);
+        var pagos = (command.Pagos ?? []).Select(p => new PagoNuevo(p.MetodoPago, p.Valor, p.Referencia)).ToList();
         var ahora = clock.GetUtcNow();
-        var tope = await TopeFacturaElectronicaAsync(tenantId, ahora, ct);
+
+        if (!esCredito)
+        {
+            return await unidad.EjecutarAsync(async ct2 =>
+            {
+                var cliente = await ResolverClienteAsync(tenantId, command, actualizar: false, ahora, ct2);
+                if (!cliente.IsSuccess) return Falla(cliente.Error!);
+
+                var venta = await servicio.GuardarAsync(new VentaAGuardar(
+                    TipoVenta.Contado, tenantId, sesion, cliente.Value?.Id, usuarioId, lineas.Value, descuentoGeneral, pagos,
+                    command.Notas, null, null), ct2);
+                return venta.IsSuccess
+                    ? Result.Success(new RegistroVentaDto(await servicio.LeerAsync(venta.Value, command.VerCostos, ct2), null))
+                    : Falla(venta.Error!);
+            }, ct);
+        }
+
+        decimal total;
+        try { total = Venta.CalcularTotal(lineas.Value, descuentoGeneral); }
+        catch (DomainException ex) { return Falla(VentasErrores.Datos(ex)); }
+        var cuotaInicial = pagos.Sum(p => p.Valor);
+        if (cuotaInicial >= total)
+            return Falla(VentasErrores.Datos(new DomainException($"La cuota inicial ({cuotaInicial:N2}) debe ser menor que el total ({total:N2}).")));
+
+        var plan = command.Credito!;
+        var condiciones = await creditos.CondicionesAsync(ct);
 
         return await unidad.EjecutarAsync(async ct2 =>
         {
-            var cliente = await ResolverClienteAsync(tenantId, command, ahora, ct2);
-            if (!cliente.IsSuccess) return Falla(cliente.Error!);
+            var resuelto = await ResolverClienteAsync(tenantId, command, actualizar: true, ahora, ct2);
+            if (!resuelto.IsSuccess) return Falla(resuelto.Error!);
+            var cliente = resuelto.Value!;
+            if (!cliente.AutorizaDatos) return Falla(VentasErrores.CreditoSinAutorizacion);
 
-            var numero = await consecutivos.SiguienteAsync(TiposConsecutivo.Venta, sesion.SucursalId, PrefijoVenta, ct2);
-            Venta venta;
-            try
+            // RF-CAR-18 y RF-CAR-04: mora y cupo; el Dueño puede pasar por encima.
+            var estado = await creditos.EstadoClienteAsync(cliente.Id, ct2);
+            var financiado = total - cuotaInicial;
+            if (!command.PuedeAprobarCredito)
             {
-                venta = Venta.RegistrarContado(
-                    tenantId, sesion.SucursalId, numero, cliente.Value, usuarioId, sesion.Id, lineas.Value,
-                    command.DescuentoGeneral ?? 0,
-                    [.. (command.Pagos ?? []).Select(p => new PagoNuevo(p.MetodoPago, p.Valor, p.Referencia))],
-                    tope, command.Notas, ahora);
-            }
-            catch (DomainException ex)
-            {
-                return Falla(VentasErrores.Datos(ex));
+                if (condiciones.BloquearSiMora && estado.TieneCuotasVencidas) return Falla(VentasErrores.ClienteEnMora);
+                if (cliente.CupoCredito > 0 && estado.SaldoPendiente + financiado > cliente.CupoCredito)
+                    return Falla(VentasErrores.CupoExcedido(Math.Max(0, cliente.CupoCredito - estado.SaldoPendiente)));
             }
 
-            db.Ventas.Add(venta);
-            await db.SaveChangesAsync(ct2);
+            // El plan se valida (plazo, usura) antes de pedir aprobación o de vender.
+            var simulacion = await creditos.SimularAsync(
+                new PlanCreditoSolicitud(financiado, plan.NumeroCuotas, plan.Frecuencia, plan.FechaPrimerVencimiento), ct2);
+            if (!simulacion.IsSuccess) return Falla(simulacion.Error!);
 
-            // RF-VEN-09 / RF-INV-09: el stock sale con el costo congelado de la venta.
-            var salidas = venta.Lineas.Select(l => new SolicitudMovimiento(
-                l.ProductoId, venta.SucursalId, TipoMovimiento.Venta, -l.Cantidad,
-                CostoUnitario: l.CostoUnitario, DocumentoTipo: DocumentosVenta.Venta, DocumentoId: venta.Id)).ToList();
-            var movimientos = await kardex.RegistrarAsync(salidas, permitirNegativo, ct2);
-            if (!movimientos.IsSuccess) return Falla(movimientos.Error!);
+            if (condiciones.RequiereAprobacionPrimerCredito && !cliente.CreditoHabilitado && !command.PuedeAprobarCredito)
+            {
+                var solicitud = await CrearSolicitudAsync(tenantId, sesion.SucursalId, usuarioId, cliente, lineas.Value,
+                    descuentoGeneral, pagos, command.Notas, total, plan, condiciones.HorasValidezSolicitud, ahora, ct2);
+                return solicitud.IsSuccess
+                    ? Result.Success(new RegistroVentaDto(null, await LecturaSolicitudes.SolicitudAsync(db, solicitud.Value, ahora, ct2)))
+                    : Falla(solicitud.Error!);
+            }
 
-            // RN-08: a la caja entra solo lo efectivamente pagado.
-            var ingresos = venta.Pagos.Select(p => new SolicitudMovimientoCaja(
-                TipoMovimientoCaja.Venta, p.MetodoPago, p.Valor, DocumentosVenta.Venta, venta.Id, $"Venta {venta.Numero}")).ToList();
-            var registro = await caja.RegistrarAsync(sesion.Id, ingresos, ct2);
-            if (!registro.IsSuccess) return Falla(registro.Error!);
+            // RF-CAR-20: si el Dueño vende él mismo, el cliente queda habilitado sin solicitud.
+            if (command.PuedeAprobarCredito) cliente.HabilitarCredito(usuarioId, ahora);
 
-            return Result.Success((await LecturaVentas.VentaAsync(db, venta.Id, command.VerCostos, ct2))!);
+            var venta = await servicio.GuardarAsync(new VentaAGuardar(
+                TipoVenta.Credito, tenantId, sesion, cliente.Id, usuarioId, lineas.Value, descuentoGeneral, pagos,
+                command.Notas, plan, null), ct2);
+            return venta.IsSuccess
+                ? Result.Success(new RegistroVentaDto(await servicio.LeerAsync(venta.Value, command.VerCostos, ct2), null))
+                : Falla(venta.Error!);
         }, ct);
     }
 
-    /// <summary>Toma precio, costo y descripción de cada producto. RN-03: sin precio no se vende.</summary>
-    private async Task<Result<List<LineaVentaNueva>>> PrepararLineasAsync(IReadOnlyList<LineaVentaCommand> pedidas, CancellationToken ct)
+    private async Task<Result<Guid>> CrearSolicitudAsync(
+        Guid tenantId, Guid sucursalId, Guid usuarioId, Cliente cliente, List<LineaVentaNueva> lineas, decimal descuentoGeneral,
+        List<PagoNuevo> pagos, string? notas, decimal total, PlanCreditoCommand plan, int horasValidez, DateTimeOffset ahora,
+        CancellationToken ct)
     {
-        var ids = pedidas.Select(l => l.ProductoId).Distinct().ToList();
-        var productos = await db.Productos.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        // Una sola solicitud viva por cliente; las que vencieron se dejan marcadas.
+        var anteriores = await db.SolicitudesCredito
+            .Where(s => s.ClienteId == cliente.Id && s.Estado == EstadoSolicitudCredito.Pendiente).ToListAsync(ct);
+        if (anteriores.Any(s => s.EstadoEn(ahora) == EstadoSolicitudCredito.Pendiente))
+            return Result.Failure<Guid>(VentasErrores.SolicitudPendiente);
+        foreach (var anterior in anteriores) anterior.MarcarVencida(ahora);
 
+        var carrito = new CarritoSolicitud(
+            [.. lineas.Select(l => new LineaCarrito(l.ProductoId, l.Referencia, l.Descripcion, l.Cantidad, l.PrecioUnitario, l.Descuento))],
+            descuentoGeneral,
+            [.. pagos.Select(p => new PagoCarrito(p.MetodoPago, p.Valor, p.Referencia))],
+            notas);
+
+        SolicitudCredito solicitud;
+        try
+        {
+            solicitud = SolicitudCredito.Crear(tenantId, sucursalId, cliente.Id, usuarioId, carrito, total,
+                plan.NumeroCuotas, plan.Frecuencia, plan.FechaPrimerVencimiento, horasValidez, ahora);
+        }
+        catch (DomainException ex)
+        {
+            return Result.Failure<Guid>(VentasErrores.Datos(ex));
+        }
+
+        db.SolicitudesCredito.Add(solicitud);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(solicitud.Id);
+    }
+
+    /// <summary>
+    /// RF-VEN-08: cliente opcional (obligatorio en crédito). Con datos nuevos, si el documento ya
+    /// existe se usa ese cliente; en crédito sus datos se actualizan con lo diligenciado (RF-CAR-01).
+    /// </summary>
+    private async Task<Result<Cliente?>> ResolverClienteAsync(
+        Guid tenantId, RegistrarVentaCommand command, bool actualizar, DateTimeOffset ahora, CancellationToken ct)
+    {
+        if (command.ClienteId is { } clienteId)
+        {
+            var existente = await db.Clientes.FirstOrDefaultAsync(c => c.Id == clienteId, ct);
+            return existente is not null ? Result.Success<Cliente?>(existente) : Result.Failure<Cliente?>(VentasErrores.ClienteNoEncontrado);
+        }
+
+        if (command.Cliente is not { } datos) return Result.Success<Cliente?>(null);
+
+        Cliente nuevo;
+        try { nuevo = Cliente.Crear(tenantId, datos, ahora); }
+        catch (DomainException ex) { return Result.Failure<Cliente?>(VentasErrores.Datos(ex)); }
+
+        var mismo = await db.Clientes
+            .FirstOrDefaultAsync(c => c.TipoDocumento == nuevo.TipoDocumento && c.NumeroDocumento == nuevo.NumeroDocumento, ct);
+        if (mismo is not null)
+        {
+            if (actualizar)
+            {
+                try { mismo.Actualizar(datos, ahora); }
+                catch (DomainException ex) { return Result.Failure<Cliente?>(VentasErrores.Datos(ex)); }
+            }
+            return Result.Success<Cliente?>(mismo);
+        }
+
+        db.Clientes.Add(nuevo);
+        return Result.Success<Cliente?>(nuevo);
+    }
+
+    private static Result<RegistroVentaDto> Falla(AppError error) => Result.Failure<RegistroVentaDto>(error);
+}
+
+/// <summary>Venta lista para guardar (de contado, a crédito o desde una solicitud aprobada).</summary>
+public sealed record VentaAGuardar(
+    TipoVenta Tipo,
+    Guid TenantId,
+    SesionAbiertaDto Sesion,
+    Guid? ClienteId,
+    Guid VendedorId,
+    List<LineaVentaNueva> Lineas,
+    decimal DescuentoGeneral,
+    List<PagoNuevo> Pagos,
+    string? Notas,
+    PlanCreditoCommand? Plan,
+    Guid? SolicitudCreditoId);
+
+/// <summary>Pasos comunes de la venta que usan el registro directo y la aprobación de una solicitud.</summary>
+public sealed class ServicioVentas(
+    IVentasDbContext db,
+    IRegistroCaja caja,
+    IRegistroMovimientos kardex,
+    IRegistroCreditos creditos,
+    IConsecutivos consecutivos,
+    TimeProvider clock)
+{
+    public const string PrefijoVenta = "V-";
+
+    /// <summary>
+    /// Dentro de la transacción del caso de uso: toma el consecutivo, guarda la venta, descuenta el
+    /// stock con el costo congelado, registra el dinero en la caja y, si es a crédito, crea el crédito.
+    /// </summary>
+    public async Task<Result<Guid>> GuardarAsync(VentaAGuardar v, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(v);
+        var ahora = clock.GetUtcNow();
+        var permitirNegativo = await db.Configuraciones
+            .Where(c => c.TenantId == v.TenantId).Select(c => c.PermitirStockNegativo).FirstOrDefaultAsync(ct);
+        var tope = await TopeFacturaElectronicaAsync(v.TenantId, ahora, ct);
+
+        var numero = await consecutivos.SiguienteAsync(TiposConsecutivo.Venta, v.Sesion.SucursalId, PrefijoVenta, ct);
+        Venta venta;
+        try
+        {
+            venta = v.Tipo == TipoVenta.Credito
+                ? Venta.RegistrarCredito(v.TenantId, v.Sesion.SucursalId, numero, v.ClienteId ?? Guid.Empty, v.VendedorId,
+                    v.Sesion.Id, v.Lineas, v.DescuentoGeneral, v.Pagos, tope, v.Notas, ahora)
+                : Venta.RegistrarContado(v.TenantId, v.Sesion.SucursalId, numero, v.ClienteId, v.VendedorId,
+                    v.Sesion.Id, v.Lineas, v.DescuentoGeneral, v.Pagos, tope, v.Notas, ahora);
+        }
+        catch (DomainException ex)
+        {
+            return Result.Failure<Guid>(VentasErrores.Datos(ex));
+        }
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync(ct);
+
+        // RF-VEN-09 / RF-INV-09: el stock sale con el costo congelado de la venta.
+        var salidas = venta.Lineas.Select(l => new SolicitudMovimiento(
+            l.ProductoId, venta.SucursalId, TipoMovimiento.Venta, -l.Cantidad,
+            CostoUnitario: l.CostoUnitario, DocumentoTipo: DocumentosVenta.Venta, DocumentoId: venta.Id)).ToList();
+        var movimientos = await kardex.RegistrarAsync(salidas, permitirNegativo, ct);
+        if (!movimientos.IsSuccess) return Result.Failure<Guid>(movimientos.Error!);
+
+        // RN-08: a la caja entra solo lo efectivamente pagado (en crédito, la cuota inicial).
+        var ingresos = venta.Pagos.Select(p => new SolicitudMovimientoCaja(
+            TipoMovimientoCaja.Venta, p.MetodoPago, p.Valor, DocumentosVenta.Venta, venta.Id,
+            venta.Tipo == TipoVenta.Credito ? $"Cuota inicial de la venta {venta.Numero}" : $"Venta {venta.Numero}")).ToList();
+        var registro = await caja.RegistrarAsync(v.Sesion.Id, ingresos, ct);
+        if (!registro.IsSuccess) return Result.Failure<Guid>(registro.Error!);
+
+        if (v.Tipo == TipoVenta.Credito && v.Plan is { } plan)
+        {
+            var credito = await creditos.CrearAsync(new NuevoCredito(
+                venta.Id, venta.ClienteId!.Value, venta.SucursalId, v.SolicitudCreditoId, venta.Total, venta.CuotaInicial,
+                plan.NumeroCuotas, plan.Frecuencia, plan.FechaPrimerVencimiento, venta.VendedorId), ct);
+            if (!credito.IsSuccess) return Result.Failure<Guid>(credito.Error!);
+        }
+
+        return Result.Success(venta.Id);
+    }
+
+    public async Task<VentaDto> LeerAsync(Guid ventaId, bool verCostos, CancellationToken ct) =>
+        (await LecturaVentas.VentaAsync(db, ventaId, verCostos, ct))!;
+
+    /// <summary>Toma precio, costo y descripción de cada producto. RN-03: sin precio no se vende.</summary>
+    public async Task<Result<List<LineaVentaNueva>>> PrepararLineasAsync(IReadOnlyList<LineaVentaCommand> pedidas, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(pedidas);
+        var productos = await ProductosAsync(pedidas.Select(l => l.ProductoId), ct);
         var lineas = new List<LineaVentaNueva>(pedidas.Count);
         foreach (var pedida in pedidas)
         {
-            if (!productos.TryGetValue(pedida.ProductoId, out var producto))
-                return Result.Failure<List<LineaVentaNueva>>(VentasErrores.ProductoNoEncontrado(pedida.ProductoId));
-            if (producto.Estado == EstadosProducto.Inactivo)
-                return Result.Failure<List<LineaVentaNueva>>(VentasErrores.ProductoInactivo(producto.Referencia));
+            if (Validar(productos, pedida.ProductoId) is { } error) return Result.Failure<List<LineaVentaNueva>>(error);
+            var producto = productos[pedida.ProductoId];
             if (producto.PrecioVenta is not { } precio)
                 return Result.Failure<List<LineaVentaNueva>>(VentasErrores.SinPrecio(producto.Referencia));
 
@@ -147,10 +338,30 @@ public sealed class RegistrarVentaHandler(
         return Result.Success(lineas);
     }
 
+    /// <summary>
+    /// Líneas de una solicitud aprobada: el precio y el descuento son los que se le ofrecieron al
+    /// cliente; el costo es el de hoy (el del momento en que sale el stock).
+    /// </summary>
+    public async Task<Result<List<LineaVentaNueva>>> LineasDelCarritoAsync(CarritoSolicitud carrito, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(carrito);
+        var productos = await ProductosAsync(carrito.Lineas.Select(l => l.ProductoId), ct);
+        var lineas = new List<LineaVentaNueva>(carrito.Lineas.Count);
+        foreach (var l in carrito.Lineas)
+        {
+            if (Validar(productos, l.ProductoId) is { } error) return Result.Failure<List<LineaVentaNueva>>(error);
+            lineas.Add(new LineaVentaNueva(
+                l.ProductoId, l.Referencia, l.Descripcion, l.Cantidad, l.PrecioUnitario, l.Descuento,
+                productos[l.ProductoId].CostoPromedio ?? 0));
+        }
+        return Result.Success(lineas);
+    }
+
     /// <summary>RF-VEN-03: ni cada línea ni la venta completa pueden pasar el % máximo del vendedor.</summary>
-    private async Task<AppError?> ValidarTopeDescuentoAsync(
+    public async Task<AppError?> ValidarTopeDescuentoAsync(
         Guid usuarioId, List<LineaVentaNueva> lineas, decimal descuentoGeneral, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(lineas);
         var tope = await db.Usuarios.Where(u => u.Id == usuarioId).Select(u => u.DescuentoMaximoPct).FirstOrDefaultAsync(ct);
         decimal brutoTotal = 0, descuentoTotal = descuentoGeneral;
         foreach (var linea in lineas)
@@ -163,47 +374,27 @@ public sealed class RegistrarVentaHandler(
         return descuentoTotal > 0 && descuentoTotal * 100 > tope * brutoTotal ? VentasErrores.DescuentoExcedido(tope) : null;
     }
 
+    private Task<Dictionary<Guid, Ventas.Domain.ProductoRef>> ProductosAsync(IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var lista = ids.Distinct().ToList();
+        return db.Productos.Where(p => lista.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+    }
+
+    private static AppError? Validar(Dictionary<Guid, Ventas.Domain.ProductoRef> productos, Guid productoId)
+    {
+        if (!productos.TryGetValue(productoId, out var producto)) return VentasErrores.ProductoNoEncontrado(productoId);
+        return producto.Estado == EstadosProducto.Inactivo ? VentasErrores.ProductoInactivo(producto.Referencia) : null;
+    }
+
     /// <summary>RF-VEN-17: 5 UVT del año de la venta en la zona horaria de la empresa (o del último año cargado).</summary>
     private async Task<decimal?> TopeFacturaElectronicaAsync(Guid tenantId, DateTimeOffset ahora, CancellationToken ct)
     {
         var zona = await db.Empresas.Where(e => e.Id == tenantId).Select(e => e.ZonaHoraria).FirstOrDefaultAsync(ct);
-        var anio = FechaLocal(ahora, zona).Year;
+        var anio = FechaEmpresa.Local(ahora, zona).Year;
         var uvt = await db.ValoresUvt.Where(u => u.Anio <= anio).OrderByDescending(u => u.Anio)
             .Select(u => (decimal?)u.Valor).FirstOrDefaultAsync(ct);
         return uvt * Facturacion.UvtFacturaElectronica;
     }
-
-    private static DateTimeOffset FechaLocal(DateTimeOffset ahora, string? zona)
-    {
-        try { return zona is null ? ahora : TimeZoneInfo.ConvertTime(ahora, TimeZoneInfo.FindSystemTimeZoneById(zona)); }
-        catch (TimeZoneNotFoundException) { return ahora; }
-        catch (InvalidTimeZoneException) { return ahora; }
-    }
-
-    /// <summary>RF-VEN-08: cliente opcional. Con datos nuevos, si el documento ya existe se usa ese cliente.</summary>
-    private async Task<Result<Guid?>> ResolverClienteAsync(Guid tenantId, RegistrarVentaCommand command, DateTimeOffset ahora, CancellationToken ct)
-    {
-        if (command.ClienteId is { } clienteId)
-            return await db.Clientes.AnyAsync(c => c.Id == clienteId, ct)
-                ? Result.Success<Guid?>(clienteId)
-                : Result.Failure<Guid?>(VentasErrores.ClienteNoEncontrado);
-
-        if (command.Cliente is not { } datos) return Result.Success<Guid?>(null);
-
-        Cliente nuevo;
-        try { nuevo = Cliente.Crear(tenantId, datos, ahora); }
-        catch (DomainException ex) { return Result.Failure<Guid?>(VentasErrores.Datos(ex)); }
-
-        var existente = await db.Clientes
-            .Where(c => c.TipoDocumento == nuevo.TipoDocumento && c.NumeroDocumento == nuevo.NumeroDocumento)
-            .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
-        if (existente is not null) return Result.Success(existente);
-
-        db.Clientes.Add(nuevo);
-        return Result.Success<Guid?>(nuevo.Id);
-    }
-
-    private static Result<VentaDto> Falla(AppError error) => Result.Failure<VentaDto>(error);
 }
 
 /// <summary>Detalle de una venta (RF-VEN-10). El vendedor solo ve las suyas; el supervisor, todas.</summary>
@@ -266,13 +457,15 @@ public sealed class ListarVentasHandler(IVentasDbContext db, IUsuarioActual usua
 
 /// <summary>
 /// RF-VEN-12: anula una venta con motivo. Devuelve el stock al kardex y registra la salida del
-/// dinero en la caja donde se cobró (o, si ya se cerró, en la caja abierta de quien anula).
+/// dinero en la caja donde se cobró (o, si ya se cerró, en la caja abierta de quien anula). Una
+/// venta a crédito con abonos no se anula (RN-10).
 /// El número de la venta se conserva (RN-17: sin saltos).
 /// </summary>
 public sealed class AnularVentaHandler(
     IVentasDbContext db,
     IRegistroCaja caja,
     IRegistroMovimientos kardex,
+    IRegistroCreditos creditos,
     IUnidadDeTrabajo unidad,
     IUsuarioActual usuario,
     TimeProvider clock)
@@ -293,6 +486,13 @@ public sealed class AnularVentaHandler(
             catch (DomainException ex) { return Result.Failure<VentaDto>(VentasErrores.Datos(ex)); }
 
             await db.SaveChangesAsync(ct2);
+
+            // RN-10: el crédito se anula con la venta solo si no tiene abonos.
+            if (venta.Tipo == TipoVenta.Credito)
+            {
+                var credito = await creditos.AnularDeVentaAsync(venta.Id, ct2);
+                if (!credito.IsSuccess) return Result.Failure<VentaDto>(credito.Error!);
+            }
 
             var entradas = venta.Lineas.Select(l => new SolicitudMovimiento(
                 l.ProductoId, venta.SucursalId, TipoMovimiento.AnulacionVenta, l.Cantidad,
@@ -365,6 +565,7 @@ internal static class LecturaVentas
                 Cliente = db.Clientes.Where(c => c.Id == x.ClienteId)
                     .Select(c => new ClienteResumenDto(c.Id, c.TipoDocumento, c.NumeroDocumento, c.Nombre, c.Telefono))
                     .FirstOrDefault(),
+                CreditoId = db.Creditos.Where(c => c.VentaId == x.Id).Select(c => (Guid?)c.Id).FirstOrDefault(),
             })
             .FirstAsync(ct);
 
@@ -377,6 +578,7 @@ internal static class LecturaVentas
             [.. v.Lineas.OrderBy(l => l.Id).Select(l => new VentaLineaDto(
                 l.Id, l.ProductoId, l.Referencia, l.Descripcion, l.Cantidad, l.PrecioUnitario, l.Descuento, l.Subtotal,
                 verCostos ? l.CostoUnitario : null))],
-            [.. v.Pagos.OrderBy(p => p.Id).Select(p => new VentaPagoDto(p.MetodoPago, p.Valor, p.Referencia))]);
+            [.. v.Pagos.OrderBy(p => p.Id).Select(p => new VentaPagoDto(p.MetodoPago, p.Valor, p.Referencia))],
+            nombres.CreditoId);
     }
 }

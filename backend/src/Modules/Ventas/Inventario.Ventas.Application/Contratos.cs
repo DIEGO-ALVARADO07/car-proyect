@@ -10,6 +10,7 @@ public interface IVentasDbContext
 {
     DbSet<Venta> Ventas { get; }
     DbSet<Cliente> Clientes { get; }
+    DbSet<SolicitudCredito> SolicitudesCredito { get; }
 
     IQueryable<ProductoRef> Productos { get; }
     IQueryable<UsuarioRef> Usuarios { get; }
@@ -17,9 +18,13 @@ public interface IVentasDbContext
     IQueryable<EmpresaRef> Empresas { get; }
     IQueryable<ConfiguracionRef> Configuraciones { get; }
     IQueryable<ValorUvtRef> ValoresUvt { get; }
+    IQueryable<CreditoRef> Creditos { get; }
 
     /// <summary>Bloquea la fila de la venta hasta el final de la transacción.</summary>
     Task BloquearVentaAsync(Guid ventaId, CancellationToken ct);
+
+    /// <summary>Bloquea la fila de la solicitud: dos aprobaciones simultáneas no crean dos ventas.</summary>
+    Task BloquearSolicitudAsync(Guid solicitudId, CancellationToken ct);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
@@ -38,6 +43,7 @@ public sealed record ClienteDto(
     bool AutorizaWhatsapp,
     DateTimeOffset? FechaAutorizacion,
     bool CreditoHabilitado,
+    DateTimeOffset? CreditoHabilitadoEn,
     decimal CupoCredito,
     string? Notas,
     DateTimeOffset CreadoEn);
@@ -84,7 +90,38 @@ public sealed record VentaDto(
     DateTimeOffset? AnuladaEn,
     string? Notas,
     List<VentaLineaDto> Lineas,
-    List<VentaPagoDto> Pagos);
+    List<VentaPagoDto> Pagos,
+    Guid? CreditoId);
+
+/// <summary>RF-CAR-15: el primer crédito de un cliente esperando la decisión del Dueño.</summary>
+public sealed record SolicitudCreditoDto(
+    Guid Id,
+    Guid SucursalId,
+    ClienteResumenDto Cliente,
+    Guid SolicitadoPor,
+    string SolicitadoPorNombre,
+    decimal Total,
+    decimal CuotaInicial,
+    int NumeroCuotas,
+    FrecuenciaCuotas Frecuencia,
+    DateOnly FechaPrimerVencimiento,
+    EstadoSolicitudCredito Estado,
+    DateTimeOffset CreadoEn,
+    DateTimeOffset ExpiraEn,
+    Guid? ResueltoPor,
+    DateTimeOffset? ResueltoEn,
+    string? MotivoRechazo,
+    Guid? VentaId,
+    List<LineaCarrito> Lineas,
+    decimal DescuentoGeneral,
+    List<PagoCarrito> Pagos,
+    string? Notas);
+
+/// <summary>
+/// Lo que deja registrar una venta: la venta, o (crédito de un cliente sin crédito habilitado) la
+/// solicitud que espera la aprobación del Dueño.
+/// </summary>
+public sealed record RegistroVentaDto(VentaDto? Venta, SolicitudCreditoDto? Solicitud);
 
 public sealed record VentaResumenDto(
     Guid Id,
@@ -116,9 +153,48 @@ public static class VentasErrores
     public static readonly AppError YaAnulada =
         AppError.Conflict("venta.anulada", "La venta ya está anulada.");
 
-    public static readonly AppError CreditoNoDisponible =
-        AppError.Validation("venta.credito_no_disponible",
-            "La venta a crédito llega con el módulo de Cartera; por ahora registre la venta de contado.");
+    public static readonly AppError CreditoSinCliente =
+        AppError.Validation("venta.credito_sin_cliente", "La venta a crédito necesita un cliente identificado (RN-07).");
+
+    public static readonly AppError CreditoSinPlan =
+        AppError.Validation("venta.credito_sin_plan", "La venta a crédito necesita el número de cuotas, la frecuencia y el primer vencimiento.");
+
+    /// <summary>Ley 1581 de 2012.</summary>
+    public static readonly AppError CreditoSinAutorizacion =
+        AppError.Validation("credito.sin_autorizacion_datos",
+            "Para darle crédito, el cliente debe autorizar el tratamiento de sus datos personales.");
+
+    /// <summary>RF-CAR-18.</summary>
+    public static readonly AppError ClienteEnMora =
+        AppError.Conflict("credito.cliente_en_mora",
+            "El cliente tiene cuotas vencidas: solo el Dueño puede autorizarle un crédito nuevo.");
+
+    public static readonly AppError SolicitudPendiente =
+        AppError.Conflict("solicitud.pendiente", "El cliente ya tiene una solicitud de crédito esperando la decisión del Dueño.");
+
+    public static readonly AppError SolicitudNoEncontrada =
+        AppError.NotFound("solicitud.no_encontrada", "La solicitud de crédito no existe.");
+
+    public static readonly AppError SolicitudVencida =
+        AppError.Conflict("solicitud.vencida", "La solicitud venció sin respuesta: el vendedor debe crear una nueva.");
+
+    public static readonly AppError SolicitudResuelta =
+        AppError.Conflict("solicitud.resuelta", "La solicitud ya fue aprobada, rechazada o cancelada.");
+
+    public static readonly AppError SinPermisoSolicitud =
+        AppError.Forbidden("solicitud.sin_permiso", "Solo quien hizo la solicitud o el Dueño pueden cancelarla.");
+
+    public static readonly AppError SinPermisoHabilitar =
+        AppError.Forbidden("cliente.sin_permiso_credito", "Solo el Dueño habilita o deshabilita el crédito de un cliente.");
+
+    public static readonly AppError SinCajaParaAprobar =
+        AppError.Conflict("caja.sin_sesion",
+            "Ni el vendedor que pidió el crédito ni usted tienen caja abierta: abra una para registrar la venta.");
+
+    /// <summary>RF-CAR-04 / 17.</summary>
+    public static AppError CupoExcedido(decimal disponible) =>
+        AppError.Conflict("credito.cupo_excedido",
+            $"El crédito supera el cupo disponible del cliente ({disponible:N2}); solo el Dueño puede autorizarlo.");
 
     public static readonly AppError SinLineas =
         AppError.Validation("venta.sin_lineas", "La venta necesita al menos un producto.");

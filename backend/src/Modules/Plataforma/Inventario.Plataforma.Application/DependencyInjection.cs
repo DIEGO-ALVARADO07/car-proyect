@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<CambiarConfiguracionEmpresaHandler>();
         services.AddScoped<ListarValoresUvtHandler>();
         services.AddScoped<GuardarValorUvtHandler>();
+        services.AddScoped<ListarTasasUsuraHandler>();
+        services.AddScoped<GuardarTasaUsuraHandler>();
         services.AddScoped<DefinirDescuentoMaximoHandler>();
         return services;
     }

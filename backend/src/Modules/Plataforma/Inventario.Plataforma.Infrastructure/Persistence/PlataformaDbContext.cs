@@ -28,6 +28,7 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
     public DbSet<ValorUvt> ValoresUvt => Set<ValorUvt>();
     public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa => Set<ConfiguracionEmpresa>();
     public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
+    public DbSet<TasaUsura> TasasUsura => Set<TasaUsura>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

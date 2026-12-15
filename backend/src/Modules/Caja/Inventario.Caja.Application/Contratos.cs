@@ -49,6 +49,9 @@ public interface IRegistroCaja
     /// <summary>La sesión abierta del usuario de la petición, o null si no tiene caja abierta.</summary>
     Task<SesionAbiertaDto?> SesionAbiertaDelUsuarioAsync(CancellationToken ct);
 
+    /// <summary>La sesión abierta de otro usuario (ej. el vendedor de una solicitud aprobada), o null.</summary>
+    Task<SesionAbiertaDto?> SesionAbiertaDeUsuarioAsync(Guid usuarioId, CancellationToken ct);
+
     /// <summary>La sesión indicada si sigue abierta, o null.</summary>
     Task<SesionAbiertaDto?> SesionAbiertaAsync(Guid sesionId, CancellationToken ct);
 

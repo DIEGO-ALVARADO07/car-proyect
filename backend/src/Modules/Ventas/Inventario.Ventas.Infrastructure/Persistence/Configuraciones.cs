@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Inventario.Ventas.Infrastructure.Persistence;
 
 // Las llaves foráneas a tenants y a sesiones_caja, la RLS y los permisos (la venta no se borra)
-// se crean a mano en la migración Inicial.
+// se crean a mano en las migraciones (Inicial y CreditoYSolicitudes).
 
 internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
 {
@@ -30,6 +30,8 @@ internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
         builder.Property(c => c.Ciudad).HasMaxLength(Cliente.MaxCiudad);
         builder.Property(c => c.CupoCredito).HasPrecision(14, 2);
         builder.Property(c => c.Notas).HasMaxLength(Cliente.MaxNotas);
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(c => c.CreditoHabilitadoPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_clientes_usuarios_credito_habilitado_por");
 
         builder.HasIndex(c => new { c.TenantId, c.TipoDocumento, c.NumeroDocumento }).IsUnique();
         builder.HasIndex(c => new { c.TenantId, c.Nombre });
@@ -63,6 +65,7 @@ internal sealed class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.Property(v => v.NumeroFacturaExterna).HasMaxLength(Venta.MaxNumeroFactura);
         builder.Property(v => v.Notas).HasMaxLength(Venta.MaxNotas);
         builder.Ignore(v => v.Margen);
+        builder.Ignore(v => v.CuotaInicial);
 
         builder.HasMany(v => v.Lineas).WithOne().HasForeignKey(l => l.VentaId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(v => v.Lineas).HasField("_lineas").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -130,6 +133,45 @@ internal sealed class VentaPagoConfiguration : IEntityTypeConfiguration<VentaPag
     }
 }
 
+internal sealed class SolicitudCreditoConfiguration : IEntityTypeConfiguration<SolicitudCredito>
+{
+    public void Configure(EntityTypeBuilder<SolicitudCredito> builder)
+    {
+        builder.ToTable("solicitudes_credito", t =>
+        {
+            // "vencida" se guarda solo cuando se libera al cliente para una nueva solicitud.
+            t.HasCheckConstraint("ck_solicitudes_credito_estado", "estado IN ('pendiente','aprobada','rechazada','vencida','cancelada')");
+            t.HasCheckConstraint("ck_solicitudes_credito_frecuencia", "frecuencia IN ('unica','semanal','quincenal','mensual')");
+            t.HasCheckConstraint("ck_solicitudes_credito_valores", "cuota_inicial >= 0 AND cuota_inicial < total");
+            t.HasCheckConstraint("ck_solicitudes_credito_aprobada", "estado <> 'aprobada' OR venta_id IS NOT NULL");
+            t.HasCheckConstraint("ck_solicitudes_credito_rechazada", "estado <> 'rechazada' OR motivo_rechazo IS NOT NULL");
+        });
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.Carrito).ComoJsonb().IsRequired();
+        builder.Property(s => s.Total).HasPrecision(14, 2);
+        builder.Property(s => s.CuotaInicial).HasPrecision(14, 2);
+        builder.Property(s => s.Frecuencia).ComoTexto(15);
+        builder.Property(s => s.Estado).ComoTexto(15);
+        builder.Property(s => s.MotivoRechazo).HasMaxLength(SolicitudCredito.MaxMotivo);
+
+        builder.HasOne<Cliente>().WithMany().HasForeignKey(s => s.ClienteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Venta>().WithOne().HasForeignKey<SolicitudCredito>(s => s.VentaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SucursalRef>().WithMany().HasForeignKey(s => s.SucursalId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_solicitudes_credito_sucursales_sucursal_id");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(s => s.SolicitadoPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_solicitudes_credito_usuarios_solicitado_por");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(s => s.ResueltoPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_solicitudes_credito_usuarios_resuelto_por");
+
+        builder.HasIndex(s => s.VentaId).IsUnique();
+        builder.HasIndex(s => new { s.TenantId, s.Estado, s.CreadoEn }).HasDatabaseName("ix_solicitudes_pendientes");
+        // Una sola solicitud pendiente por cliente.
+        builder.HasIndex(s => s.ClienteId).IsUnique().HasFilter("estado = 'pendiente'")
+            .HasDatabaseName("ux_solicitudes_credito_pendiente_por_cliente");
+    }
+}
+
 // ---------- Tablas de otros módulos, leídas aquí sin crearlas ni migrarlas ----------
 
 internal sealed class ProductoRefConfiguration : IEntityTypeConfiguration<ProductoRef>
@@ -194,5 +236,15 @@ internal sealed class ValorUvtRefConfiguration : IEntityTypeConfiguration<ValorU
         builder.ToTable("valores_uvt", t => t.ExcludeFromMigrations());
         builder.HasKey(u => u.Anio);
         builder.Property(u => u.Valor).HasPrecision(14, 2);
+    }
+}
+
+internal sealed class CreditoRefConfiguration : IEntityTypeConfiguration<CreditoRef>
+{
+    public void Configure(EntityTypeBuilder<CreditoRef> builder)
+    {
+        // La crea la Cartera, que migra después de Ventas: aquí solo se consulta.
+        builder.ToTable("creditos", t => t.ExcludeFromMigrations());
+        builder.HasKey(c => c.Id);
     }
 }

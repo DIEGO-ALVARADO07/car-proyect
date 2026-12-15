@@ -1,20 +1,19 @@
 erDiagram
     politicas_credito {
-        uuid id PK
-        uuid tenant_id FK, UK
+        uuid tenant_id PK, FK
         boolean requiere_aprobacion_primer_credito
         boolean bloquear_si_mora
-        smallint horas_validez_solicitud
+        integer horas_validez_solicitud
         varchar tipo_interes
         numeric tasa_interes_mensual_pct
         varchar recargo_mora_tipo
         numeric recargo_mora_valor
         varchar recargo_mora_periodicidad
-        smallint dias_gracia
+        integer dias_gracia
         boolean recordatorio_whatsapp_activo
-        smallint dias_recordatorio_previo
+        integer dias_recordatorio_previo
         boolean recordar_dia_vencimiento
-        smallint recordar_mora_cada_dias
+        integer recordar_mora_cada_dias
         uuid actualizado_por FK
         timestamptz actualizado_en
     }
@@ -27,7 +26,7 @@ erDiagram
         jsonb carrito
         numeric total
         numeric cuota_inicial
-        smallint numero_cuotas
+        integer numero_cuotas
         varchar frecuencia
         date fecha_primer_vencimiento
         varchar estado
@@ -52,24 +51,25 @@ erDiagram
         numeric tasa_efectiva_anual_pct
         varchar recargo_mora_tipo
         numeric recargo_mora_valor
-        smallint dias_gracia
+        varchar recargo_mora_periodicidad
+        integer dias_gracia
         numeric interes_total
         numeric recargos_total
         numeric saldo
-        smallint numero_cuotas
+        integer numero_cuotas
         varchar frecuencia
         date fecha_inicio
         date fecha_vencimiento_final
         varchar estado
         uuid responsable_id FK
-        text notas
         timestamptz creado_en
+        timestamptz anulado_en
     }
     credito_cuotas {
         uuid id PK
         uuid tenant_id FK
         uuid credito_id FK
-        smallint numero
+        integer numero
         date fecha_vencimiento
         numeric valor_capital
         numeric valor_interes
@@ -95,6 +95,7 @@ erDiagram
         uuid id PK
         uuid tenant_id FK
         uuid credito_id FK
+        uuid sucursal_id FK
         varchar numero
         timestamptz fecha
         numeric valor
@@ -142,14 +143,16 @@ erDiagram
     clientes ||--o{ creditos : "cliente_id"
     sucursales ||--o{ creditos : "sucursal_id"
     solicitudes_credito |o--o| creditos : "solicitud_credito_id"
-    usuarios |o--o{ creditos : "responsable_id"
+    usuarios ||--o{ creditos : "responsable_id"
     creditos ||--o{ credito_cuotas : "credito_id"
     creditos ||--o{ cargos_credito : "credito_id"
     credito_cuotas |o--o{ cargos_credito : "cuota_id"
     usuarios |o--o{ cargos_credito : "usuario_id"
     usuarios |o--o{ cargos_credito : "condonado_por"
     creditos ||--o{ abonos : "credito_id"
-    sesiones_caja |o--o{ abonos : "sesion_caja_id"
+    sesiones_caja ||--o{ abonos : "sesion_caja_id"
+    sucursales ||--o{ abonos : "sucursal_id"
     usuarios ||--o{ abonos : "registrado_por"
     creditos ||--o{ gestiones_cobro : "credito_id"
     usuarios |o--o{ gestiones_cobro : "usuario_id"
+    usuarios |o--o{ politicas_credito : "actualizado_por"

@@ -43,9 +43,11 @@ public sealed partial class Cliente : Entity, ITenantEntity
     public string? Direccion { get; private set; }
     public string? Ciudad { get; private set; }
 
-    /// <summary>Cupo y habilitación de crédito: los administra la Cartera (RF-CAR-17/19).</summary>
+    /// <summary>Cupo (0 = sin tope) y habilitación de crédito (RF-CAR-17/19).</summary>
     public decimal CupoCredito { get; private set; }
     public bool CreditoHabilitado { get; private set; }
+    public Guid? CreditoHabilitadoPor { get; private set; }
+    public DateTimeOffset? CreditoHabilitadoEn { get; private set; }
 
     /// <summary>Autorización de tratamiento de datos (Ley 1581 de 2012).</summary>
     public bool AutorizaDatos { get; private set; }
@@ -69,6 +71,38 @@ public sealed partial class Cliente : Entity, ITenantEntity
     }
 
     public void Actualizar(DatosCliente datos, DateTimeOffset ahora) => Aplicar(datos, ahora);
+
+    /// <summary>
+    /// RN-18 / RF-CAR-16 / 19: el Dueño aprueba el primer crédito (o lo habilita desde la ficha); desde
+    /// ahí cualquier vendedor le vende a crédito sin pedir permiso.
+    /// </summary>
+    public void HabilitarCredito(Guid usuarioId, DateTimeOffset ahora)
+    {
+        if (CreditoHabilitado) return;
+        CreditoHabilitado = true;
+        CreditoHabilitadoPor = usuarioId;
+        CreditoHabilitadoEn = ahora;
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>RF-CAR-19: el siguiente crédito vuelve a necesitar aprobación del Dueño.</summary>
+    public void DeshabilitarCredito(DateTimeOffset ahora)
+    {
+        if (!CreditoHabilitado) return;
+        CreditoHabilitado = false;
+        CreditoHabilitadoPor = null;
+        CreditoHabilitadoEn = null;
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>RF-CAR-19: cupo de crédito del cliente (0 = sin tope).</summary>
+    public void DefinirCupo(decimal cupo, DateTimeOffset ahora)
+    {
+        if (cupo < 0) throw new DomainException("El cupo de crédito no puede ser negativo.");
+        if (decimal.Round(cupo, 2) != cupo) throw new DomainException("El cupo de crédito admite máximo 2 decimales.");
+        CupoCredito = cupo;
+        ActualizadoEn = ahora;
+    }
 
     private void Aplicar(DatosCliente datos, DateTimeOffset ahora)
     {

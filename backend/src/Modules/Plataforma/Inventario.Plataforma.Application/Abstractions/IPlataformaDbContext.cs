@@ -21,6 +21,7 @@ public interface IPlataformaDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<ValorUvt> ValoresUvt { get; }
     DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; }
+    DbSet<TasaUsura> TasasUsura { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

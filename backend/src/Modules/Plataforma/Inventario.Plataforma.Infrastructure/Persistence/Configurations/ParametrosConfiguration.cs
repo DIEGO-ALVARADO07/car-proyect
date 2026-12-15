@@ -28,6 +28,24 @@ internal sealed class ValorUvtConfiguration : IEntityTypeConfiguration<ValorUvt>
     }
 }
 
+internal sealed class TasaUsuraConfiguration : IEntityTypeConfiguration<TasaUsura>
+{
+    public void Configure(EntityTypeBuilder<TasaUsura> builder)
+    {
+        builder.ToTable("tasas_usura", t =>
+        {
+            t.HasCheckConstraint("ck_tasas_usura_vigencia", "vigencia_hasta >= vigencia_desde");
+            t.HasCheckConstraint("ck_tasas_usura_tasa", "tasa_efectiva_anual_pct > 0");
+        });
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Modalidad).HasMaxLength(40).IsRequired();
+        builder.Property(t => t.TasaEfectivaAnualPct).HasPrecision(6, 3);
+        builder.Property(t => t.Fuente).HasMaxLength(TasaUsura.MaxFuente);
+        builder.HasIndex(t => new { t.Modalidad, t.VigenciaDesde }).IsUnique();
+    }
+}
+
 internal sealed class ConfiguracionEmpresaConfiguration : IEntityTypeConfiguration<ConfiguracionEmpresa>
 {
     public void Configure(EntityTypeBuilder<ConfiguracionEmpresa> builder)

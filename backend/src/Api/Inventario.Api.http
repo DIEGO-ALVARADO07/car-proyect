@@ -331,3 +331,76 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### UVT por año (Super Admin)
 GET {{Api}}/api/v1/admin/uvt
 Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Tasa de usura del periodo (Super Admin, efectivo anual; tome el valor de la Superfinanciera)
+PUT {{Api}}/api/v1/admin/tasas-usura/2026-12-01
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "vigenciaHasta": "2026-12-31", "tasaEfectivaAnualPct": 25.5, "fuente": "Resolución Superfinanciera" }
+
+### Política de crédito (Dueño): 1,5 % mensual sobre saldo; no puede pasar la usura vigente
+PUT {{Api}}/api/v1/cartera/politica
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "requiereAprobacionPrimerCredito": true, "bloquearSiMora": true, "horasValidezSolicitud": 24,
+  "tipoInteres": "simple_sobre_saldo", "tasaInteresMensualPct": 1.5,
+  "recargoMoraTipo": "ninguno", "recargoMoraValor": 0, "recargoMoraPeriodicidad": "unico", "diasGracia": 0,
+  "recordatorioWhatsappActivo": false, "diasRecordatorioPrevio": 2, "recordarDiaVencimiento": true, "recordarMoraCadaDias": 7
+}
+
+### Plan de cuotas antes de vender (capital = total − cuota inicial)
+POST {{Api}}/api/v1/cartera/simulacion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "capital": 80000, "numeroCuotas": 3, "frecuencia": "mensual", "fechaPrimerVencimiento": "2027-01-15" }
+
+### Venta a crédito: 201 = venta registrada; 202 = solicitud al Dueño (primer crédito del cliente)
+# @name ventaCredito
+POST {{Api}}/api/v1/ventas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipo": "credito",
+  "cliente": { "tipoDocumento": "cc", "numeroDocumento": "1.098.765", "nombre": "Carlos Pérez", "telefono": "3001234567", "autorizaDatos": true },
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 1 } ],
+  "pagos": [ { "metodoPago": "efectivo", "valor": 20000 } ],
+  "credito": { "numeroCuotas": 3, "frecuencia": "mensual", "fechaPrimerVencimiento": "2027-01-15" }
+}
+
+### Solicitudes de crédito pendientes (el Dueño las aprueba o rechaza)
+GET {{Api}}/api/v1/solicitudes-credito?estado=pendiente
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cartera: primero los de más mora (filtros: estado, clienteId, responsableId, moraMinima, moraMaxima)
+GET {{Api}}/api/v1/cartera/creditos?estado=vencido
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Abono: se aplica a la cuota más antigua y entra a la caja abierta
+POST {{Api}}/api/v1/cartera/creditos/{{ventaCredito.response.body.$.creditoId}}/abonos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "valor": 30000, "metodoPago": "nequi", "referencia": "NQ-123" }
+
+### Gestión de cobro con promesa de pago
+POST {{Api}}/api/v1/cartera/creditos/{{ventaCredito.response.body.$.creditoId}}/gestiones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "canal": "llamada", "resultado": "promesa_pago", "fechaPromesaPago": "2027-01-20", "valorPromesa": 30000, "nota": "Paga el lunes" }
+
+### Ficha del cliente: créditos, cuotas, abonos, gestiones y saldo total
+GET {{Api}}/api/v1/cartera/clientes/{{ventaCredito.response.body.$.cliente.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cupo y habilitación de crédito del cliente (0 = sin tope)
+PUT {{Api}}/api/v1/clientes/{{ventaCredito.response.body.$.cliente.id}}/credito
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "creditoHabilitado": true, "cupoCredito": 500000 }

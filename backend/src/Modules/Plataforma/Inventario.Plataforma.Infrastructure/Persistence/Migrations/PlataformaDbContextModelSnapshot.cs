@@ -174,6 +174,55 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.TasaUsura", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Fuente")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("fuente");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("modalidad");
+
+                    b.Property<decimal>("TasaEfectivaAnualPct")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("tasa_efectiva_anual_pct");
+
+                    b.Property<DateOnly>("VigenciaDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_desde");
+
+                    b.Property<DateOnly>("VigenciaHasta")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_hasta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tasas_usura");
+
+                    b.HasIndex("Modalidad", "VigenciaDesde")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tasas_usura_modalidad_vigencia_desde");
+
+                    b.ToTable("tasas_usura", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tasas_usura_tasa", "tasa_efectiva_anual_pct > 0");
+
+                            t.HasCheckConstraint("ck_tasas_usura_vigencia", "vigencia_hasta >= vigencia_desde");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ValorUvt", b =>
                 {
                     b.Property<int>("Anio")

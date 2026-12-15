@@ -56,7 +56,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `configuraciones_empresa` | Reglas que decide el Dueño (permitir stock negativo). Tabla aparte porque `tenants` solo la modifica el Super Admin. |
 | `valores_uvt` | UVT de cada año; marca las ventas de 5 UVT o más como "requiere factura electrónica". |
 | `festivos` | Catálogo global de festivos (lo carga el Super Admin). Evita recordatorios de cobro en festivos. |
-| `tasas_usura` | Tope legal mensual certificado por la Superfinanciera. Se usa para validar las tasas de interés de cada empresa. |
+| `tasas_usura` | Tope legal (efectivo anual) que certifica la Superfinanciera para cada periodo; lo carga el Super Admin y los periodos no se cruzan. Ninguna política ni crédito puede superar la tasa vigente. |
 
 ### 3.2 Catálogo
 ![Catálogo](database/diagramas/02_catalogo.png)
@@ -125,13 +125,13 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 
 | Tabla | Propósito |
 |---|---|
-| `politicas_credito` | Una por empresa: aprobación del primer crédito, bloqueo por mora, tipo y tasa de interés, recargo por mora, días de gracia y recordatorios. La define el Dueño. |
-| `solicitudes_credito` | Primer crédito de un cliente pendiente de aprobación: guarda el carrito y el plan; al aprobarse genera la venta (1 a 1). |
-| `creditos` | Uno por venta a crédito (1 a 1 con `ventas`): valor, cuota inicial, **copia de las condiciones** (tasa, recargo, gracia), intereses y recargos totales, saldo, estado y responsable. |
-| `credito_cuotas` | Plan de pagos con capital, interés y recargos por cuota. |
+| `politicas_credito` | Una por empresa (llave = `tenant_id`; sin fila valen los valores por defecto): aprobación del primer crédito, bloqueo por mora, horas de validez de la solicitud, tipo y tasa de interés, recargo por mora, días de gracia y recordatorios. La define el Dueño. |
+| `solicitudes_credito` | Primer crédito de un cliente pendiente de aprobación: guarda el carrito (jsonb, con los precios ofrecidos y la cuota inicial) y el plan; al aprobarse genera la venta (1 a 1). Una sola pendiente por cliente; vence a las N horas de la política. Pertenece al módulo Ventas. |
+| `creditos` | Uno por venta a crédito (1 a 1 con `ventas`): valor, cuota inicial, **copia de las condiciones** (tipo y tasa de interés, tasa efectiva anual real del plan, recargo, gracia), intereses y recargos totales, saldo, estado y responsable. Se guardan `al_dia`, `pagado` y `anulado`; *vencido* se calcula con la fecha de hoy. |
+| `credito_cuotas` | Plan de pagos con capital, interés, recargos y lo pagado por cuota. *Vencida* se calcula con la fecha de hoy. |
 | `cargos_credito` | Recargos por mora aplicados (automáticos o manuales), con opción de condonar. |
-| `abonos` | Pagos registrados; si son en efectivo quedan ligados a la sesión de caja. |
-| `gestiones_cobro` | Bitácora de seguimiento: canal, resultado y promesa de pago. `automatica` marca los recordatorios enviados por el sistema. |
+| `abonos` | Pagos registrados con número consecutivo por sucursal (A-000001); quedan ligados a la sesión de caja de quien los recibe (todos los métodos). |
+| `gestiones_cobro` | Bitácora de seguimiento (no se edita ni se borra): canal, resultado y promesa de pago. `automatica` marca los recordatorios enviados por el sistema. |
 
 La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio informativo al cliente y se enlaza 1 a 1 con su gestión de cobro automática.
 

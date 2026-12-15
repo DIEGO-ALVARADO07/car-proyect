@@ -87,6 +87,50 @@ public sealed class Venta : Entity, ITenantEntity
         IReadOnlyList<LineaVentaNueva> lineas, decimal descuentoGeneral, IReadOnlyList<PagoNuevo> pagos,
         decimal? topeFacturaElectronica, string? notas, DateTimeOffset ahora)
     {
+        var venta = Registrar(TipoVenta.Contado, tenantId, sucursalId, numero, clienteId, vendedorId, sesionCajaId,
+            lineas, descuentoGeneral, pagos, topeFacturaElectronica, notas, ahora);
+        var pagado = venta._pagos.Sum(p => p.Valor);
+        if (pagado != venta.Total)
+            throw new DomainException($"Los pagos ({pagado:N2}) deben sumar el total de la venta ({venta.Total:N2}).");
+        return venta;
+    }
+
+    /// <summary>
+    /// RF-VEN-07 / RN-07: venta a crédito. Necesita cliente; los pagos son la cuota inicial (puede
+    /// ser cero) y deben dejar algo por financiar. Cuenta como venta del día (RN-08); a la caja
+    /// entra solo la cuota inicial.
+    /// </summary>
+    public static Venta RegistrarCredito(
+        Guid tenantId, Guid sucursalId, string numero, Guid clienteId, Guid vendedorId, Guid sesionCajaId,
+        IReadOnlyList<LineaVentaNueva> lineas, decimal descuentoGeneral, IReadOnlyList<PagoNuevo> cuotaInicial,
+        decimal? topeFacturaElectronica, string? notas, DateTimeOffset ahora)
+    {
+        if (clienteId == Guid.Empty) throw new DomainException("La venta a crédito necesita un cliente identificado.");
+        var venta = Registrar(TipoVenta.Credito, tenantId, sucursalId, numero, clienteId, vendedorId, sesionCajaId,
+            lineas, descuentoGeneral, cuotaInicial, topeFacturaElectronica, notas, ahora);
+        if (venta.CuotaInicial >= venta.Total)
+            throw new DomainException($"La cuota inicial ({venta.CuotaInicial:N2}) debe ser menor que el total ({venta.Total:N2}).");
+        return venta;
+    }
+
+    /// <summary>Total que tendría la venta (para armar el plan de crédito antes de registrarla).</summary>
+    public static decimal CalcularTotal(IReadOnlyList<LineaVentaNueva> lineas, decimal descuentoGeneral)
+    {
+        ArgumentNullException.ThrowIfNull(lineas);
+        if (lineas.Count == 0) throw new DomainException("La venta necesita al menos un producto.");
+        var netos = lineas.Select(l => ValidarLinea(l) - l.Descuento).ToArray();
+        var reparto = RepartirDescuento(descuentoGeneral, netos);
+        return netos.Sum() - reparto.Sum();
+    }
+
+    /// <summary>Lo que el cliente pagó al momento de la venta (en crédito, la cuota inicial).</summary>
+    public decimal CuotaInicial => _pagos.Sum(p => p.Valor);
+
+    private static Venta Registrar(
+        TipoVenta tipo, Guid tenantId, Guid sucursalId, string numero, Guid? clienteId, Guid vendedorId, Guid sesionCajaId,
+        IReadOnlyList<LineaVentaNueva> lineas, decimal descuentoGeneral, IReadOnlyList<PagoNuevo> pagos,
+        decimal? topeFacturaElectronica, string? notas, DateTimeOffset ahora)
+    {
         ArgumentNullException.ThrowIfNull(lineas);
         ArgumentNullException.ThrowIfNull(pagos);
         if (tenantId == Guid.Empty || sucursalId == Guid.Empty || vendedorId == Guid.Empty || sesionCajaId == Guid.Empty)
@@ -100,7 +144,7 @@ public sealed class Venta : Entity, ITenantEntity
             SucursalId = sucursalId,
             Numero = Texto.Obligatorio(numero, 20, "El número de la venta"),
             Fecha = ahora,
-            Tipo = TipoVenta.Contado,
+            Tipo = tipo,
             ClienteId = clienteId,
             VendedorId = vendedorId,
             SesionCajaId = sesionCajaId,
@@ -123,10 +167,6 @@ public sealed class Venta : Entity, ITenantEntity
         venta.RequiereFacturaElectronica = topeFacturaElectronica is { } tope && venta.Total >= tope;
 
         foreach (var pago in pagos) venta._pagos.Add(new VentaPago(venta, pago));
-        var pagado = venta._pagos.Sum(p => p.Valor);
-        if (pagado != venta.Total)
-            throw new DomainException($"Los pagos ({pagado:N2}) deben sumar el total de la venta ({venta.Total:N2}).");
-
         return venta;
     }
 

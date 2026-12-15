@@ -136,6 +136,7 @@ erDiagram
         date vigencia_hasta
         numeric tasa_efectiva_anual_pct
         varchar fuente
+        timestamptz actualizado_en
     }
     planes ||--o{ tenants : "plan_id"
     plantillas_industria ||--o{ tenants : "plantilla_industria_id"

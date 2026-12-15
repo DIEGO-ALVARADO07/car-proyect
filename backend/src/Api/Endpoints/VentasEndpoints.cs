@@ -32,7 +32,11 @@ internal static class VentasEndpoints
             Direccion, Ciudad, AutorizaDatos, AutorizaWhatsapp, Notas);
     }
 
-    /// <param name="Tipo">contado (crédito llega con la Cartera). Por defecto contado.</param>
+    public sealed record CreditoRequest(int NumeroCuotas, FrecuenciaCuotas? Frecuencia, DateOnly FechaPrimerVencimiento);
+
+    /// <param name="Tipo">contado (por defecto) o credito.</param>
+    /// <param name="Pagos">Contado: los pagos. Crédito: la cuota inicial (opcional).</param>
+    /// <param name="Credito">Solo en crédito: número de cuotas, frecuencia y primer vencimiento (RF-CAR-01).</param>
     public sealed record VentaRequest(
         TipoVenta? Tipo,
         Guid? ClienteId,
@@ -40,7 +44,12 @@ internal static class VentasEndpoints
         List<LineaRequest>? Lineas,
         decimal? DescuentoGeneral,
         List<PagoRequest>? Pagos,
-        string? Notas);
+        string? Notas,
+        CreditoRequest? Credito);
+
+    public sealed record CreditoClienteRequest(bool? CreditoHabilitado, decimal? CupoCredito);
+
+    public sealed record RechazoRequest(string? Motivo);
 
     public sealed record AnularRequest(string? Motivo);
 
@@ -57,13 +66,16 @@ internal static class VentasEndpoints
                     [.. (r.Lineas ?? []).Select(l => new LineaVentaCommand(l.ProductoId, l.Cantidad, l.Descuento))],
                     r.DescuentoGeneral,
                     [.. (r.Pagos ?? []).Select(p => new PagoVentaCommand(p.MetodoPago, p.Valor, p.Referencia))],
-                    r.Notas, user.TienePermiso(Permisos.VentasDescuentoLibre), VerCostos(user)), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/ventas/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                    r.Notas, user.TienePermiso(Permisos.VentasDescuentoLibre), VerCostos(user),
+                    r.Credito is { } c ? new PlanCreditoCommand(c.NumeroCuotas, c.Frecuencia ?? FrecuenciaCuotas.Mensual, c.FechaPrimerVencimiento) : null,
+                    user.TienePermiso(Permisos.CarteraAprobar)), ct);
+                if (!result.IsSuccess) return result.Error!.ToProblem();
+                return result.Value.Venta is { } venta
+                    ? Results.Created($"/api/v1/ventas/{venta.Id}", venta)
+                    : Results.Accepted($"/api/v1/solicitudes-credito/{result.Value.Solicitud!.Id}", result.Value.Solicitud);
             })
             .RequirePermiso(Permisos.VentasRegistrar)
-            .WithSummary("Registra una venta de contado: descuenta stock y entra a la caja (RF-VEN-01 a 09)");
+            .WithSummary("Registra una venta de contado o a crédito (RF-VEN-01 a 09). 201 = venta; 202 = solicitud de crédito al Dueño (RF-CAR-15)");
 
         ventas.MapGet("", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
                 string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero, int? pagina, int? tamano,
@@ -122,6 +134,48 @@ internal static class VentasEndpoints
         clientes.MapPut("/{id:guid}", async (Guid id, ClienteRequest r, ActualizarClienteHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, r.ADatos(), ct)))
             .WithSummary("Actualiza los datos y autorizaciones de un cliente");
+
+        clientes.MapPut("/{id:guid}/credito", async (Guid id, CreditoClienteRequest r, ClaimsPrincipal user,
+                ConfigurarCreditoClienteHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r.CreditoHabilitado, r.CupoCredito, user.TienePermiso(Permisos.CarteraAprobar), ct)))
+            .RequirePermiso(Permisos.CarteraGestionar)
+            .WithSummary("Habilita o deshabilita el crédito del cliente y fija su cupo; 0 = sin tope (RF-CAR-19)");
+
+        var solicitudes = app.MapGroup("/api/v1/solicitudes-credito").WithTags("Solicitudes de crédito");
+
+        solicitudes.MapGet("", async (string? estado, Guid? clienteId, int? pagina, int? tamano, ClaimsPrincipal user,
+                ListarSolicitudesCreditoHandler handler, CancellationToken ct) =>
+            {
+                var filtroEstado = Filtros.Enum<EstadoSolicitudCredito>(estado, "solicitud.estado", out var error);
+                if (error is not null) return error;
+                return Responder(await handler.HandleAsync(
+                    new SolicitudesQuery(filtroEstado, clienteId, pagina, tamano, user.TienePermiso(Permisos.CarteraAprobar)), ct));
+            })
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("Solicitudes de crédito: el Dueño ve todas; el vendedor, las suyas (RF-CAR-16)");
+
+        solicitudes.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerSolicitudCreditoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, user.TienePermiso(Permisos.CarteraAprobar), ct)))
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("Detalle de la solicitud: cliente, carrito y plan");
+
+        solicitudes.MapPost("/{id:guid}/aprobar", async (Guid id, ClaimsPrincipal user, AprobarSolicitudCreditoHandler handler, CancellationToken ct) =>
+            {
+                var result = await handler.HandleAsync(id, VerCostos(user), ct);
+                return result.IsSuccess ? Results.Created($"/api/v1/ventas/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.CarteraAprobar)
+            .WithSummary("Aprueba: registra la venta a crédito y habilita al cliente (RF-CAR-16)");
+
+        solicitudes.MapPost("/{id:guid}/rechazar", async (Guid id, RechazoRequest r, RechazarSolicitudCreditoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r.Motivo, ct)))
+            .RequirePermiso(Permisos.CarteraAprobar)
+            .WithSummary("Rechaza la solicitud con motivo; no queda venta (RF-CAR-16)");
+
+        solicitudes.MapPost("/{id:guid}/cancelar", async (Guid id, ClaimsPrincipal user, CancelarSolicitudCreditoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, user.TienePermiso(Permisos.CarteraAprobar), ct)))
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("El vendedor retira su solicitud pendiente");
 
         return app;
     }

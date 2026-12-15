@@ -53,6 +53,14 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("credito_habilitado");
 
+                    b.Property<DateTimeOffset?>("CreditoHabilitadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("credito_habilitado_en");
+
+                    b.Property<Guid?>("CreditoHabilitadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credito_habilitado_por");
+
                     b.Property<decimal>("CupoCredito")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
@@ -112,6 +120,9 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_clientes");
 
+                    b.HasIndex("CreditoHabilitadoPor")
+                        .HasDatabaseName("ix_clientes_credito_habilitado_por");
+
                     b.HasIndex("TenantId", "Nombre")
                         .HasDatabaseName("ix_clientes_tenant_id_nombre");
 
@@ -142,6 +153,30 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .HasName("pk_configuraciones_empresa");
 
                     b.ToTable("configuraciones_empresa", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.CreditoRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_creditos");
+
+                    b.ToTable("creditos", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -219,6 +254,126 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.ToTable("productos", null, t =>
                         {
                             t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.SolicitudCredito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Carrito")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("carrito");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<decimal>("CuotaInicial")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("cuota_inicial");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<DateOnly>("FechaPrimerVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_primer_vencimiento");
+
+                    b.Property<string>("Frecuencia")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("frecuencia");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo_rechazo");
+
+                    b.Property<int>("NumeroCuotas")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_cuotas");
+
+                    b.Property<DateTimeOffset?>("ResueltoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resuelto_en");
+
+                    b.Property<Guid?>("ResueltoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resuelto_por");
+
+                    b.Property<Guid>("SolicitadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitado_por");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total");
+
+                    b.Property<Guid?>("VentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_solicitudes_credito");
+
+                    b.HasIndex("ClienteId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_solicitudes_credito_pendiente_por_cliente")
+                        .HasFilter("estado = 'pendiente'");
+
+                    b.HasIndex("ResueltoPor")
+                        .HasDatabaseName("ix_solicitudes_credito_resuelto_por");
+
+                    b.HasIndex("SolicitadoPor")
+                        .HasDatabaseName("ix_solicitudes_credito_solicitado_por");
+
+                    b.HasIndex("SucursalId")
+                        .HasDatabaseName("ix_solicitudes_credito_sucursal_id");
+
+                    b.HasIndex("VentaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_solicitudes_credito_venta_id");
+
+                    b.HasIndex("TenantId", "Estado", "CreadoEn")
+                        .HasDatabaseName("ix_solicitudes_pendientes");
+
+                    b.ToTable("solicitudes_credito", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_solicitudes_credito_aprobada", "estado <> 'aprobada' OR venta_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_solicitudes_credito_estado", "estado IN ('pendiente','aprobada','rechazada','vencida','cancelada')");
+
+                            t.HasCheckConstraint("ck_solicitudes_credito_frecuencia", "frecuencia IN ('unica','semanal','quincenal','mensual')");
+
+                            t.HasCheckConstraint("ck_solicitudes_credito_rechazada", "estado <> 'rechazada' OR motivo_rechazo IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_solicitudes_credito_valores", "cuota_inicial >= 0 AND cuota_inicial < total");
                         });
                 });
 
@@ -575,6 +730,51 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_venta_pagos_valor", "valor > 0");
                         });
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.Cliente", b =>
+                {
+                    b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("CreditoHabilitadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_clientes_usuarios_credito_habilitado_por");
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.SolicitudCredito", b =>
+                {
+                    b.HasOne("Inventario.Ventas.Domain.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_clientes_cliente_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("ResueltoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitudes_credito_usuarios_resuelto_por");
+
+                    b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("SolicitadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_usuarios_solicitado_por");
+
+                    b.HasOne("Inventario.Ventas.Domain.SucursalRef", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_sucursales_sucursal_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.Venta", null)
+                        .WithOne()
+                        .HasForeignKey("Inventario.Ventas.Domain.SolicitudCredito", "VentaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitudes_credito_ventas_venta_id");
                 });
 
             modelBuilder.Entity("Inventario.Ventas.Domain.Venta", b =>
