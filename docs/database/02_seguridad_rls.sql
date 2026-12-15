@@ -30,7 +30,8 @@ GRANT DELETE ON usuario_roles, usuario_sucursales, rol_permisos, producto_imagen
                 orden_compra_detalles, recepcion_detalles TO app_user;
 -- Las líneas de una orden en borrador o de una recepción en revisión se reemplazan al editarlas.
 
--- Kardex, auditoría, libro de caja, líneas/pagos de la venta y bitácora de cobro: solo inserción (inmutables)
+-- Kardex, auditoría, libro de caja, líneas/pagos de la venta y bitácora de cobro: solo inserción (inmutables).
+-- La auditoría la escribe el interceptor de EF Core en la misma transacción de cada cambio.
 REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja, venta_detalles, venta_pagos,
                  gestiones_cobro FROM app_user;
 

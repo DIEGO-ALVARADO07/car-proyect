@@ -48,7 +48,7 @@ public sealed record DatosPolitica(
 /// la configuró, valen los valores por defecto: sin intereses ni recargos, con aprobación del
 /// primer crédito y bloqueo por mora.
 /// </summary>
-public sealed class PoliticaCredito : ITenantEntity
+public sealed class PoliticaCredito : ITenantEntity, IAuditable
 {
     public Guid TenantId { get; private set; }
     public bool RequiereAprobacionPrimerCredito { get; private set; } = true;

@@ -6,7 +6,7 @@ namespace Inventario.Plataforma.Domain.Seguridad;
 /// Conjunto de permisos. TenantId null = rol base del sistema (DUENO, VENDEDOR), visible para
 /// todas las empresas. Más adelante cada empresa podrá crear roles propios.
 /// </summary>
-public sealed class Rol : AggregateRoot
+public sealed class Rol : AggregateRoot, IAuditable
 {
     public const string CodigoDueno = "DUENO";
     public const string CodigoVendedor = "VENDEDOR";
@@ -41,7 +41,7 @@ public sealed class Rol : AggregateRoot
 }
 
 /// <summary>Permiso asignado a un rol (tabla rol_permisos).</summary>
-public sealed class RolPermiso
+public sealed class RolPermiso : IAuditable
 {
     public Guid PermisoId { get; private set; }
 

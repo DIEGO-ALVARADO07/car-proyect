@@ -171,7 +171,7 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 ### 3.12 Auditoría
 ![Auditoría](database/diagramas/12_auditoria.png)
 
-`auditoria`: quién hizo qué, cuándo, desde qué IP, con valores antes/después; `impersonado_por` marca las acciones del Super Admin en modo soporte.
+`auditoria`: quién hizo qué, cuándo, desde qué IP, con valores antes/después (al modificar, solo lo que cambió; nunca contraseñas ni tokens); `impersonado_por` marca las acciones del Super Admin en modo soporte. La escribe un interceptor de EF Core en la misma transacción del cambio, para las entidades marcadas como auditables: productos y sus proveedores, ajustes de inventario, anulación y facturación de ventas, clientes, cierre de caja, anulación de créditos, política de crédito, recepciones (confirmar o descartar), usuarios, roles y permisos, sucursales, empresas, configuración, UVT y tasa de usura. Es de solo inserción.
 
 ---
 

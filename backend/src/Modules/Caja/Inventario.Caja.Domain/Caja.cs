@@ -64,8 +64,13 @@ public sealed class CajaRegistradora : Entity, ITenantEntity
 /// RF-CAJ-01/03: turno de caja de un vendedor. Se abre con un monto inicial, recibe movimientos
 /// y se cierra con el arqueo: efectivo esperado contra efectivo contado.
 /// </summary>
-public sealed class SesionCaja : Entity, ITenantEntity
+public sealed class SesionCaja : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: se auditan los cambios (cierre, anulación...), no cada creación.</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado;
+
+
     public const int MaxJustificacion = 300;
 
     public Guid TenantId { get; private set; }

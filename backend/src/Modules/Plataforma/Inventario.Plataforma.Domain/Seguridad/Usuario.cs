@@ -6,8 +6,16 @@ namespace Inventario.Plataforma.Domain.Seguridad;
 /// Persona que inicia sesión. TenantId null solo para el Super Admin de la plataforma.
 /// (Los clientes de los negocios NO son usuarios: no inician sesión.)
 /// </summary>
-public sealed class Usuario : AggregateRoot, ITenantOptionalEntity
+public sealed class Usuario : AggregateRoot, ITenantOptionalEntity, IAuditable
 {
+    /// <summary>Lo que cambia solo con iniciar sesión (último acceso, intentos) no va a la bitácora.</summary>
+    private static readonly string[] CambiosDeSesion =
+        [nameof(UltimoAcceso), nameof(IntentosFallidos), nameof(BloqueadoHasta), nameof(ActualizadoEn)];
+
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio != CambioAuditado.Modificado || propiedadesModificadas.Any(p => !CambiosDeSesion.Contains(p));
+
+
     /// <summary>RF-PLT-09: tras 5 intentos fallidos la cuenta se bloquea temporalmente.</summary>
     public const int MaxIntentosFallidos = 5;
     public static readonly TimeSpan DuracionBloqueo = TimeSpan.FromMinutes(15);
@@ -119,7 +127,7 @@ public sealed class Usuario : AggregateRoot, ITenantOptionalEntity
 }
 
 /// <summary>Rol asignado a un usuario (tabla usuario_roles).</summary>
-public sealed class UsuarioRol
+public sealed class UsuarioRol : IAuditable
 {
     public Guid RolId { get; private set; }
 

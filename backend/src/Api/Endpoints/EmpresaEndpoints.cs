@@ -1,4 +1,5 @@
 using Inventario.Api.Seguridad;
+using Inventario.Plataforma.Application.Auditoria;
 using Inventario.Plataforma.Application.Parametros;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.SharedKernel.Application;
@@ -44,6 +45,23 @@ internal static class EmpresaEndpoints
         admin.MapPut("/{anio:int}", async (int anio, UvtRequest r, GuardarValorUvtHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(anio, r.Valor, ct)))
             .WithSummary("Registra o corrige la UVT de un año");
+
+        app.MapGet("/api/v1/auditoria", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? usuarioId, string? entidad,
+                Guid? entidadId, string? accion, int? pagina, int? tamano, ConsultarAuditoriaHandler handler, CancellationToken ct) =>
+                Results.Ok(await handler.HandleAsync(
+                    new AuditoriaQuery(desde, hasta, usuarioId, entidad, entidadId, accion, null, pagina, tamano), ct)))
+            .WithTags("Auditoría")
+            .RequirePermiso(Permisos.AuditoriaVer)
+            .WithSummary("Bitácora de la empresa: quién hizo qué, cuándo, desde qué IP y con qué valores (RF-AUD-02)");
+
+        app.MapGet("/api/v1/admin/auditoria", async (Guid? tenantId, DateTimeOffset? desde, DateTimeOffset? hasta, Guid? usuarioId,
+                string? entidad, Guid? entidadId, string? accion, int? pagina, int? tamano, ConsultarAuditoriaHandler handler,
+                CancellationToken ct) =>
+                Results.Ok(await handler.HandleAsync(
+                    new AuditoriaQuery(desde, hasta, usuarioId, entidad, entidadId, accion, tenantId, pagina, tamano), ct)))
+            .WithTags("Super Admin")
+            .RequireSuperAdmin()
+            .WithSummary("Bitácora de todas las empresas (o de una) para soporte");
 
         var usura = app.MapGroup("/api/v1/admin/tasas-usura").WithTags("Super Admin").RequireSuperAdmin();
 

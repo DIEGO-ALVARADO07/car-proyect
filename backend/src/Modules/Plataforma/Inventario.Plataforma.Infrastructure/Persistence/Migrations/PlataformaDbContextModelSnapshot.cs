@@ -939,6 +939,75 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.SharedKernel.Domain.RegistroAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entidad");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid?>("ImpersonadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("impersonado_por");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("ValoresAnteriores")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_anteriores");
+
+                    b.Property<string>("ValoresNuevos")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_nuevos");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria");
+
+                    b.HasIndex("ImpersonadoPor")
+                        .HasDatabaseName("ix_auditoria_impersonado_por");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_auditoria_usuario_id");
+
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_auditoria_fecha");
+
+                    b.HasIndex("TenantId", "Entidad", "EntidadId")
+                        .HasDatabaseName("ix_auditoria_entidad");
+
+                    b.ToTable("auditoria", (string)null);
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", b =>
                 {
                     b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
@@ -1286,6 +1355,27 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tenants_plantillas_industria_plantilla_industria_id");
+                });
+
+            modelBuilder.Entity("Inventario.SharedKernel.Domain.RegistroAuditoria", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ImpersonadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuarios_impersonado_por");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_tenants_tenant_id");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuarios_usuario_id");
                 });
 #pragma warning restore 612, 618
         }

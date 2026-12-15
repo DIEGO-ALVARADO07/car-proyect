@@ -1165,5 +1165,7 @@ CREATE TABLE auditoria (
     ip                      varchar(45),
     fecha                   timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE auditoria IS 'Quién hizo qué y cuándo. impersonado_por = Super Admin actuando en soporte.';
+COMMENT ON TABLE auditoria IS 'Quién hizo qué, cuándo y desde qué IP, en la misma transacción del cambio. accion: crear, modificar, eliminar o estado_<nuevo> (estado_anulada, estado_cerrada...). Solo inserción. impersonado_por = Super Admin actuando en soporte.';
+COMMENT ON COLUMN auditoria.valores_anteriores IS 'Al modificar: solo los campos que cambiaron. Nunca contraseñas, hashes ni tokens.';
 CREATE INDEX ix_auditoria_entidad ON auditoria (tenant_id, entidad, entidad_id);
+CREATE INDEX ix_auditoria_fecha ON auditoria (tenant_id, fecha);

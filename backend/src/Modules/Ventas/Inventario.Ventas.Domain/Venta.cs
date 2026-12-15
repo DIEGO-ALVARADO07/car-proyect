@@ -34,8 +34,13 @@ public sealed record PagoNuevo(MetodoPago MetodoPago, decimal Valor, string? Ref
 /// descripción, precio y costo de cada producto del momento (RN-05): si después cambia el
 /// producto, la venta no cambia. El costo congelado da el margen real.
 /// </summary>
-public sealed class Venta : Entity, ITenantEntity
+public sealed class Venta : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: se auditan los cambios (cierre, anulación...), no cada creación.</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado;
+
+
     public const int MaxLineas = 200;
     public const int MaxNotas = 300;
     public const int MaxMotivo = 200;

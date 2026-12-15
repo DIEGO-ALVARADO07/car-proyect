@@ -29,8 +29,13 @@ public enum TipoMovimiento
 /// RF-INV-01: un movimiento del kardex. La cantidad lleva signo (+ entra, − sale) y se guarda el
 /// saldo que dejó en la sucursal. Es inmutable: un error se corrige con otro movimiento (RN-04).
 /// </summary>
-public sealed class MovimientoInventario : Entity, ITenantEntity
+public sealed class MovimientoInventario : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: del kardex se auditan los ajustes (el resto ya es el documento que los origina).</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        Tipo is TipoMovimiento.AjusteManual or TipoMovimiento.AjusteConteo;
+
+
     public const int MaxMotivo = 200;
     public const int MaxDocumentoTipo = 30;
     public const int DecimalesCantidad = 3;

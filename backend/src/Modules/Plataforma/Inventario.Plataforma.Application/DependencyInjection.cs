@@ -1,4 +1,5 @@
 using Inventario.Plataforma.Application.Auth;
+using Inventario.Plataforma.Application.Auditoria;
 using Inventario.Plataforma.Application.Parametros;
 using Inventario.Plataforma.Application.Sucursales;
 using Inventario.Plataforma.Application.Tenants;
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<GuardarValorUvtHandler>();
         services.AddScoped<ListarTasasUsuraHandler>();
         services.AddScoped<GuardarTasaUsuraHandler>();
+        services.AddScoped<ConsultarAuditoriaHandler>();
         services.AddScoped<DefinirDescuentoMaximoHandler>();
         return services;
     }

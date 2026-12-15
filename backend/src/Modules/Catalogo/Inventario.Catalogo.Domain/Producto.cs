@@ -31,7 +31,7 @@ public sealed record DatosProducto(
 /// Un producto al que le faltan datos queda <see cref="EstadoProducto.Pendiente"/> con la lista
 /// de campos faltantes, en vez de rechazarse: así ninguna fila del Excel se pierde (RF-IMP-04).
 /// </summary>
-public sealed class Producto : AggregateRoot, ITenantEntity
+public sealed class Producto : AggregateRoot, ITenantEntity, IAuditable
 {
     public const int MaxReferencia = 60;
     public const int MaxNombre = 200;

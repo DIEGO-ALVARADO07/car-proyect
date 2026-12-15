@@ -488,3 +488,11 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "metodoPago": "transferencia" }
+
+### Bitácora de auditoría de la empresa (filtros: desde, hasta, usuarioId, entidad, entidadId, accion)
+GET {{Api}}/api/v1/auditoria?entidad=productos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bitácora de una empresa para soporte (Super Admin): reemplace el id por el de la empresa
+GET {{Api}}/api/v1/admin/auditoria?tenantId=00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{login.response.body.$.accessToken}}

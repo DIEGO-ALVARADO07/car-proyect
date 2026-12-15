@@ -23,7 +23,7 @@ public static class NpgsqlModuleOptions
             .UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable($"__ef_migraciones_{modulo}"))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(RlsSessionInterceptor.Instance);
+            .AddInterceptors(RlsSessionInterceptor.Instance, AuditoriaInterceptor.Instance);
     }
 
     /// <summary>Igual, pero sobre una conexión ya creada (la conexión compartida de la petición).</summary>
@@ -37,6 +37,6 @@ public static class NpgsqlModuleOptions
             .UseNpgsql(connection, npgsql =>
                 npgsql.MigrationsHistoryTable($"__ef_migraciones_{modulo}"))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(RlsSessionInterceptor.Instance);
+            .AddInterceptors(RlsSessionInterceptor.Instance, AuditoriaInterceptor.Instance);
     }
 }

@@ -23,8 +23,13 @@ public enum TipoDocumento
 /// RF-VEN-08: comprador identificado, útil para garantía, para facturar y (más adelante) para el
 /// crédito. NO es un usuario: no inicia sesión (RN-23). Su documento es único en la empresa.
 /// </summary>
-public sealed partial class Cliente : Entity, ITenantEntity
+public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: los cambios del cliente (crédito habilitado, cupo, autorizaciones).</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado;
+
+
     public const int MaxNumeroDocumento = 20;
     public const int MaxNombre = 150;
     public const int MaxTelefono = 20;

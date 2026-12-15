@@ -38,8 +38,13 @@ public sealed record DatosRecepcion(string? NumeroFacturaProveedor, DateOnly? Fe
 /// Queda en revisión hasta que el empleado la confirma (RN-27). La fecha es el día en que llegó la
 /// mercancía: desde ella se cuentan los días de crédito del proveedor (RN-30).
 /// </summary>
-public sealed class Recepcion : Entity, ITenantEntity
+public sealed class Recepcion : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: solo los cambios de estado (no cada abono ni cada edición en revisión).</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado && propiedadesModificadas.Contains(nameof(Estado));
+
+
     public const int MaxLineas = 500;
     public const int MaxNumeroFactura = 40;
     public const int MaxNotas = 300;

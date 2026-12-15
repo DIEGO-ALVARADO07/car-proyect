@@ -59,8 +59,13 @@ public sealed record OrigenCredito(
 /// seguimiento: el software no cobra. Copia las condiciones de la política vigente (RN-20).
 /// Saldo = capital financiado + intereses + recargos − abonos (RN-07).
 /// </summary>
-public sealed class Credito : Entity, ITenantEntity
+public sealed class Credito : Entity, ITenantEntity, IAuditable
 {
+    /// <summary>RF-AUD-01: solo los cambios de estado (no cada abono ni cada edición en revisión).</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado && propiedadesModificadas.Contains(nameof(Estado));
+
+
     private readonly List<CuotaCredito> _cuotas = [];
 
     public Guid TenantId { get; private set; }

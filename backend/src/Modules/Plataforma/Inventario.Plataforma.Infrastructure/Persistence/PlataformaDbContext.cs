@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Domain;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Domain.Industrias;
 using Inventario.Plataforma.Domain.Parametros;
@@ -29,6 +30,7 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
     public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa => Set<ConfiguracionEmpresa>();
     public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
     public DbSet<TasaUsura> TasasUsura => Set<TasaUsura>();
+    public IQueryable<RegistroAuditoria> Auditoria => Set<RegistroAuditoria>().AsNoTracking();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

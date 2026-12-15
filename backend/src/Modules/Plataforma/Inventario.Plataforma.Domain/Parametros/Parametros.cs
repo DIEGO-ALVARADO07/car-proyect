@@ -7,7 +7,7 @@ namespace Inventario.Plataforma.Domain.Parametros;
 /// Admin y vale para todas las empresas. Con él se marca la venta que requiere factura
 /// electrónica (RF-VEN-17: total ≥ 5 UVT).
 /// </summary>
-public sealed class ValorUvt
+public sealed class ValorUvt : IAuditable
 {
     public int Anio { get; private set; }
     public decimal Valor { get; private set; }
@@ -39,7 +39,7 @@ public sealed class ValorUvt
 /// Superintendencia Financiera para un periodo, normalmente un mes. La carga el Super Admin y vale
 /// para todas las empresas: ninguna puede cobrar intereses por encima.
 /// </summary>
-public sealed class TasaUsura
+public sealed class TasaUsura : IAuditable
 {
     public const string ConsumoOrdinario = "consumo_ordinario";
     public const int MaxFuente = 200;
@@ -84,7 +84,7 @@ public sealed class TasaUsura
 /// de la empresa solo la modifica el Super Admin. Si la empresa no tiene fila, valen los valores
 /// por defecto.
 /// </summary>
-public sealed class ConfiguracionEmpresa : ITenantEntity
+public sealed class ConfiguracionEmpresa : ITenantEntity, IAuditable
 {
     public Guid TenantId { get; private set; }
 

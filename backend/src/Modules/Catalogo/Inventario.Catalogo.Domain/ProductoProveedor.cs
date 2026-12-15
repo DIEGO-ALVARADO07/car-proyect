@@ -14,7 +14,7 @@ public sealed record CondicionesProveedor(
 /// RF-PRV-03 / RN-25: un proveedor de un producto, con la referencia que ese proveedor usa y lo
 /// que cobra (el precio varía según el proveedor). Pertenece al agregado <see cref="Producto"/>.
 /// </summary>
-public sealed class ProductoProveedor : Entity, ITenantEntity
+public sealed class ProductoProveedor : Entity, ITenantEntity, IAuditable
 {
     public const int MaxReferencia = 60;
     public const int MaxTiempoEntrega = 365;

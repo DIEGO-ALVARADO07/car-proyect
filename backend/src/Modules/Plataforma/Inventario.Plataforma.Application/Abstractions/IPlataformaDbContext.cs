@@ -4,6 +4,7 @@ using Inventario.Plataforma.Domain.Planes;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Domain.Sucursales;
 using Inventario.Plataforma.Domain.Tenants;
+using Inventario.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventario.Plataforma.Application.Abstractions;
@@ -22,6 +23,9 @@ public interface IPlataformaDbContext
     DbSet<ValorUvt> ValoresUvt { get; }
     DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; }
     DbSet<TasaUsura> TasasUsura { get; }
+
+    /// <summary>Bitácora de auditoría, solo para consultar (la escribe el interceptor).</summary>
+    IQueryable<RegistroAuditoria> Auditoria { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

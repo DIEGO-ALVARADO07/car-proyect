@@ -1,14 +1,16 @@
 using System.Security.Claims;
 using Inventario.Plataforma.Application.Auth;
 using Inventario.SharedKernel.Application;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Inventario.Api.Seguridad;
 
 /// <summary>
 /// Lee la empresa (tenant) de la petición desde el token del usuario autenticado. Nunca desde
-/// datos que envía el cliente (cuerpo, URL o encabezados). Sin usuario: TenantId null.
+/// datos que envía el cliente (cuerpo, URL o encabezados). Sin usuario: TenantId null. También
+/// dice quién hace el cambio y desde qué IP para la bitácora de auditoría (RF-AUD-01).
 /// </summary>
-internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : TenantContextBase
+internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : TenantContextBase, IContextoAuditoria
 {
     public const string TenantClaim = "tenant_id";
 
@@ -18,4 +20,11 @@ internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor
         Guid.TryParse(User?.FindFirstValue(TenantClaim), out var tenantId) ? tenantId : null;
 
     public override bool IsSuperAdmin => User?.IsInRole(SesionService.RolSuperAdmin) ?? false;
+
+    public Guid? UsuarioId => Guid.TryParse(User?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
+
+    /// <summary>Todavía no hay modo soporte: el Super Admin actúa con su propio usuario.</summary>
+    public Guid? ImpersonadoPor => null;
+
+    public string? Ip => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 }

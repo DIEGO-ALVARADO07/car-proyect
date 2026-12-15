@@ -3,7 +3,7 @@ using Inventario.SharedKernel.Domain;
 namespace Inventario.Plataforma.Domain.Sucursales;
 
 /// <summary>Punto de venta o bodega de una empresa. El cliente 1 tiene una sola, pero el modelo admite varias.</summary>
-public sealed class Sucursal : AggregateRoot, ITenantEntity
+public sealed class Sucursal : AggregateRoot, ITenantEntity, IAuditable
 {
     public Guid TenantId { get; private set; }
     public string Nombre { get; private set; } = null!;
