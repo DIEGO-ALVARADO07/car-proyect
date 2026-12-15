@@ -11,5 +11,5 @@ public sealed record DatosProveedor(
     string? Email = null,
     string? Direccion = null,
     string? Ciudad = null,
-    int DiasCredito = 0,
+    int DiasCredito = Proveedor.DiasCreditoPorDefecto,
     string? Notas = null);

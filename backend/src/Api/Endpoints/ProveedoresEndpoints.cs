@@ -21,7 +21,7 @@ internal static class ProveedoresEndpoints
         string? Notas)
     {
         public DatosProveedor ADatos() => new(
-            Nombre, Codigo, Nit, ContactoNombre, Telefono, Whatsapp, Email, Direccion, Ciudad, DiasCredito ?? 0, Notas);
+            Nombre, Codigo, Nit, ContactoNombre, Telefono, Whatsapp, Email, Direccion, Ciudad, DiasCredito ?? Proveedor.DiasCreditoPorDefecto, Notas);
     }
 
     public static IEndpointRouteBuilder MapProveedoresEndpoints(this IEndpointRouteBuilder app)

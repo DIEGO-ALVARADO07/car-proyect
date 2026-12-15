@@ -7,12 +7,13 @@ erDiagram
         varchar numero
         date fecha
         date fecha_esperada
-        varchar condicion_pago
         varchar estado
         numeric total_estimado
         varchar notas
         uuid creado_por FK
         timestamptz creado_en
+        timestamptz enviada_en
+        timestamptz actualizado_en
     }
     orden_compra_detalles {
         uuid id PK
@@ -36,13 +37,15 @@ erDiagram
         varchar numero_factura_proveedor
         date fecha_factura
         numeric total
-        varchar archivo_key
-        varchar archivo_nombre
+        integer dias_credito
+        date fecha_vencimiento_pago
         uuid recibido_por FK
         uuid confirmado_por FK
         timestamptz confirmado_en
-        timestamptz creado_en
+        timestamptz descartada_en
         varchar notas
+        timestamptz creado_en
+        timestamptz actualizado_en
     }
     recepcion_detalles {
         uuid id PK
@@ -50,7 +53,7 @@ erDiagram
         uuid recepcion_id FK
         uuid orden_compra_detalle_id FK
         uuid producto_id FK
-        smallint linea
+        integer linea
         varchar referencia_proveedor
         varchar descripcion_factura
         boolean incluida

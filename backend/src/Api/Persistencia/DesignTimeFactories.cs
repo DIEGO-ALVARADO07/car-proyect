@@ -1,5 +1,6 @@
 using Inventario.Caja.Infrastructure.Persistence;
 using Inventario.Cartera.Infrastructure.Persistence;
+using Inventario.Compras.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
@@ -79,6 +80,12 @@ public sealed class VentasDesignTimeFactory() : ModuloDesignTimeFactory<VentasDb
 public sealed class CarteraDesignTimeFactory() : ModuloDesignTimeFactory<CarteraDbContext>(CarteraDbContext.Modulo)
 {
     protected override CarteraDbContext Crear(DbContextOptions<CarteraDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class ComprasDesignTimeFactory() : ModuloDesignTimeFactory<ComprasDbContext>(ComprasDbContext.Modulo)
+{
+    protected override ComprasDbContext Crear(DbContextOptions<ComprasDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }
 

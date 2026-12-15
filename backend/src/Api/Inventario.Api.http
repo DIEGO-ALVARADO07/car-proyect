@@ -404,3 +404,45 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "creditoHabilitado": true, "cupoCredito": 500000 }
+
+### Faltantes: stock ≤ mínimo con cantidad sugerida (proveedor = nombre o alias; agrupado=true por proveedor)
+GET {{Api}}/api/v1/compras/faltantes?proveedor=PRV-BOSCH
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Faltantes en Excel (con código y referencia del proveedor)
+GET {{Api}}/api/v1/compras/faltantes/excel?proveedor=PRV-BOSCH
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Una orden por proveedor con los faltantes seleccionados (sin cantidad = la sugerida)
+# @name ordenes
+POST {{Api}}/api/v1/compras/ordenes/desde-faltantes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productos": [ { "productoId": "{{producto.response.body.$.id}}" } ] }
+
+### La orden en Excel para enviársela al proveedor
+GET {{Api}}/api/v1/compras/ordenes/{{ordenes.response.body.$[0].id}}/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Recepción desde la orden (sin líneas = llega lo pendiente); queda en revisión
+# @name recepcion
+POST {{Api}}/api/v1/compras/recepciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "proveedorId": "{{proveedor.response.body.$.id}}", "ordenCompraId": "{{ordenes.response.body.$[0].id}}", "numeroFacturaProveedor": "FV-1001" }
+
+### Revisión: cantidad que llegó, costo de la factura y precio de venta validado pieza por pieza
+PUT {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "numeroFacturaProveedor": "FV-1001",
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 10, "costoUnitario": 61000, "precioVentaNuevo": 95000 } ]
+}
+
+### Guardar: suma stock, costo promedio, precio y costo del proveedor; fecha de pago = llegada + días de crédito
+POST {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}/confirmar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

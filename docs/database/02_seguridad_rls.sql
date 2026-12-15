@@ -26,7 +26,9 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO app_user;
 -- Sin DELETE general: los documentos se anulan. Se concede DELETE solo donde aplica.
 GRANT DELETE ON usuario_roles, usuario_sucursales, rol_permisos, producto_imagenes,
                 compatibilidades_producto, producto_proveedores, proveedor_marcas, dispositivos_usuario,
-                preferencias_notificacion, refresh_tokens TO app_user;
+                preferencias_notificacion, refresh_tokens,
+                orden_compra_detalles, recepcion_detalles TO app_user;
+-- Las líneas de una orden en borrador o de una recepción en revisión se reemplazan al editarlas.
 
 -- Kardex, auditoría, libro de caja, líneas/pagos de la venta y bitácora de cobro: solo inserción (inmutables)
 REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja, venta_detalles, venta_pagos,

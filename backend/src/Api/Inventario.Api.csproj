@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Modules\Caja\Inventario.Caja.Infrastructure\Inventario.Caja.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Cartera\Inventario.Cartera.Infrastructure\Inventario.Cartera.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Compras\Inventario.Compras.Infrastructure\Inventario.Compras.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Catalogo\Inventario.Catalogo.Infrastructure\Inventario.Catalogo.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Existencias\Inventario.Existencias.Infrastructure\Inventario.Existencias.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Importacion\Inventario.Importacion.Infrastructure\Inventario.Importacion.Infrastructure.csproj" />

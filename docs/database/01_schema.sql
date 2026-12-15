@@ -886,28 +886,30 @@ CREATE TABLE ordenes_compra (
     numero                  varchar(20)     NOT NULL,
     fecha                   date            NOT NULL,
     fecha_esperada          date,
-    condicion_pago          varchar(10)     NOT NULL DEFAULT 'contado'
-                            CHECK (condicion_pago IN ('contado','credito')),
     estado                  varchar(20)     NOT NULL DEFAULT 'borrador'
                             CHECK (estado IN ('borrador','enviada','parcial','recibida','cancelada')),
-    total_estimado          numeric(14,2)   NOT NULL DEFAULT 0,
+    total_estimado          numeric(14,2)   NOT NULL DEFAULT 0 CHECK (total_estimado >= 0),
     notas                   varchar(300),
     creado_por              uuid            NOT NULL REFERENCES usuarios(id),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    UNIQUE (tenant_id, numero)
+    enviada_en              timestamptz,
+    actualizado_en          timestamptz,
+    UNIQUE (tenant_id, sucursal_id, numero)
 );
+COMMENT ON TABLE ordenes_compra IS 'Pedido a UN proveedor (OC-000001, consecutivo por sucursal). Se edita solo en borrador; parcial/recibida según lo que llega en las recepciones; se cancela solo si no ha llegado nada.';
 
 CREATE TABLE orden_compra_detalles (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
-    orden_compra_id         uuid            NOT NULL REFERENCES ordenes_compra(id),
+    orden_compra_id         uuid            NOT NULL REFERENCES ordenes_compra(id) ON DELETE CASCADE,
     producto_id             uuid            NOT NULL REFERENCES productos(id),
     referencia_proveedor    varchar(60),
     cantidad_pedida         numeric(12,3)   NOT NULL CHECK (cantidad_pedida > 0),
-    cantidad_recibida       numeric(12,3)   NOT NULL DEFAULT 0,
-    costo_unitario          numeric(14,2),
+    cantidad_recibida       numeric(12,3)   NOT NULL DEFAULT 0 CHECK (cantidad_recibida >= 0),
+    costo_unitario          numeric(14,2)   CHECK (costo_unitario IS NULL OR costo_unitario >= 0),
     UNIQUE (orden_compra_id, producto_id)
 );
+COMMENT ON COLUMN orden_compra_detalles.costo_unitario IS 'Costo esperado: por defecto el último costo de ese proveedor para el producto.';
 
 CREATE TABLE recepciones (
     id                      uuid            PRIMARY KEY,
@@ -922,20 +924,21 @@ CREATE TABLE recepciones (
     fecha                   date            NOT NULL,
     numero_factura_proveedor varchar(40),
     fecha_factura           date,
-    total                   numeric(14,2)   NOT NULL DEFAULT 0,
-    archivo_key             varchar(300),
-    archivo_nombre          varchar(200),
+    total                   numeric(14,2)   NOT NULL DEFAULT 0 CHECK (total >= 0),
+    dias_credito            integer,
+    fecha_vencimiento_pago  date,
     recibido_por            uuid            NOT NULL REFERENCES usuarios(id),
     confirmado_por          uuid            REFERENCES usuarios(id),
     confirmado_en           timestamptz,
-    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    descartada_en           timestamptz,
     notas                   varchar(300),
-    CHECK (estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL)),
-    CHECK (origen <> 'factura_pdf' OR archivo_key IS NOT NULL)
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    actualizado_en          timestamptz,
+    CHECK (estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL AND fecha_vencimiento_pago IS NOT NULL))
 );
-COMMENT ON TABLE recepciones IS 'Entrada de mercancía (con o sin orden de compra; a mano o desde la factura PDF). Solo al confirmarla suma stock, actualiza costos y precios y crea la obligación de pago (RN-27).';
+COMMENT ON TABLE recepciones IS 'Entrada de mercancía (con o sin orden de compra; total o parcial). Solo al confirmarla suma stock, actualiza costos y precios y fija la fecha de pago (RN-27). La carga desde la factura PDF (origen factura_pdf y su archivo) llega con la decisión P-08.';
 COMMENT ON COLUMN recepciones.fecha IS 'Día en que llegó la mercancía y se cargó la factura: desde aquí se cuentan los días de crédito (RN-30).';
-COMMENT ON COLUMN recepciones.archivo_key IS 'Ubicación del PDF original en el almacenamiento de objetos (RF-COM-12).';
+COMMENT ON COLUMN recepciones.fecha_vencimiento_pago IS 'fecha + días de crédito del proveedor (copiados al confirmar). El calendario de pagos agenda la obligación con esta fecha (RF-COM-07).';
 -- RN-29: una factura del proveedor se carga una sola vez (las descartadas no cuentan).
 CREATE UNIQUE INDEX ux_recepciones_factura ON recepciones (tenant_id, proveedor_id, numero_factura_proveedor)
     WHERE numero_factura_proveedor IS NOT NULL AND estado <> 'descartada';
@@ -943,10 +946,10 @@ CREATE UNIQUE INDEX ux_recepciones_factura ON recepciones (tenant_id, proveedor_
 CREATE TABLE recepcion_detalles (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
-    recepcion_id            uuid            NOT NULL REFERENCES recepciones(id),
+    recepcion_id            uuid            NOT NULL REFERENCES recepciones(id) ON DELETE CASCADE,
     orden_compra_detalle_id uuid            REFERENCES orden_compra_detalles(id),
     producto_id             uuid            REFERENCES productos(id),
-    linea                   smallint,
+    linea                   integer         NOT NULL,
     referencia_proveedor    varchar(60),
     descripcion_factura     varchar(300),
     incluida                boolean         NOT NULL DEFAULT true,
@@ -955,8 +958,8 @@ CREATE TABLE recepcion_detalles (
     precio_venta_anterior   numeric(14,2),
     precio_venta_nuevo      numeric(14,2)   CHECK (precio_venta_nuevo IS NULL OR precio_venta_nuevo > 0)
 );
-COMMENT ON TABLE recepcion_detalles IS 'Líneas de la recepción. Desde la factura PDF guardan lo leído (referencia y descripción) y lo que el empleado revisó: producto asociado, si la línea llegó (incluida) y el precio de venta validado (RF-COM-10).';
-COMMENT ON COLUMN recepcion_detalles.producto_id IS 'NULL solo mientras la recepción está en revisión y la línea no se ha reconocido (RF-COM-11). Para confirmar, toda línea incluida debe tener producto.';
+COMMENT ON TABLE recepcion_detalles IS 'Líneas de la recepción con lo que el empleado revisó: producto, si la línea llegó (incluida), costo de la factura y el precio de venta validado (RF-COM-10). Se reemplazan mientras la recepción está en revisión.';
+COMMENT ON COLUMN recepcion_detalles.producto_id IS 'NULL solo para líneas leídas de una factura que no se reconocieron (RF-COM-11). Para confirmar, toda línea incluida debe tener producto.';
 
 
 -- @modulo: Calendario de pagos

@@ -20,6 +20,9 @@ public sealed class Proveedor : AggregateRoot, ITenantEntity
     public const int MaxNotas = 2000;
     public const int MaxDiasCredito = 365;
 
+    /// <summary>RN-30: si no se indica, el proveedor da 60 días para pagar cada factura.</summary>
+    public const int DiasCreditoPorDefecto = 60;
+
     public Guid TenantId { get; private set; }
     public string? Codigo { get; private set; }
     public string Nombre { get; private set; } = null!;

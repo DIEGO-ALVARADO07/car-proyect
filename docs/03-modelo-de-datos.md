@@ -140,10 +140,10 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 
 | Tabla | Propósito |
 |---|---|
-| `ordenes_compra`, `orden_compra_detalles` | Pedido a un proveedor (generado desde faltantes). |
-| `recepciones`, `recepcion_detalles` | Entrada de mercancía, total o parcial, con o sin orden, a mano o cargando la **factura PDF** del proveedor. Queda `en_revision` hasta que el empleado valida el precio de venta y la confirma; solo entonces suma stock, actualiza costos y precios y crea la obligación de pago (RN-27 a 30). Una factura (proveedor + número) se carga una sola vez. |
+| `ordenes_compra`, `orden_compra_detalles` | Pedido a UN proveedor (OC-000001 por sucursal), a mano o desde faltantes (una orden por proveedor). Se edita en borrador; pasa a parcial o recibida con lo que llega. Cada línea guarda la referencia y el costo esperado de ese proveedor. |
+| `recepciones`, `recepcion_detalles` | Entrada de mercancía, total o parcial, con o sin orden, a mano o cargando la **factura PDF** del proveedor. Queda `en_revision` hasta que el empleado valida el precio de venta y la confirma; solo entonces suma stock, actualiza el costo promedio, el precio y el costo del proveedor, y fija `fecha_vencimiento_pago` = día de llegada + días de crédito (RN-27 a 30). Una factura (proveedor + número) se carga una sola vez. La lectura del PDF llega con la decisión P-08. |
 
-*Faltantes* no es una tabla: es una consulta sobre `existencias` ≤ `productos.stock_minimo`, unida con `producto_proveedores`.
+*Faltantes* no es una tabla: es una consulta de los productos con `stock_minimo` > 0 cuyo stock (suma de `existencias`, o de una sucursal) es ≤ mínimo, unida con `producto_proveedores`. Cantidad sugerida = máximo − stock; sin máximo, 2 × mínimo − stock.
 
 ### 3.10 Calendario de pagos
 ![Calendario](database/diagramas/10_calendario_de_pagos.png)
