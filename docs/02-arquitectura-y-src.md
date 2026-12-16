@@ -13,7 +13,7 @@
 | API | ASP.NET Core Web API (C#) | **.NET 10 LTS** (soporte hasta nov-2028) | Lo dominas; liviano (≈100–200 MB RAM); .NET 9 y .NET 8 salieron de soporte el 10-nov-2026, por eso **no** se usa .NET 9 como decía el plan inicial. |
 | ORM | Entity Framework Core 10 + Npgsql | 10.x | *Named query filters* (nuevo en EF 10): filtro "Tenant" y "SoftDelete" separados. |
 | Base de datos | PostgreSQL | **18** (subir a 19 en 2027) | RLS, JSONB, `uuidv7()`. La 19 salió el 19-nov-2026; se espera a sus primeras versiones menores y a que los proveedores administrados la ofrezcan. |
-| Web | Angular + PrimeNG | **Angular 22** | Standalone components, signals, zoneless. Angular pasó a ciclo de 12 meses: la v23 llega en jun-2027. |
+| Web | Angular + **Angular Material** (MIT) | **Angular 22** | Standalone components, signals, zoneless. Angular pasó a ciclo de 12 meses: la v23 llega en jun-2027. No se usa PrimeNG: desde la v22 exige licencia PrimeUI (ver vigilancia tecnológica, hallazgo 13). Misma librería que clean-proyect. |
 | Android (iOS después) | Ionic + Capacitor | **Capacitor 8** | Mismo código Angular → Android hoy, iOS después. |
 | Tiempo real | SignalR | incluido en .NET | Notificaciones en la app abierta. |
 | Push | Firebase Cloud Messaging | — | Gratis; Android, web y luego iOS (vía APNs). |
