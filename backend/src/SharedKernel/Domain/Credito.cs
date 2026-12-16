@@ -26,4 +26,21 @@ public static class FechaEmpresa
     }
 
     public static DateOnly Hoy(DateTimeOffset ahora, string? zonaHoraria) => DateOnly.FromDateTime(Local(ahora, zonaHoraria).DateTime);
+
+    /// <summary>El instante en que empieza ese día en la zona horaria de la empresa.</summary>
+    public static DateTimeOffset InicioDelDia(DateOnly dia, string? zonaHoraria)
+    {
+        var local = dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        if (string.IsNullOrWhiteSpace(zonaHoraria)) return new DateTimeOffset(local, TimeSpan.Zero);
+        try
+        {
+            var zona = TimeZoneInfo.FindSystemTimeZoneById(zonaHoraria);
+            return new DateTimeOffset(local, zona.GetUtcOffset(local));
+        }
+        catch (TimeZoneNotFoundException) { return new DateTimeOffset(local, TimeSpan.Zero); }
+        catch (InvalidTimeZoneException) { return new DateTimeOffset(local, TimeSpan.Zero); }
+    }
+
+    /// <summary>El día (en la zona de la empresa) en que ocurrió un instante.</summary>
+    public static DateOnly DiaDe(DateTimeOffset instante, string? zonaHoraria) => Hoy(instante, zonaHoraria);
 }

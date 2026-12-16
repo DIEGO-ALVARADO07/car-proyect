@@ -496,3 +496,11 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### Bitácora de una empresa para soporte (Super Admin): reemplace el id por el de la empresa
 GET {{Api}}/api/v1/admin/auditoria?tenantId=00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Panel de finanzas del mes (periodo=dia|semana|mes con fecha, o desde y hasta)
+GET {{Api}}/api/v1/finanzas/panel?periodo=mes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Flujo de caja de la semana en Excel
+GET {{Api}}/api/v1/finanzas/flujo-caja/excel?periodo=semana
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

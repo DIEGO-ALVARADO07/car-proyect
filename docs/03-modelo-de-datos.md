@@ -107,7 +107,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia con justificación. Índices únicos: una sola sesión abierta por caja y por vendedor. |
 | `movimientos_caja` | Libro de caja (ventas, abonos, gastos, retiros). Solo **registra**; la app no procesa pagos. |
 | `categorias_gasto`, `gastos` | Gastos del negocio por categoría. Si se pagan desde la caja salen del arqueo (`sesion_caja_id`); si no, solo cuentan en el flujo de caja. El pago de una obligación crea su gasto. |
-| `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. Alimenta el panel y el aviso de día sin ganancia. |
+| `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. La usará el aviso de día sin ganancia (Notificaciones); el panel de finanzas se calcula en vivo desde ventas, gastos, abonos y el libro de caja. |
 
 ### 3.7 Clientes y ventas
 ![Clientes y ventas](database/diagramas/07_clientes_y_ventas.png)

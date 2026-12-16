@@ -11,6 +11,8 @@ using Inventario.Cartera.Application;
 using Inventario.Cartera.Infrastructure;
 using Inventario.Compras.Application;
 using Inventario.Compras.Infrastructure;
+using Inventario.Finanzas.Application;
+using Inventario.Finanzas.Infrastructure;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Infrastructure;
 using Inventario.Existencias.Application;
@@ -75,6 +77,8 @@ builder.Services.AddComprasApplication();
 builder.Services.AddComprasInfrastructure();
 builder.Services.AddCalendarioApplication();
 builder.Services.AddCalendarioInfrastructure();
+builder.Services.AddFinanzasApplication();
+builder.Services.AddFinanzasInfrastructure();
 
 // Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -144,6 +148,7 @@ app.MapVentasEndpoints();
 app.MapCarteraEndpoints();
 app.MapComprasEndpoints();
 app.MapCalendarioEndpoints();
+app.MapFinanzasEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 
