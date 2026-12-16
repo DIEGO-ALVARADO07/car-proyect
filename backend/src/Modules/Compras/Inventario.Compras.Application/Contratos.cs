@@ -38,6 +38,20 @@ public interface IExcelCompras
         IReadOnlyList<object?[]> filas);
 }
 
+/// <summary>Saca el texto de un PDF digital (lo implementa Infrastructure con PdfPig).</summary>
+public interface ILectorPdf
+{
+    /// <summary>Falla si el archivo no es un PDF válido o tiene contraseña.</summary>
+    Result<TextoPdf> Leer(byte[] contenido);
+}
+
+/// <summary>Texto del PDF renglón por renglón, en el orden en que se ve en cada página.</summary>
+public sealed record TextoPdf(int Paginas, IReadOnlyList<string> Renglones)
+{
+    /// <summary>Un PDF escaneado o una foto no traen texto: necesitarían reconocimiento óptico (OCR).</summary>
+    public bool TieneTexto => Renglones.Sum(r => r.Count(char.IsLetterOrDigit)) >= 20;
+}
+
 public sealed record ArchivoDto(byte[] Contenido, string Nombre);
 
 /// <summary>RF-COM-01: un producto con stock en o por debajo de su mínimo.</summary>
@@ -128,17 +142,20 @@ public sealed record RecepcionDto(
     string? NumeroFacturaProveedor,
     DateOnly? FechaFactura,
     decimal Total,
+    decimal? TotalFactura,
     int? DiasCredito,
     DateOnly? FechaVencimientoPago,
     Guid RecibidoPor,
     string RecibidoPorNombre,
     DateTimeOffset? ConfirmadoEn,
     string? Notas,
+    string? ArchivoNombre,
+    List<string> AdvertenciasLectura,
     List<RecepcionLineaDto> Lineas);
 
 public sealed record RecepcionResumenDto(
     Guid Id, EstadoRecepcion Estado, DateOnly Fecha, Guid ProveedorId, string ProveedorNombre, string? NumeroFacturaProveedor,
-    decimal Total, DateOnly? FechaVencimientoPago, string? OrdenNumero);
+    decimal Total, DateOnly? FechaVencimientoPago, string? OrdenNumero, OrigenRecepcion Origen);
 
 /// <summary>Errores del módulo.</summary>
 public static class ComprasErrores
@@ -188,6 +205,19 @@ public static class ComprasErrores
     public static AppError FacturaDuplicada(string numero) =>
         AppError.Conflict("recepcion.factura_duplicada",
             $"La factura {numero} de este proveedor ya se cargó: no se duplica para no sumar dos veces el stock.");
+
+    /// <summary>RN-29: el mismo PDF (misma huella) ya está en otra recepción de este proveedor.</summary>
+    public static AppError ArchivoDuplicado(DateOnly fecha) =>
+        AppError.Conflict("recepcion.archivo_duplicado",
+            $"Este PDF ya se cargó para este proveedor (recepción del {fecha:yyyy-MM-dd}): no se duplica para no sumar dos veces el stock.");
+
+    public static AppError Archivo(string mensaje) => AppError.Validation("recepcion.archivo", mensaje);
+
+    public static readonly AppError PdfIlegible =
+        Archivo("No se pudo abrir el PDF: está dañado o protegido con contraseña. Pídale al proveedor otra copia o cárguelo a mano.");
+
+    public static readonly AppError SinArchivo =
+        AppError.NotFound("recepcion.sin_archivo", "Esta recepción no tiene factura PDF guardada.");
 
     public static AppError Datos(Exception ex) => AppError.Validation("compras.datos", ex.Message);
 }

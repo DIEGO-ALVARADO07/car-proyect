@@ -37,6 +37,9 @@ public sealed class ApiFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
     private WebApplicationFactory<Program>? _factory;
 
+    /// <summary>Carpeta temporal para los archivos que suben las pruebas (facturas PDF); se borra al final.</summary>
+    private readonly string _almacen = Path.Combine(Path.GetTempPath(), $"inventario-pruebas-{Guid.NewGuid():N}");
+
     public string AdminConnectionString { get; private set; } = string.Empty;
     public string AppConnectionString { get; private set; } = string.Empty;
 
@@ -110,6 +113,7 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("SuperAdmin:Email", SuperAdminEmail);
             web.UseSetting("SuperAdmin:Password", SuperAdminPassword);
             web.UseSetting("Seguridad:LoginIntentosPorMinuto", "1000");
+            web.UseSetting("Almacenamiento:Ruta", _almacen);
         });
         _ = _factory.Server; // arranca la API (crea el Super Admin inicial)
     }
@@ -118,6 +122,7 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         if (_factory is not null) await _factory.DisposeAsync();
         await _postgres.DisposeAsync();
+        if (Directory.Exists(_almacen)) Directory.Delete(_almacen, recursive: true);
     }
 
     public HttpClient CrearCliente(string? accessToken = null)

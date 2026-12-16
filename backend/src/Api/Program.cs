@@ -26,6 +26,7 @@ using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Application;
 using Inventario.Proveedores.Infrastructure;
 using Inventario.SharedKernel.Application;
+using Inventario.SharedKernel.Infrastructure.Archivos;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Inventario.Ventas.Application;
 using Inventario.Ventas.Infrastructure;
@@ -53,6 +54,11 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<IUsuarioActual, HttpUsuarioActual>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+
+// Archivos que suben los usuarios (facturas PDF de proveedores). En producción, Almacenamiento__Ruta
+// debe apuntar a un volumen persistente con copia de seguridad.
+builder.Services.AddSingleton<IAlmacenArchivos>(new AlmacenArchivosLocal(
+    builder.Configuration["Almacenamiento:Ruta"] ?? Path.Combine(builder.Environment.ContentRootPath, "almacen")));
 
 // ---------- Módulos ----------
 // Una conexión por petición compartida por todos los módulos (transacciones entre módulos).

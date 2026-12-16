@@ -4,6 +4,7 @@ using Inventario.Compras.Application;
 using Inventario.Compras.Domain;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.SharedKernel.Application;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Inventario.Api.Endpoints;
 
@@ -25,14 +26,15 @@ internal static class ComprasEndpoints
     public sealed record EditarOrdenRequest(DateOnly? FechaEsperada, string? Notas, List<LineaOrdenRequest>? Lineas);
 
     public sealed record LineaRecepcionRequest(
-        Guid ProductoId, decimal Cantidad, decimal? CostoUnitario, decimal? PrecioVentaNuevo, string? ReferenciaProveedor, bool? Incluida);
+        Guid? ProductoId, decimal Cantidad, decimal? CostoUnitario, decimal? PrecioVentaNuevo, string? ReferenciaProveedor, bool? Incluida,
+        string? DescripcionFactura);
 
     public sealed record RecepcionRequest(
         Guid ProveedorId, Guid? OrdenCompraId, Guid? SucursalId, DateOnly? Fecha, string? NumeroFacturaProveedor,
-        DateOnly? FechaFactura, string? Notas, List<LineaRecepcionRequest>? Lineas);
+        DateOnly? FechaFactura, string? Notas, List<LineaRecepcionRequest>? Lineas, decimal? TotalFactura);
 
     public sealed record RevisionRequest(
-        string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas, List<LineaRecepcionRequest>? Lineas);
+        string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas, List<LineaRecepcionRequest>? Lineas, decimal? TotalFactura);
 
     public static IEndpointRouteBuilder MapComprasEndpoints(this IEndpointRouteBuilder app)
     {
@@ -112,12 +114,28 @@ internal static class ComprasEndpoints
             {
                 var result = await handler.HandleAsync(new CrearRecepcionCommand(
                     r.ProveedorId, r.OrdenCompraId, r.SucursalId, r.Fecha, r.NumeroFacturaProveedor, r.FechaFactura, r.Notas,
-                    r.Lineas is null ? null : LineasRecepcion(r.Lineas)), ct);
+                    r.Lineas is null ? null : LineasRecepcion(r.Lineas), r.TotalFactura), ct);
                 return result.IsSuccess
                     ? Results.Created($"/api/v1/compras/recepciones/{result.Value.Id}", result.Value)
                     : result.Error!.ToProblem();
             })
             .WithSummary("Carga una recepción en revisión (con o sin orden); todavía no cambia stock ni precios (RF-COM-06, RN-27)");
+
+        compras.MapPost("/recepciones/factura-pdf", async (IFormFile archivo, [FromForm] Guid proveedorId, [FromForm] Guid? sucursalId,
+                [FromForm] Guid? ordenCompraId, CargarFacturaPdfHandler handler, CancellationToken ct) =>
+            {
+                if (archivo.Length > CargarFacturaPdfHandler.MaxBytes)
+                    return ComprasErrores.Archivo("El archivo está vacío o supera 10 MB.").ToProblem();
+                using var memoria = new MemoryStream((int)archivo.Length);
+                await archivo.CopyToAsync(memoria, ct);
+                var result = await handler.HandleAsync(
+                    new CargarFacturaPdfCommand(proveedorId, sucursalId, ordenCompraId, memoria.ToArray(), archivo.FileName), ct);
+                return result.IsSuccess
+                    ? Results.Created($"/api/v1/compras/recepciones/{result.Value.Id}", result.Value)
+                    : result.Error!.ToProblem();
+            })
+            .DisableAntiforgery() // API con token JWT: no usa cookies
+            .WithSummary("Carga la factura PDF del proveedor (campos 'archivo' y 'proveedorId'): la lee y deja la recepción en revisión con el PDF guardado (RF-COM-08 a 12)");
 
         compras.MapGet("/recepciones", async (Guid? proveedorId, string? estado, DateOnly? desde, DateOnly? hasta, string? factura,
                 int? pagina, int? tamano, ListarRecepcionesHandler handler, CancellationToken ct) =>
@@ -134,8 +152,17 @@ internal static class ComprasEndpoints
 
         compras.MapPut("/recepciones/{id:guid}", async (Guid id, RevisionRequest r, RevisarRecepcionHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, new RevisarRecepcionCommand(
-                    r.NumeroFacturaProveedor, r.FechaFactura, r.Notas, LineasRecepcion(r.Lineas)), ct)))
+                    r.NumeroFacturaProveedor, r.FechaFactura, r.Notas, LineasRecepcion(r.Lineas), r.TotalFactura), ct)))
             .WithSummary("Corrige la recepción en revisión: cantidades, costos, precio de venta y líneas que no llegaron (RF-COM-10)");
+
+        compras.MapGet("/recepciones/{id:guid}/factura-pdf", async (Guid id, DescargarFacturaPdfHandler handler, CancellationToken ct) =>
+            {
+                var result = await handler.HandleAsync(id, ct);
+                return result.IsSuccess
+                    ? Results.File(result.Value.Contenido, "application/pdf", result.Value.Nombre)
+                    : result.Error!.ToProblem();
+            })
+            .WithSummary("El PDF original de la factura del proveedor (RF-COM-12)");
 
         compras.MapPost("/recepciones/{id:guid}/confirmar", async (Guid id, ConfirmarRecepcionHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
@@ -153,7 +180,7 @@ internal static class ComprasEndpoints
 
     private static List<LineaRecepcionCommand> LineasRecepcion(List<LineaRecepcionRequest>? lineas) =>
         [.. (lineas ?? []).Select(l => new LineaRecepcionCommand(
-            l.ProductoId, l.Cantidad, l.CostoUnitario, l.PrecioVentaNuevo, l.ReferenciaProveedor, l.Incluida))];
+            l.ProductoId, l.Cantidad, l.CostoUnitario, l.PrecioVentaNuevo, l.ReferenciaProveedor, l.Incluida, l.DescripcionFactura))];
 
     private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
 

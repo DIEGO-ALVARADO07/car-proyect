@@ -21,6 +21,7 @@
 | Trabajos programados | Hangfire (almacenamiento PostgreSQL) | 1.8.x | Recordatorios, cierres diarios, resúmenes, reintentos. |
 | Excel | ClosedXML | — | Licencia MIT. |
 | PDF | QuestPDF | — | Licencia Community gratis para empresas con ingresos < US$1M/año. |
+| Leer PDF | PdfPig | 0.1.x | Texto de las facturas PDF de los proveedores (D-14). Licencia Apache 2.0, 100 % .NET, local. No hace OCR. |
 | Validación | FluentValidation | — | Reglas de entrada por comando. |
 | Logs | Serilog + Seq (o Grafana Cloud free) | — | Logs estructurados. |
 | Errores | Sentry (plan free) | — | Front y back. |

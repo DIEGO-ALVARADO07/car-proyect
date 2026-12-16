@@ -447,6 +447,28 @@ Content-Type: application/json
 POST {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}/confirmar
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
+### Cargar la factura PDF del proveedor (elegido antes): la lee y deja la recepción en revisión con advertencias
+# Cambie la ruta por un PDF real; el archivo queda guardado con la recepción.
+# @name recepcionPdf
+POST {{Api}}/api/v1/compras/recepciones/factura-pdf
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=FacturaPdf
+
+--FacturaPdf
+Content-Disposition: form-data; name="proveedorId"
+
+{{proveedor.response.body.$.id}}
+--FacturaPdf
+Content-Disposition: form-data; name="archivo"; filename="factura.pdf"
+Content-Type: application/pdf
+
+< ./factura.pdf
+--FacturaPdf--
+
+### El PDF original de la factura
+GET {{Api}}/api/v1/compras/recepciones/{{recepcionPdf.response.body.$.id}}/factura-pdf
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
 ### Categorías de gasto (la primera vez se crean las de uso común)
 # @name categoriasGasto
 GET {{Api}}/api/v1/gastos/categorias

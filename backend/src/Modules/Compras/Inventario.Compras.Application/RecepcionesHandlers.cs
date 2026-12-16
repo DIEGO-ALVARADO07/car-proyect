@@ -9,15 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Inventario.Compras.Application;
 
+/// <param name="ProductoId">Null = línea de la factura que todavía no se asocia a un producto (RF-COM-11).</param>
 /// <param name="CostoUnitario">Costo de la factura. Null = el costo esperado de la orden o el último de ese proveedor.</param>
 /// <param name="PrecioVentaNuevo">Precio de venta que valida el empleado; null = se deja el vigente.</param>
+/// <param name="DescripcionFactura">Cómo la describe la factura del proveedor.</param>
 public sealed record LineaRecepcionCommand(
-    Guid ProductoId,
+    Guid? ProductoId,
     decimal Cantidad,
     decimal? CostoUnitario,
     decimal? PrecioVentaNuevo,
     string? ReferenciaProveedor,
-    bool? Incluida);
+    bool? Incluida,
+    string? DescripcionFactura = null);
 
 /// <param name="Lineas">Vacío con orden de compra = se cargan las cantidades pendientes de la orden.</param>
 /// <param name="Fecha">Día en que llegó la mercancía (por defecto hoy, RN-30).</param>
@@ -29,10 +32,13 @@ public sealed record CrearRecepcionCommand(
     string? NumeroFacturaProveedor,
     DateOnly? FechaFactura,
     string? Notas,
-    IReadOnlyList<LineaRecepcionCommand>? Lineas);
+    IReadOnlyList<LineaRecepcionCommand>? Lineas,
+    decimal? TotalFactura = null);
 
+/// <param name="TotalFactura">Total impreso en la factura (con impuestos): es el valor del pago que se agenda.</param>
 public sealed record RevisarRecepcionCommand(
-    string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas, IReadOnlyList<LineaRecepcionCommand> Lineas);
+    string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas, IReadOnlyList<LineaRecepcionCommand> Lineas,
+    decimal? TotalFactura = null);
 
 public sealed record RecepcionesQuery(
     Guid? ProveedorId, EstadoRecepcion? Estado, DateOnly? Desde, DateOnly? Hasta, string? Factura, int? Pagina, int? Tamano);
@@ -73,7 +79,7 @@ public sealed class CrearRecepcionHandler(ServicioRecepciones servicio, ITenantC
         var lineas = await servicio.PrepararLineasAsync(proveedor.Id, orden, pedidas, ct);
         if (!lineas.IsSuccess) return Falla(lineas.Error!);
 
-        var datos = new DatosRecepcion(command.NumeroFacturaProveedor, command.FechaFactura, command.Notas);
+        var datos = new DatosRecepcion(command.NumeroFacturaProveedor, command.FechaFactura, command.Notas, command.TotalFactura);
         var hoy = await ContextoCompras.HoyAsync(db, tenantId, clock, ct);
         if (command.Fecha is { } fecha && fecha > hoy)
             return Falla(ComprasErrores.Datos(new DomainException("La fecha de llegada no puede ser futura.")));
@@ -117,7 +123,7 @@ public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, TimePr
 
         try
         {
-            recepcion.Revisar(new DatosRecepcion(command.NumeroFacturaProveedor, command.FechaFactura, command.Notas),
+            recepcion.Revisar(new DatosRecepcion(command.NumeroFacturaProveedor, command.FechaFactura, command.Notas, command.TotalFactura),
                 lineas.Value, clock.GetUtcNow());
         }
         catch (DomainException ex)
@@ -204,14 +210,14 @@ public sealed class ConfirmarRecepcionHandler(
 
             await db.SaveChangesAsync(ct2);
 
-            // RF-COM-07: la factura queda agendada para pagar (si tiene valor).
-            if (recepcion.Total > 0)
+            // RF-COM-07: la factura queda agendada para pagar (si tiene valor): su total impreso o, sin él, la suma de las líneas.
+            if (recepcion.MontoAPagar > 0)
             {
                 var nombre = recepcion.NumeroFacturaProveedor is { } numero
                     ? $"Factura {numero} de {proveedor.Nombre}"
                     : $"Mercancía de {proveedor.Nombre} recibida el {recepcion.Fecha.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}";
                 var obligacion = await calendario.CrearDeRecepcionAsync(new ObligacionDeRecepcion(
-                    recepcion.Id, recepcion.ProveedorId, recepcion.SucursalId, recepcion.Total, recepcion.FechaVencimientoPago!.Value,
+                    recepcion.Id, recepcion.ProveedorId, recepcion.SucursalId, recepcion.MontoAPagar, recepcion.FechaVencimientoPago!.Value,
                     nombre.Length > 120 ? nombre[..120] : nombre), ct2);
                 if (!obligacion.IsSuccess) return Result.Failure<RecepcionDto>(obligacion.Error!);
             }
@@ -269,7 +275,7 @@ public sealed class ListarRecepcionesHandler(IComprasDbContext db)
                 r.Id, r.Estado, r.Fecha, r.ProveedorId,
                 db.Proveedores.Where(p => p.Id == r.ProveedorId).Select(p => p.Nombre).FirstOrDefault() ?? "",
                 r.NumeroFacturaProveedor, r.Total, r.FechaVencimientoPago,
-                db.OrdenesCompra.Where(o => o.Id == r.OrdenCompraId).Select(o => o.Numero).FirstOrDefault()))
+                db.OrdenesCompra.Where(o => o.Id == r.OrdenCompraId).Select(o => o.Numero).FirstOrDefault(), r.Origen))
             .ToListAsync(ct);
         return new Pagina<RecepcionResumenDto>(items, numero, tamano, total);
     }
@@ -289,7 +295,7 @@ public sealed class ServicioRecepciones(IComprasDbContext db)
         Guid proveedorId, OrdenCompra? orden, IReadOnlyList<LineaRecepcionCommand> pedidas, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(pedidas);
-        var ids = pedidas.Select(l => l.ProductoId).Distinct().ToList();
+        var ids = pedidas.Where(l => l.ProductoId is not null).Select(l => l.ProductoId!.Value).Distinct().ToList();
         var productos = await db.Productos.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         var condiciones = await db.ProductoProveedores
             .Where(pp => pp.ProveedorId == proveedorId && ids.Contains(pp.ProductoId))
@@ -298,20 +304,34 @@ public sealed class ServicioRecepciones(IComprasDbContext db)
         var lineas = new List<LineaRecepcionNueva>(pedidas.Count);
         foreach (var pedida in pedidas)
         {
-            if (!productos.TryGetValue(pedida.ProductoId, out var producto))
-                return Result.Failure<List<LineaRecepcionNueva>>(ComprasErrores.ProductoNoEncontrado(pedida.ProductoId));
+            // RF-COM-11: línea de la factura sin producto todavía; no se puede confirmar incluida hasta asociarla.
+            if (pedida.ProductoId is not { } productoId)
+            {
+                lineas.Add(new LineaRecepcionNueva(
+                    null, null, pedida.ReferenciaProveedor, pedida.DescripcionFactura, pedida.Cantidad, pedida.CostoUnitario ?? 0,
+                    pedida.Incluida ?? true, null, null));
+                continue;
+            }
+
+            if (!productos.TryGetValue(productoId, out var producto))
+                return Result.Failure<List<LineaRecepcionNueva>>(ComprasErrores.ProductoNoEncontrado(productoId));
             if (producto.Estado == "inactivo")
                 return Result.Failure<List<LineaRecepcionNueva>>(ComprasErrores.ProductoInactivo(producto.Referencia));
 
-            var deOrden = orden?.Lineas.FirstOrDefault(l => l.ProductoId == pedida.ProductoId);
-            var vinculo = condiciones.GetValueOrDefault(pedida.ProductoId);
+            var deOrden = orden?.Lineas.FirstOrDefault(l => l.ProductoId == productoId);
+            var vinculo = condiciones.GetValueOrDefault(productoId);
             lineas.Add(new LineaRecepcionNueva(
-                pedida.ProductoId, deOrden?.Id, pedida.ReferenciaProveedor ?? deOrden?.ReferenciaProveedor ?? vinculo?.ReferenciaProveedor,
-                null, pedida.Cantidad, pedida.CostoUnitario ?? deOrden?.CostoUnitario ?? vinculo?.Costo ?? producto.CostoPromedio ?? 0,
+                productoId, deOrden?.Id, pedida.ReferenciaProveedor ?? deOrden?.ReferenciaProveedor ?? vinculo?.ReferenciaProveedor,
+                pedida.DescripcionFactura, pedida.Cantidad, pedida.CostoUnitario ?? deOrden?.CostoUnitario ?? vinculo?.Costo ?? producto.CostoPromedio ?? 0,
                 pedida.Incluida ?? true, producto.PrecioVenta, pedida.PrecioVentaNuevo));
         }
         return Result.Success(lineas);
     }
+
+    /// <summary>RN-29: el mismo PDF ya está en otra recepción viva de este proveedor (fecha de esa recepción).</summary>
+    public Task<DateOnly?> ArchivoYaCargadoAsync(Guid proveedorId, string sha256, CancellationToken ct) =>
+        db.Recepciones.Where(r => r.ProveedorId == proveedorId && r.ArchivoSha256 == sha256 && r.Estado != EstadoRecepcion.Descartada)
+            .Select(r => (DateOnly?)r.Fecha).FirstOrDefaultAsync(ct);
 
     /// <summary>RN-29: otra recepción viva (no descartada) con la misma factura del mismo proveedor.</summary>
     public Task<bool> FacturaYaCargadaAsync(Recepcion recepcion, CancellationToken ct)
@@ -358,8 +378,8 @@ internal static class LecturaCompras
 
         return new RecepcionDto(
             r.Id, r.Estado, r.Origen, r.Fecha, r.SucursalId, r.ProveedorId, proveedor, r.OrdenCompraId, orden,
-            r.NumeroFacturaProveedor, r.FechaFactura, r.Total, r.DiasCredito, r.FechaVencimientoPago, r.RecibidoPor, usuario ?? "",
-            r.ConfirmadoEn, r.Notas,
+            r.NumeroFacturaProveedor, r.FechaFactura, r.Total, r.TotalFactura, r.DiasCredito, r.FechaVencimientoPago, r.RecibidoPor, usuario ?? "",
+            r.ConfirmadoEn, r.Notas, r.ArchivoNombre, [.. r.AdvertenciasLectura],
             [.. r.Lineas.OrderBy(l => l.Linea).Select(l =>
             {
                 var producto = l.ProductoId is { } pid ? productos.GetValueOrDefault(pid) : null;

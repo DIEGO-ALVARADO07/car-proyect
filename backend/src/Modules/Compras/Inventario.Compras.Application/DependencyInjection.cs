@@ -27,6 +27,8 @@ public static class DependencyInjection
         services.AddScoped<DescartarRecepcionHandler>();
         services.AddScoped<ObtenerRecepcionHandler>();
         services.AddScoped<ListarRecepcionesHandler>();
+        services.AddScoped<CargarFacturaPdfHandler>();
+        services.AddScoped<DescargarFacturaPdfHandler>();
         return services;
     }
 }

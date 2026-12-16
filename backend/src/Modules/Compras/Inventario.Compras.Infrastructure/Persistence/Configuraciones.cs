@@ -74,6 +74,10 @@ internal sealed class RecepcionConfiguration : IEntityTypeConfiguration<Recepcio
             t.HasCheckConstraint("ck_recepciones_confirmada",
                 "estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL AND fecha_vencimiento_pago IS NOT NULL)");
             t.HasCheckConstraint("ck_recepciones_total", "total >= 0");
+            t.HasCheckConstraint("ck_recepciones_total_factura", "total_factura IS NULL OR total_factura >= 0");
+            // RF-COM-12: la recepción leída de un PDF siempre guarda el archivo.
+            t.HasCheckConstraint("ck_recepciones_archivo",
+                "origen <> 'factura_pdf' OR (archivo_clave IS NOT NULL AND archivo_sha256 IS NOT NULL)");
         });
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
@@ -82,7 +86,13 @@ internal sealed class RecepcionConfiguration : IEntityTypeConfiguration<Recepcio
         builder.Property(r => r.NumeroFacturaProveedor).HasMaxLength(Recepcion.MaxNumeroFactura);
         builder.Property(r => r.Total).HasPrecision(14, 2);
         builder.Property(r => r.Notas).HasMaxLength(Recepcion.MaxNotas);
+        builder.Property(r => r.TotalFactura).HasPrecision(14, 2);
+        builder.Property(r => r.ArchivoClave).HasMaxLength(200);
+        builder.Property(r => r.ArchivoNombre).HasMaxLength(Recepcion.MaxNombreArchivo);
+        builder.Property(r => r.ArchivoSha256).HasMaxLength(64).IsFixedLength();
+        builder.Property(r => r.AdvertenciasLectura).ComoJsonb().HasDefaultValueSql("'[]'::jsonb");
         builder.Ignore(r => r.LineasIncluidas);
+        builder.Ignore(r => r.MontoAPagar);
 
         builder.HasMany(r => r.Lineas).WithOne().HasForeignKey(l => l.RecepcionId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.Lineas).HasField("_lineas").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -101,6 +111,10 @@ internal sealed class RecepcionConfiguration : IEntityTypeConfiguration<Recepcio
         builder.HasIndex(r => new { r.TenantId, r.ProveedorId, r.NumeroFacturaProveedor }).IsUnique()
             .HasFilter("numero_factura_proveedor IS NOT NULL AND estado <> 'descartada'")
             .HasDatabaseName("ux_recepciones_factura");
+        // RN-29: el mismo PDF (misma huella) tampoco se carga dos veces.
+        builder.HasIndex(r => new { r.TenantId, r.ProveedorId, r.ArchivoSha256 }).IsUnique()
+            .HasFilter("archivo_sha256 IS NOT NULL AND estado <> 'descartada'")
+            .HasDatabaseName("ux_recepciones_archivo");
         builder.HasIndex(r => new { r.TenantId, r.Estado, r.Fecha });
         builder.HasIndex(r => new { r.TenantId, r.FechaVencimientoPago });
     }

@@ -19,6 +19,8 @@ obj/
 *.userprefs
 .vs/
 TestResults/
+# Archivos que suben los usuarios en desarrollo (facturas PDF)
+backend/src/Api/almacen/
 coverage/
 *.coverage
 *.trx

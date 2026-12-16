@@ -448,6 +448,33 @@ namespace Inventario.Compras.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("actualizado_en");
 
+                    b.Property<string>("AdvertenciasLectura")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("advertencias_lectura")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("ArchivoClave")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("archivo_clave");
+
+                    b.Property<string>("ArchivoNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("archivo_nombre");
+
+                    b.Property<string>("ArchivoSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("archivo_sha256")
+                        .IsFixedLength();
+
+                    b.Property<int?>("ArchivoTamano")
+                        .HasColumnType("integer")
+                        .HasColumnName("archivo_tamano");
+
                     b.Property<DateTimeOffset?>("ConfirmadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmado_en");
@@ -527,6 +554,11 @@ namespace Inventario.Compras.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("total");
 
+                    b.Property<decimal?>("TotalFactura")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total_factura");
+
                     b.HasKey("Id")
                         .HasName("pk_recepciones");
 
@@ -551,6 +583,11 @@ namespace Inventario.Compras.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Estado", "Fecha")
                         .HasDatabaseName("ix_recepciones_tenant_id_estado_fecha");
 
+                    b.HasIndex("TenantId", "ProveedorId", "ArchivoSha256")
+                        .IsUnique()
+                        .HasDatabaseName("ux_recepciones_archivo")
+                        .HasFilter("archivo_sha256 IS NOT NULL AND estado <> 'descartada'");
+
                     b.HasIndex("TenantId", "ProveedorId", "NumeroFacturaProveedor")
                         .IsUnique()
                         .HasDatabaseName("ux_recepciones_factura")
@@ -558,6 +595,8 @@ namespace Inventario.Compras.Infrastructure.Persistence.Migrations
 
                     b.ToTable("recepciones", null, t =>
                         {
+                            t.HasCheckConstraint("ck_recepciones_archivo", "origen <> 'factura_pdf' OR (archivo_clave IS NOT NULL AND archivo_sha256 IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_recepciones_confirmada", "estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL AND fecha_vencimiento_pago IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_recepciones_estado", "estado IN ('en_revision','confirmada','descartada')");
@@ -565,6 +604,8 @@ namespace Inventario.Compras.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_recepciones_origen", "origen IN ('manual','factura_pdf')");
 
                             t.HasCheckConstraint("ck_recepciones_total", "total >= 0");
+
+                            t.HasCheckConstraint("ck_recepciones_total_factura", "total_factura IS NULL OR total_factura >= 0");
                         });
                 });
 

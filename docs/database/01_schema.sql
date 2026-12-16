@@ -926,8 +926,14 @@ CREATE TABLE recepciones (
     numero_factura_proveedor varchar(40),
     fecha_factura           date,
     total                   numeric(14,2)   NOT NULL DEFAULT 0 CHECK (total >= 0),
+    total_factura           numeric(14,2)   CHECK (total_factura IS NULL OR total_factura >= 0),
     dias_credito            integer,
     fecha_vencimiento_pago  date,
+    archivo_clave           varchar(200),
+    archivo_nombre          varchar(200),
+    archivo_tamano          integer,
+    archivo_sha256          char(64),
+    advertencias_lectura    jsonb           NOT NULL DEFAULT '[]'::jsonb,
     recibido_por            uuid            NOT NULL REFERENCES usuarios(id),
     confirmado_por          uuid            REFERENCES usuarios(id),
     confirmado_en           timestamptz,
@@ -935,14 +941,22 @@ CREATE TABLE recepciones (
     notas                   varchar(300),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz,
-    CHECK (estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL AND fecha_vencimiento_pago IS NOT NULL))
+    CHECK (estado <> 'confirmada' OR (confirmado_por IS NOT NULL AND confirmado_en IS NOT NULL AND fecha_vencimiento_pago IS NOT NULL)),
+    CHECK (origen <> 'factura_pdf' OR (archivo_clave IS NOT NULL AND archivo_sha256 IS NOT NULL))
 );
-COMMENT ON TABLE recepciones IS 'Entrada de mercancía (con o sin orden de compra; total o parcial). Solo al confirmarla suma stock, actualiza costos y precios y fija la fecha de pago (RN-27). La carga desde la factura PDF (origen factura_pdf y su archivo) llega con la decisión P-08.';
+COMMENT ON TABLE recepciones IS 'Entrada de mercancía (con o sin orden de compra; total o parcial), a mano o leyendo la factura PDF del proveedor (origen factura_pdf, D-14). Solo al confirmarla suma stock, actualiza costos y precios y fija la fecha de pago (RN-27).';
+COMMENT ON COLUMN recepciones.total_factura IS 'Total impreso en la factura (con IVA). Si existe, es el valor del pago agendado en el calendario; si no, total (suma de las líneas).';
+COMMENT ON COLUMN recepciones.archivo_clave IS 'RF-COM-12: dónde quedó el PDF original en el almacén de archivos ({empresa}/facturas-proveedor/{id}.pdf). Se descarga solo a través de la recepción (RLS).';
+COMMENT ON COLUMN recepciones.archivo_sha256 IS 'Huella del PDF: el mismo archivo no se carga dos veces para el mismo proveedor (RN-29).';
+COMMENT ON COLUMN recepciones.advertencias_lectura IS 'Lo que la lectura del PDF no pudo leer o debe revisar el empleado (número, fecha, total, líneas sin cantidad o que no cuadran).';
 COMMENT ON COLUMN recepciones.fecha IS 'Día en que llegó la mercancía y se cargó la factura: desde aquí se cuentan los días de crédito (RN-30).';
 COMMENT ON COLUMN recepciones.fecha_vencimiento_pago IS 'fecha + días de crédito del proveedor (copiados al confirmar). El calendario de pagos agenda la obligación con esta fecha (RF-COM-07).';
 -- RN-29: una factura del proveedor se carga una sola vez (las descartadas no cuentan).
 CREATE UNIQUE INDEX ux_recepciones_factura ON recepciones (tenant_id, proveedor_id, numero_factura_proveedor)
     WHERE numero_factura_proveedor IS NOT NULL AND estado <> 'descartada';
+-- RN-29: tampoco el mismo PDF (misma huella).
+CREATE UNIQUE INDEX ux_recepciones_archivo ON recepciones (tenant_id, proveedor_id, archivo_sha256)
+    WHERE archivo_sha256 IS NOT NULL AND estado <> 'descartada';
 
 CREATE TABLE recepcion_detalles (
     id                      uuid            PRIMARY KEY,

@@ -2,7 +2,7 @@ using Inventario.SharedKernel.Domain;
 
 namespace Inventario.Compras.Domain;
 
-/// <summary>Cómo se cargó: a mano o leyendo la factura PDF del proveedor (RF-COM-08, pendiente de P-08).</summary>
+/// <summary>Cómo se cargó: a mano o leyendo la factura PDF del proveedor (RF-COM-08).</summary>
 public enum OrigenRecepcion
 {
     Manual,
@@ -31,7 +31,13 @@ public sealed record LineaRecepcionNueva(
     decimal? PrecioVentaAnterior,
     decimal? PrecioVentaNuevo);
 
-public sealed record DatosRecepcion(string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas);
+/// <param name="TotalFactura">Total impreso en la factura (con impuestos): es lo que se le debe al proveedor.</param>
+public sealed record DatosRecepcion(string? NumeroFacturaProveedor, DateOnly? FechaFactura, string? Notas, decimal? TotalFactura = null);
+
+/// <summary>RF-COM-12: el PDF original guardado con la recepción.</summary>
+/// <param name="Clave">Dónde quedó en el almacén de archivos.</param>
+/// <param name="Sha256">Huella del contenido: el mismo PDF no se carga dos veces (RN-29).</param>
+public sealed record ArchivoFactura(string Clave, string Nombre, int Tamano, string Sha256);
 
 /// <summary>
 /// RF-COM-06: entrada de mercancía de un proveedor, con o sin orden de compra, total o parcial.
@@ -48,6 +54,8 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
     public const int MaxLineas = 500;
     public const int MaxNumeroFactura = 40;
     public const int MaxNotas = 300;
+    public const int MaxNombreArchivo = 200;
+    public const int MaxAdvertencias = 50;
 
     private readonly List<RecepcionDetalle> _lineas = [];
 
@@ -63,6 +71,17 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
 
     /// <summary>Σ cantidad × costo de las líneas incluidas.</summary>
     public decimal Total { get; private set; }
+
+    /// <summary>Total impreso en la factura (con impuestos). Si existe, es el valor del pago agendado (RF-COM-07).</summary>
+    public decimal? TotalFactura { get; private set; }
+
+    public string? ArchivoClave { get; private set; }
+    public string? ArchivoNombre { get; private set; }
+    public int? ArchivoTamano { get; private set; }
+    public string? ArchivoSha256 { get; private set; }
+
+    /// <summary>Lo que la lectura del PDF no pudo leer o debe revisar el empleado (RF-COM-09).</summary>
+    public List<string> AdvertenciasLectura { get; private set; } = [];
 
     /// <summary>Copia de los días de crédito del proveedor al confirmar.</summary>
     public int? DiasCredito { get; private set; }
@@ -106,18 +125,62 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
         return recepcion;
     }
 
+    /// <summary>
+    /// RF-COM-08 / RF-COM-09: recepción armada con lo que se leyó de la factura PDF. Puede quedar sin
+    /// líneas (PDF escaneado o ilegible): el empleado las escribe en la revisión mirando el PDF.
+    /// </summary>
+    public static Recepcion CrearDesdeFactura(
+        Guid tenantId, Guid sucursalId, Guid proveedorId, Guid? ordenCompraId, DateOnly fecha, DatosRecepcion datos,
+        IReadOnlyList<LineaRecepcionNueva> lineas, ArchivoFactura archivo, IReadOnlyList<string> advertencias,
+        Guid usuarioId, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(archivo);
+        ArgumentNullException.ThrowIfNull(advertencias);
+        if (tenantId == Guid.Empty || sucursalId == Guid.Empty || proveedorId == Guid.Empty || usuarioId == Guid.Empty)
+            throw new DomainException("La recepción necesita empresa, sucursal, proveedor y usuario.");
+        if (string.IsNullOrWhiteSpace(archivo.Clave) || archivo.Tamano <= 0 || archivo.Sha256.Length != 64)
+            throw new DomainException("Falta el archivo de la factura.");
+
+        var nombre = string.IsNullOrWhiteSpace(archivo.Nombre) ? "factura.pdf" : Path.GetFileName(archivo.Nombre.Trim());
+        var recepcion = new Recepcion
+        {
+            TenantId = tenantId,
+            SucursalId = sucursalId,
+            ProveedorId = proveedorId,
+            OrdenCompraId = ordenCompraId,
+            Origen = OrigenRecepcion.FacturaPdf,
+            Estado = EstadoRecepcion.EnRevision,
+            Fecha = fecha,
+            RecibidoPor = usuarioId,
+            CreadoEn = ahora,
+            ArchivoClave = archivo.Clave,
+            ArchivoNombre = nombre.Length > MaxNombreArchivo ? nombre[^MaxNombreArchivo..] : nombre,
+            ArchivoTamano = archivo.Tamano,
+            ArchivoSha256 = archivo.Sha256.ToLowerInvariant(),
+            AdvertenciasLectura = [.. advertencias.Take(MaxAdvertencias)],
+        };
+        recepcion.Aplicar(datos, lineas, exigirLineas: false, ahora);
+        recepcion.ActualizadoEn = null;
+        return recepcion;
+    }
+
     /// <summary>RF-COM-10: en la revisión se corrigen datos de la factura, cantidades, costos y precios.</summary>
-    public void Revisar(DatosRecepcion datos, IReadOnlyList<LineaRecepcionNueva> lineas, DateTimeOffset ahora)
+    public void Revisar(DatosRecepcion datos, IReadOnlyList<LineaRecepcionNueva> lineas, DateTimeOffset ahora) =>
+        Aplicar(datos, lineas, exigirLineas: true, ahora);
+
+    private void Aplicar(DatosRecepcion datos, IReadOnlyList<LineaRecepcionNueva> lineas, bool exigirLineas, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(datos);
         ArgumentNullException.ThrowIfNull(lineas);
         ValidarEnRevision();
-        if (lineas.Count == 0) throw new DomainException("La recepción necesita al menos una línea.");
+        if (exigirLineas && lineas.Count == 0) throw new DomainException("La recepción necesita al menos una línea.");
         if (lineas.Count > MaxLineas) throw new DomainException($"Una recepción admite máximo {MaxLineas} líneas.");
+        if (datos.TotalFactura is { } totalFactura) Cantidades.ValidarPesos(totalFactura, "El total de la factura");
 
         NumeroFacturaProveedor = Texto.Codigo(datos.NumeroFacturaProveedor, MaxNumeroFactura, "El número de la factura");
         FechaFactura = datos.FechaFactura;
         Notas = Texto.Opcional(datos.Notas, MaxNotas, "Las notas");
+        TotalFactura = datos.TotalFactura;
 
         _lineas.Clear();
         for (var i = 0; i < lineas.Count; i++) _lineas.Add(new RecepcionDetalle(this, i + 1, lineas[i]));
@@ -154,6 +217,9 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
         DescartadaEn = ahora;
         ActualizadoEn = ahora;
     }
+
+    /// <summary>RF-COM-07: lo que se le debe al proveedor: el total de la factura o, sin él, la suma de las líneas.</summary>
+    public decimal MontoAPagar => TotalFactura ?? Total;
 
     private decimal CalcularTotal() => LineasIncluidas.Sum(l => l.Subtotal);
 

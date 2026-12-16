@@ -37,8 +37,14 @@ erDiagram
         varchar numero_factura_proveedor
         date fecha_factura
         numeric total
+        numeric total_factura
         integer dias_credito
         date fecha_vencimiento_pago
+        varchar archivo_clave
+        varchar archivo_nombre
+        integer archivo_tamano
+        char archivo_sha256
+        jsonb advertencias_lectura
         uuid recibido_por FK
         uuid confirmado_por FK
         timestamptz confirmado_en
