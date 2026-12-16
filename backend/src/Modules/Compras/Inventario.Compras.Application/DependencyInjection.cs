@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Application;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventario.Compras.Application;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ListarRecepcionesHandler>();
         services.AddScoped<CargarFacturaPdfHandler>();
         services.AddScoped<DescargarFacturaPdfHandler>();
+        services.AddScoped<ITareaProgramada, AvisoStockBajo>();
         return services;
     }
 }

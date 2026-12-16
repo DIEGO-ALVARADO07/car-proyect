@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Application;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventario.Finanzas.Application;
@@ -9,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<PanelFinanzasHandler>();
         services.AddScoped<ExportarFlujoCajaHandler>();
+        services.AddScoped<ITareaProgramada, AvisosFinancieros>();
         return services;
     }
 }

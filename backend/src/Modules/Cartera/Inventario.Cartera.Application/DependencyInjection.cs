@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Application;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventario.Cartera.Application;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<FichaClienteHandler>();
         services.AddScoped<RegistrarAbonoHandler>();
         services.AddScoped<RegistrarGestionHandler>();
+        services.AddScoped<ITareaProgramada, AvisosDeCartera>();
         return services;
     }
 }

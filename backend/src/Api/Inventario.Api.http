@@ -526,3 +526,48 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### Flujo de caja de la semana en Excel
 GET {{Api}}/api/v1/finanzas/flujo-caja/excel?periodo=semana
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Mi campanita (soloNoLeidas=true para filtrar)
+GET {{Api}}/api/v1/notificaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cuántas tengo sin leer
+GET {{Api}}/api/v1/notificaciones/no-leidas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Marcar todas como leídas
+POST {{Api}}/api/v1/notificaciones/leidas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Registrar este dispositivo para push (token de Firebase; plataforma android, web o ios)
+POST {{Api}}/api/v1/notificaciones/dispositivos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "token": "token-de-firebase", "plataforma": "android", "descripcion": "Celular del Dueño" }
+
+### Mis preferencias: sin push de ventas y silencio de 22:00 a 06:00
+PUT {{Api}}/api/v1/notificaciones/preferencias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "eventos": [ { "evento": "VENTA_REGISTRADA", "recibirPush": false, "recibirWhatsapp": false } ],
+  "silencio": { "desde": "22:00:00", "hasta": "06:00:00" }
+}
+
+### Reglas de la empresa: día sin ganancia con margen mínimo del 10 % y por WhatsApp
+PUT {{Api}}/api/v1/notificaciones/reglas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+[ { "evento": "DIA_SIN_GANANCIA", "activa": true, "canalInapp": true, "canalPush": false, "canalWhatsapp": true,
+    "parametros": { "umbral_margen_pct": "10" } } ]
+
+### Registro de envíos (estado: pendiente|enviado|fallido|omitido; canal: push|whatsapp)
+GET {{Api}}/api/v1/notificaciones/envios?canal=whatsapp
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### WhatsApp del mes contra el tope del plan
+GET {{Api}}/api/v1/notificaciones/whatsapp/uso
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

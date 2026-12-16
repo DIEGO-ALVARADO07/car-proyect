@@ -21,6 +21,7 @@ public sealed class AprobarSolicitudCreditoHandler(
     IUnidadDeTrabajo unidad,
     ITenantContext tenant,
     IUsuarioActual usuario,
+    INotificador notificador,
     TimeProvider clock)
 {
     public async Task<Result<VentaDto>> HandleAsync(Guid id, bool verCostos, CancellationToken ct)
@@ -56,13 +57,16 @@ public sealed class AprobarSolicitudCreditoHandler(
 
             solicitud.Aprobar(usuarioId, venta.Value, ahora);
             await db.SaveChangesAsync(ct2);
+            await notificador.NotificarAsync(new Aviso(EventosNotificacion.CreditoSolicitudResuelta, "Crédito aprobado",
+                $"Se aprobó el crédito de {cliente.Nombre} y la venta quedó registrada.")
+                { EntidadTipo = "venta", EntidadId = venta.Value, UsuarioDestino = solicitud.SolicitadoPor }, ct2);
             return Result.Success(await servicio.LeerAsync(venta.Value, verCostos, ct2));
         }, ct);
     }
 }
 
 /// <summary>RF-CAR-16: el Dueño rechaza la solicitud con motivo. No queda venta.</summary>
-public sealed class RechazarSolicitudCreditoHandler(IVentasDbContext db, IUsuarioActual usuario, TimeProvider clock)
+public sealed class RechazarSolicitudCreditoHandler(IVentasDbContext db, IUsuarioActual usuario, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<SolicitudCreditoDto>> HandleAsync(Guid id, string? motivo, CancellationToken ct)
     {
@@ -76,6 +80,9 @@ public sealed class RechazarSolicitudCreditoHandler(IVentasDbContext db, IUsuari
         catch (DomainException ex) { return Result.Failure<SolicitudCreditoDto>(VentasErrores.Datos(ex)); }
 
         await db.SaveChangesAsync(ct);
+        await notificador.NotificarAsync(new Aviso(EventosNotificacion.CreditoSolicitudResuelta, "Crédito rechazado",
+            $"Se rechazó la solicitud de crédito por {Formato.Pesos(solicitud.Total)}." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"))
+            { EntidadTipo = "solicitud_credito", EntidadId = solicitud.Id, UsuarioDestino = solicitud.SolicitadoPor }, ct);
         return Result.Success((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, ct))!);
     }
 }

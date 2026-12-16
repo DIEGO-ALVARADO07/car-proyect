@@ -285,7 +285,7 @@ public sealed class CancelarImportacionHandler(IImportacionDbContext db)
 /// </summary>
 public sealed class ConfirmarImportacionHandler(
     IImportacionDbContext db, ImportacionCatalogo catalogo, IRegistroMovimientos kardex, IUnidadDeTrabajo unidad,
-    TimeProvider clock)
+    INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct)
     {
@@ -334,6 +334,19 @@ public sealed class ConfirmarImportacionHandler(
         importacion = await db.Importaciones.FirstAsync(i => i.Id == id, ct);
         importacion.Terminar(creados, actualizados, omitidos, fallidos, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
+
+        // RF-IMP-13: los productos que quedaron pendientes por completar se avisan al Dueño (una vez por importación).
+        var pendientesPorCompletar = filas.Count(f => f.Procesada && f.ProductoId != null && f.Resultado == ResultadoFila.Pendiente);
+        if (pendientesPorCompletar > 0)
+        {
+            await notificador.NotificarAsync(new Aviso(EventosNotificacion.ImportacionPendientes, "Productos pendientes por completar",
+                $"La importación de {importacion.NombreArchivo} dejó {pendientesPorCompletar} producto(s) pendientes por completar.")
+            {
+                EntidadTipo = "importacion",
+                EntidadId = id,
+                Clave = $"importacion:{id:N}",
+            }, ct);
+        }
 
         return Result.Success((await ImportacionConsultas.ObtenerAsync(db, id, ct))!);
     }

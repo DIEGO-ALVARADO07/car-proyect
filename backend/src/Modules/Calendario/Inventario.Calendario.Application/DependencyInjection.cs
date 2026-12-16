@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Application;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventario.Calendario.Application;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<AjustarOcurrenciaHandler>();
         services.AddScoped<OmitirOcurrenciaHandler>();
         services.AddScoped<PagarOcurrenciaHandler>();
+        services.AddScoped<ITareaProgramada, AvisosDePagos>();
         return services;
     }
 }

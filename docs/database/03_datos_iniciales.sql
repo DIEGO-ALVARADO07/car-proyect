@@ -89,4 +89,5 @@ INSERT INTO eventos_notificacion (codigo, nombre, destinatario_defecto, canal_in
 ('PAGO_PROXIMO',           'Pago del negocio próximo a vencer','dueno',     true, true,  true,  'N días antes (obligaciones.dias_aviso)'),
 ('PAGO_VENCIDO',           'Pago del negocio vencido',        'dueno',      true, true,  true,  NULL),
 ('DIA_SIN_GANANCIA',       'Día sin ganancia',                'dueno',      true, false, true,  'Utilidad <= 0 o margen bajo el umbral'),
-('RESUMEN_PERIODICO',      'Resumen económico periódico',     'dueno',      true, false, true,  'Semanal y/o mensual');
+('RESUMEN_PERIODICO',      'Resumen económico periódico',     'dueno',      true, false, true,  'Semanal y/o mensual'),
+('TOPE_WHATSAPP',          'Tope mensual de WhatsApp',        'dueno',      true, true,  false, 'Al 80 % y al 100 % del tope del plan (RF-NOT-06)');

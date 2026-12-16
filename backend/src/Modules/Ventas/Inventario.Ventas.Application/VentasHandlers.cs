@@ -67,6 +67,7 @@ public sealed class RegistrarVentaHandler(
     IUnidadDeTrabajo unidad,
     ITenantContext tenant,
     IUsuarioActual usuario,
+    INotificador notificador,
     TimeProvider clock)
 {
     public async Task<Result<RegistroVentaDto>> HandleAsync(RegistrarVentaCommand command, CancellationToken ct)
@@ -194,6 +195,12 @@ public sealed class RegistrarVentaHandler(
 
         db.SolicitudesCredito.Add(solicitud);
         await db.SaveChangesAsync(ct);
+
+        // RF-CAR-15: el Dueño aprueba o rechaza desde la notificación.
+        await notificador.NotificarAsync(new Aviso(EventosNotificacion.CreditoPorAprobar, "Crédito por aprobar",
+            $"{cliente.Nombre} pide su primer crédito: {Formato.Pesos(total - pagos.Sum(p => p.Valor))} en {plan.NumeroCuotas} cuotas "
+            + $"(compra de {Formato.Pesos(total)}).")
+            { EntidadTipo = "solicitud_credito", EntidadId = solicitud.Id }, ct);
         return Result.Success(solicitud.Id);
     }
 
@@ -256,6 +263,7 @@ public sealed class ServicioVentas(
     IRegistroMovimientos kardex,
     IRegistroCreditos creditos,
     IConsecutivos consecutivos,
+    INotificador notificador,
     TimeProvider clock)
 {
     public const string PrefijoVenta = "V-";
@@ -311,6 +319,14 @@ public sealed class ServicioVentas(
                 plan.NumeroCuotas, plan.Frecuencia, plan.FechaPrimerVencimiento, venta.VendedorId), ct);
             if (!credito.IsSuccess) return Result.Failure<Guid>(credito.Error!);
         }
+
+        // RF-VEN-15: el Dueño se entera de cada venta (la de crédito como CREDITO_NUEVO).
+        await notificador.NotificarAsync(venta.Tipo == TipoVenta.Credito
+            ? new Aviso(EventosNotificacion.CreditoNuevo, "Nueva venta a crédito",
+                $"Venta {venta.Numero} a crédito por {Formato.Pesos(venta.Total)} (cuota inicial {Formato.Pesos(venta.CuotaInicial)}).")
+                { EntidadTipo = "venta", EntidadId = venta.Id }
+            : new Aviso(EventosNotificacion.VentaRegistrada, "Venta realizada", $"Venta {venta.Numero} de contado por {Formato.Pesos(venta.Total)}.")
+                { EntidadTipo = "venta", EntidadId = venta.Id }, ct);
 
         return Result.Success(venta.Id);
     }
@@ -468,6 +484,7 @@ public sealed class AnularVentaHandler(
     IRegistroCreditos creditos,
     IUnidadDeTrabajo unidad,
     IUsuarioActual usuario,
+    INotificador notificador,
     TimeProvider clock)
 {
     public async Task<Result<VentaDto>> HandleAsync(Guid ventaId, string? motivo, bool verCostos, CancellationToken ct)
@@ -513,6 +530,9 @@ public sealed class AnularVentaHandler(
                 if (!registro.IsSuccess) return Result.Failure<VentaDto>(registro.Error!);
             }
 
+            await notificador.NotificarAsync(new Aviso(EventosNotificacion.VentaAnulada, "Venta anulada",
+                $"Se anuló la venta {venta.Numero} por {Formato.Pesos(venta.Total)}." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"))
+                { EntidadTipo = "venta", EntidadId = venta.Id }, ct2);
             return Result.Success((await LecturaVentas.VentaAsync(db, venta.Id, verCostos, ct2))!);
         }, ct);
     }

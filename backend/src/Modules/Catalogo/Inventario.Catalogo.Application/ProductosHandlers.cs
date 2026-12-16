@@ -143,7 +143,8 @@ public sealed class CrearProductoHandler(
 }
 
 /// <summary>RF-CAT-01 y RF-CAT-07: edita el producto; si cambian precio o costo queda en el historial.</summary>
-public sealed class ActualizarProductoHandler(ICatalogoDbContext db, IUsuarioActual usuario, TimeProvider clock)
+public sealed class ActualizarProductoHandler(
+    ICatalogoDbContext db, IUsuarioActual usuario, IUnidadDeTrabajo unidad, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ProductoDto>> HandleAsync(Guid id, ProductoCommand command, CancellationToken ct)
     {
@@ -155,6 +156,7 @@ public sealed class ActualizarProductoHandler(ICatalogoDbContext db, IUsuarioAct
             return Result.Failure<ProductoDto>(error);
 
         var esquema = command.Atributos is null ? null : await PlantillaEmpresa.EsquemaAsync(db, producto.TenantId, ct);
+        var antes = AvisoProducto.Foto(producto);
         var ahora = clock.GetUtcNow();
         try
         {
@@ -169,25 +171,70 @@ public sealed class ActualizarProductoHandler(ICatalogoDbContext db, IUsuarioAct
             return Result.Failure<ProductoDto>(CatalogoErrores.Datos("producto", ex));
         }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await ProductoConsultas.ObtenerAsync(db, producto.Id, command.PuedeVerCostos, ct));
+        return await unidad.EjecutarAsync(async ct2 =>
+        {
+            await db.SaveChangesAsync(ct2);
+            await AvisoProducto.NotificarAsync(notificador, antes, producto, ct2);
+            return Result.Success(await ProductoConsultas.ObtenerAsync(db, producto.Id, command.PuedeVerCostos, ct2));
+        }, ct);
     }
 }
 
 /// <summary>Inactivar retira el producto del catálogo sin borrarlo; activar lo devuelve (o a pendientes).</summary>
-public sealed class CambiarEstadoProductoHandler(ICatalogoDbContext db, TimeProvider clock)
+public sealed class CambiarEstadoProductoHandler(
+    ICatalogoDbContext db, IUnidadDeTrabajo unidad, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ProductoDto>> HandleAsync(Guid id, bool activo, bool verCostos, CancellationToken ct)
     {
         var producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (producto is null) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoNoEncontrado);
 
+        var antes = AvisoProducto.Foto(producto);
         if (activo) producto.Activar(clock.GetUtcNow());
         else producto.Inactivar(clock.GetUtcNow());
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await ProductoConsultas.ObtenerAsync(db, producto.Id, verCostos, ct));
+        return await unidad.EjecutarAsync(async ct2 =>
+        {
+            await db.SaveChangesAsync(ct2);
+            await AvisoProducto.NotificarAsync(notificador, antes, producto, ct2);
+            return Result.Success(await ProductoConsultas.ObtenerAsync(db, producto.Id, verCostos, ct2));
+        }, ct);
     }
+}
+
+/// <summary>RF-CAT-08: cambiar precio, nombre o estado de un producto avisa a los vendedores.</summary>
+internal static class AvisoProducto
+{
+    public sealed record Datos(string? Nombre, decimal? Precio, EstadoProducto Estado);
+
+    public static Datos Foto(Producto producto) => new(producto.Nombre, producto.PrecioVenta, producto.Estado);
+
+    public static async Task NotificarAsync(INotificador notificador, Datos antes, Producto producto, CancellationToken ct)
+    {
+        var cambios = new List<string>();
+        if (antes.Nombre != producto.Nombre) cambios.Add($"nombre: {producto.Nombre ?? "(sin nombre)"}");
+        if (antes.Precio != producto.PrecioVenta)
+        {
+            cambios.Add($"precio: {(antes.Precio is { } a ? Formato.Pesos(a) : "sin precio")} → "
+                + (producto.PrecioVenta is { } p ? Formato.Pesos(p) : "sin precio"));
+        }
+        if (antes.Estado != producto.Estado) cambios.Add($"estado: {Estado(producto.Estado)}");
+        if (cambios.Count == 0) return;
+
+        await notificador.NotificarAsync(new Aviso(EventosNotificacion.ProductoModificado, "Cambio en un producto",
+            $"{producto.Referencia} {producto.Nombre}".TrimEnd() + " — " + string.Join("; ", cambios) + ".")
+        {
+            EntidadTipo = "producto",
+            EntidadId = producto.Id,
+        }, ct);
+    }
+
+    private static string Estado(EstadoProducto estado) => estado switch
+    {
+        EstadoProducto.Activo => "activo",
+        EstadoProducto.Pendiente => "pendiente por completar",
+        _ => "inactivo",
+    };
 }
 
 public sealed class ObtenerProductoHandler(ICatalogoDbContext db)

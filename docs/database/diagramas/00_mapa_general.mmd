@@ -103,6 +103,7 @@ flowchart LR
         reglas_notificacion["reglas_notificacion"]
         preferencias_notificacion["preferencias_notificacion"]
         dispositivos_usuario["dispositivos_usuario"]
+        horarios_silencio["horarios_silencio"]
         notificaciones["notificaciones"]
         envios_notificacion["envios_notificacion"]
         uso_whatsapp_mensual["uso_whatsapp_mensual"]
@@ -189,6 +190,7 @@ flowchart LR
     usuarios --> preferencias_notificacion
     eventos_notificacion --> preferencias_notificacion
     usuarios --> dispositivos_usuario
+    usuarios --> horarios_silencio
     usuarios --> notificaciones
     eventos_notificacion --> notificaciones
     notificaciones --> envios_notificacion

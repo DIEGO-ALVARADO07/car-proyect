@@ -95,12 +95,9 @@ CREATE TABLE usuarios (
     nombre                  varchar(120)    NOT NULL,
     email                   varchar(150)    NOT NULL UNIQUE,
     telefono                varchar(20),
-    whatsapp                varchar(20),
     password_hash           varchar(255)    NOT NULL,
     es_super_admin          boolean         NOT NULL DEFAULT false,
     descuento_maximo_pct    numeric(5,2)    NOT NULL DEFAULT 0,
-    silencio_desde          time,
-    silencio_hasta          time,
     estado                  varchar(20)     NOT NULL DEFAULT 'activo'
                             CHECK (estado IN ('invitado','activo','bloqueado','inactivo')),
     intentos_fallidos       integer         NOT NULL DEFAULT 0,
@@ -110,6 +107,7 @@ CREATE TABLE usuarios (
     CHECK (es_super_admin OR tenant_id IS NOT NULL)
 );
 COMMENT ON COLUMN usuarios.tenant_id IS 'NULL solo para el Super Admin de la plataforma.';
+COMMENT ON COLUMN usuarios.telefono IS 'Celular; es el número al que llegan los avisos por WhatsApp (sin indicativo se asume +57).';
 
 CREATE TABLE roles (
     id                      uuid            PRIMARY KEY,
@@ -576,7 +574,7 @@ CREATE TABLE resumenes_diarios (
     calculado_en            timestamptz     NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, sucursal_id, fecha)
 );
-COMMENT ON TABLE resumenes_diarios IS 'Foto del día para dashboard y alertas (día sin ganancia). Se recalcula al cierre y ante anulaciones.';
+COMMENT ON TABLE resumenes_diarios IS 'Foto del día para dashboard y alertas (día sin ganancia). Todavía no se crea: el panel y los avisos calculan en vivo (D-13, D-15).';
 
 
 -- @modulo: Clientes y ventas
@@ -1056,6 +1054,7 @@ CREATE TABLE plantillas_whatsapp (
     activa                  boolean         NOT NULL DEFAULT true
 );
 COMMENT ON COLUMN plantillas_whatsapp.content_sid IS 'Identificador de la Content Template aprobada en Twilio (HX...).';
+COMMENT ON TABLE plantillas_whatsapp IS 'Todavía no se crea: por ahora el Content SID de cada evento va en la configuración del servidor (Twilio:Plantillas, D-15).';
 
 CREATE TABLE recordatorios_cobro (
     id                      uuid            PRIMARY KEY,
@@ -1104,6 +1103,15 @@ CREATE TABLE preferencias_notificacion (
     UNIQUE (usuario_id, evento_codigo)
 );
 
+CREATE TABLE horarios_silencio (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    usuario_id              uuid            NOT NULL UNIQUE REFERENCES usuarios(id),
+    desde                   time            NOT NULL,
+    hasta                   time            NOT NULL
+);
+COMMENT ON TABLE horarios_silencio IS 'Horario sin push ni WhatsApp de cada usuario, en la hora de la empresa; puede cruzar la medianoche (22:00 a 06:00). Lo que llega en silencio sale al terminar (RF-NOT-05).';
+
 CREATE TABLE dispositivos_usuario (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            REFERENCES tenants(id),
@@ -1123,15 +1131,17 @@ CREATE TABLE notificaciones (
     evento_codigo           varchar(50)     NOT NULL REFERENCES eventos_notificacion(codigo),
     titulo                  varchar(120)    NOT NULL,
     mensaje                 varchar(500)    NOT NULL,
-    datos                   jsonb           NOT NULL DEFAULT '{}'::jsonb,
     entidad_tipo            varchar(30),
     entidad_id              uuid,
+    clave                   varchar(120),
     leida                   boolean         NOT NULL DEFAULT false,
     leida_en                timestamptz,
     creado_en               timestamptz     NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE notificaciones IS 'Centro de notificaciones in-app (campanita). Toda notificación queda aquí, sin importar el canal.';
 CREATE INDEX ix_notificaciones_usuario ON notificaciones (usuario_id, leida, creado_en DESC);
+CREATE UNIQUE INDEX ux_notificaciones_clave ON notificaciones (usuario_id, evento_codigo, clave) WHERE clave IS NOT NULL;
+COMMENT ON COLUMN notificaciones.clave IS 'Evita repetir un aviso programado (ej. pago:<obligación>:<fecha>:proximo): un usuario lo recibe una sola vez.';
 
 CREATE TABLE envios_notificacion (
     id                      uuid            PRIMARY KEY,
@@ -1141,15 +1151,20 @@ CREATE TABLE envios_notificacion (
                             CHECK (canal IN ('push','whatsapp','email')),
     destino                 varchar(500)    NOT NULL,
     dispositivo_id          uuid            REFERENCES dispositivos_usuario(id),
-    proveedor_mensaje_id    varchar(64),
+    proveedor_mensaje_id    varchar(200),
     estado                  varchar(15)     NOT NULL DEFAULT 'pendiente'
-                            CHECK (estado IN ('pendiente','enviado','entregado','leido','fallido')),
+                            CHECK (estado IN ('pendiente','enviado','entregado','leido','fallido','omitido')),
     intentos                smallint        NOT NULL DEFAULT 0,
     error                   varchar(500),
     costo_usd               numeric(10,5),
+    programado_para         timestamptz     NOT NULL DEFAULT now(),
     enviado_en              timestamptz,
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz
 );
+CREATE INDEX ix_envios_notificacion_cola ON envios_notificacion (estado, programado_para);
+COMMENT ON COLUMN envios_notificacion.programado_para IS 'Cuándo sale: al crearse, al terminar el horario de silencio o en el siguiente reintento (1, 2, 4, 8 min; máx. 5 intentos).';
+COMMENT ON COLUMN envios_notificacion.estado IS 'omitido = no se intentó: canal sin configurar, sin plantilla aprobada o tope de WhatsApp alcanzado (el motivo queda en error).';
 COMMENT ON COLUMN envios_notificacion.proveedor_mensaje_id IS 'SID del mensaje en Twilio o message id de FCM (para webhooks de estado).';
 
 CREATE TABLE uso_whatsapp_mensual (

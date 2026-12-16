@@ -5,6 +5,7 @@ using Inventario.Compras.Infrastructure.Persistence;
 using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
+using Inventario.Notificaciones.Infrastructure.Persistence;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
 using Inventario.SharedKernel.Application;
@@ -99,5 +100,11 @@ public sealed class CalendarioDesignTimeFactory() : ModuloDesignTimeFactory<Cale
 public sealed class ProveedoresDesignTimeFactory() : ModuloDesignTimeFactory<ProveedoresDbContext>(ProveedoresDbContext.Modulo)
 {
     protected override ProveedoresDbContext Crear(DbContextOptions<ProveedoresDbContext> options, ITenantContext tenantContext) =>
+        new(options, tenantContext);
+}
+
+public sealed class NotificacionesDesignTimeFactory() : ModuloDesignTimeFactory<NotificacionesDbContext>(NotificacionesDbContext.Modulo)
+{
+    protected override NotificacionesDbContext Crear(DbContextOptions<NotificacionesDbContext> options, ITenantContext tenantContext) =>
         new(options, tenantContext);
 }

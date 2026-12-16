@@ -169,7 +169,7 @@ public sealed class RegistrarMovimientoCajaHandler(
 /// contado y la diferencia (si la hay) queda registrada con su justificación (RN-13).
 /// </summary>
 public sealed class CerrarCajaHandler(
-    ICajaDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, TimeProvider clock)
+    ICajaDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<SesionCajaDto>> HandleAsync(CerrarCajaCommand command, CancellationToken ct)
     {
@@ -193,7 +193,21 @@ public sealed class CerrarCajaHandler(
             catch (DomainException ex) { return Result.Failure<SesionCajaDto>(CajaErrores.Datos(ex)); }
 
             await db.SaveChangesAsync(ct2);
-            return Result.Success((await LecturaCaja.SesionAsync(db, sesion.Id, ct2))!);
+            var dto = (await LecturaCaja.SesionAsync(db, sesion.Id, ct2))!;
+
+            // RF-CAJ-04: una diferencia en el arqueo avisa al Dueño.
+            if (sesion.Diferencia is { } diferencia && diferencia != 0)
+            {
+                var sentido = diferencia > 0 ? "sobrante" : "faltante";
+                await notificador.NotificarAsync(new Aviso(EventosNotificacion.CierreCajaDiferencia, "Cierre de caja con diferencia",
+                    $"{dto.UsuarioNombre} cerró {dto.CajaNombre} con un {sentido} de {Formato.Pesos(Math.Abs(diferencia))}."
+                    + (string.IsNullOrWhiteSpace(sesion.Justificacion) ? "" : $" Justificación: {sesion.Justificacion}"))
+                {
+                    EntidadTipo = "sesion_caja",
+                    EntidadId = sesion.Id,
+                }, ct2);
+            }
+            return Result.Success(dto);
         }, ct);
     }
 }

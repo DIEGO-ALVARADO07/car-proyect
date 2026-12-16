@@ -10,14 +10,16 @@ namespace Inventario.Api.Seguridad;
 /// datos que envía el cliente (cuerpo, URL o encabezados). Sin usuario: TenantId null. También
 /// dice quién hace el cambio y desde qué IP para la bitácora de auditoría (RF-AUD-01).
 /// </summary>
-internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : TenantContextBase, IContextoAuditoria
+internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor, ContextoTrabajo trabajo) : TenantContextBase, IContextoAuditoria
 {
     public const string TenantClaim = "tenant_id";
 
     private ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
 
-    public override Guid? TenantId =>
-        Guid.TryParse(User?.FindFirstValue(TenantClaim), out var tenantId) ? tenantId : null;
+    /// <summary>En una petición, la empresa del token; en un trabajo en segundo plano, la que fija el trabajo.</summary>
+    public override Guid? TenantId => httpContextAccessor.HttpContext is null
+        ? trabajo.TenantId
+        : Guid.TryParse(User?.FindFirstValue(TenantClaim), out var tenantId) ? tenantId : null;
 
     public override bool IsSuperAdmin => User?.IsInRole(SesionService.RolSuperAdmin) ?? false;
 

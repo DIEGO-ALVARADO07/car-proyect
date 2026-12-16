@@ -18,7 +18,7 @@
 | Tiempo real | SignalR | incluido en .NET | Notificaciones en la app abierta. |
 | Push | Firebase Cloud Messaging | — | Gratis; Android, web y luego iOS (vía APNs). |
 | WhatsApp | Twilio WhatsApp API | SDK `Twilio` | Cuenta existente del Super Admin. |
-| Trabajos programados | Hangfire (almacenamiento PostgreSQL) | 1.8.x | Recordatorios, cierres diarios, resúmenes, reintentos. |
+| Trabajos programados | `BackgroundService` de .NET (sin librería) | — | Despacha la cola de envíos y corre los avisos programados (D-15). Hangfire queda como opción si los trabajos crecen. |
 | Excel | ClosedXML | — | Licencia MIT. |
 | PDF | QuestPDF | — | Licencia Community gratis para empresas con ingresos < US$1M/año. |
 | Leer PDF | PdfPig | 0.1.x | Texto de las facturas PDF de los proveedores (D-14). Licencia Apache 2.0, 100 % .NET, local. No hace OCR. |
@@ -50,7 +50,7 @@ flowchart LR
     subgraph Nube
         CF[Cloudflare Pages - archivos web]
         API[API .NET 10 - monolito modular]
-        HF[Hangfire - trabajos programados]
+        HF[Servicio en segundo plano - envíos y avisos]
         DB[(PostgreSQL 18 + RLS)]
         R2[(Cloudflare R2 - archivos)]
     end
@@ -94,7 +94,7 @@ sequenceDiagram
     participant API as API
     participant DB as PostgreSQL
     participant N as Enrutador de notificaciones
-    participant HF as Hangfire
+    participant HF as Despachador de envíos
     participant FCM as FCM
     participant TW as Twilio
     V->>API: POST /ventas
@@ -109,7 +109,10 @@ sequenceDiagram
     TW-->>API: Webhook de estado (entregado/leído/fallido)
 ```
 
-### 2.4 Trabajos programados (Hangfire)
+### 2.4 Trabajos programados
+
+Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los envíos listos de todas las empresas (`FOR UPDATE SKIP LOCKED`, así dos instancias no envían lo mismo) y cada 30 min corre los avisos programados de cada empresa activa en su zona horaria. Cada aviso lleva una clave para no repetirse. Se apaga con `Notificaciones:Trabajos:Activo = false`. Hoy están: pagos próximos y vencidos, créditos vencidos, stock bajo agrupado, día sin ganancia, resumen periódico y reintentos de envío; los demás de la tabla llegan con sus partes.
+
 | Trabajo | Frecuencia | Qué hace |
 |---|---|---|
 | Vencimiento de solicitudes de crédito | Cada 15 min | Marca como *vencidas* las solicitudes no resueltas y avisa al vendedor |
@@ -180,9 +183,9 @@ car-proyect/
 │   │   │   ├── Caja/                         # Cajas, sesiones, movimientos, gastos, resúmenes
 │   │   │   ├── Compras/                      # Faltantes, órdenes, recepciones
 │   │   │   ├── Calendario/                   # Obligaciones y ocurrencias
-│   │   │   ├── Notificaciones/               # Enrutador, FCM, Twilio (detrás de interfaces)
+│   │   │   ├── Notificaciones/               # Notificador, despachador, FCM, Twilio y servicio en segundo plano
 │   │   │   └── Auditoria/
-│   │   └── Workers/                          # Jobs Hangfire (puede ir en el mismo host al inicio)
+│   │   └── (sin Workers por ahora)           # Los trabajos corren en la API (D-15)
 │   └── tests/
 │       ├── Modules.<Modulo>.UnitTests/
 │       ├── IntegrationTests/                 # Testcontainers PostgreSQL + RLS

@@ -13,6 +13,8 @@ using Inventario.Compras.Application;
 using Inventario.Compras.Infrastructure;
 using Inventario.Finanzas.Application;
 using Inventario.Finanzas.Infrastructure;
+using Inventario.Notificaciones.Application;
+using Inventario.Notificaciones.Infrastructure;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Infrastructure;
 using Inventario.Existencias.Application;
@@ -51,6 +53,7 @@ var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOption
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ContextoTrabajo>();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<IUsuarioActual, HttpUsuarioActual>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
@@ -85,6 +88,8 @@ builder.Services.AddCalendarioApplication();
 builder.Services.AddCalendarioInfrastructure();
 builder.Services.AddFinanzasApplication();
 builder.Services.AddFinanzasInfrastructure();
+builder.Services.AddNotificacionesApplication();
+builder.Services.AddNotificacionesInfrastructure(builder.Configuration);
 
 // Los enums viajan como texto en minúsculas ("pendiente", "importacion"), igual que en la base de datos.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -155,6 +160,7 @@ app.MapCarteraEndpoints();
 app.MapComprasEndpoints();
 app.MapCalendarioEndpoints();
 app.MapFinanzasEndpoints();
+app.MapNotificacionesEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

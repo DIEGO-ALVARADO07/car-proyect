@@ -52,6 +52,13 @@ erDiagram
         boolean recibir_push
         boolean recibir_whatsapp
     }
+    horarios_silencio {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usuario_id FK, UK
+        time desde
+        time hasta
+    }
     dispositivos_usuario {
         uuid id PK
         uuid tenant_id FK
@@ -69,9 +76,9 @@ erDiagram
         varchar evento_codigo FK
         varchar titulo
         varchar mensaje
-        jsonb datos
         varchar entidad_tipo
         uuid entidad_id
+        varchar clave
         boolean leida
         timestamptz leida_en
         timestamptz creado_en
@@ -88,7 +95,9 @@ erDiagram
         smallint intentos
         varchar error
         numeric costo_usd
+        timestamptz programado_para
         timestamptz enviado_en
+        timestamptz creado_en
         timestamptz actualizado_en
     }
     uso_whatsapp_mensual {
@@ -122,6 +131,7 @@ erDiagram
     eventos_notificacion ||--o{ reglas_notificacion : "evento_codigo"
     usuarios ||--o{ preferencias_notificacion : "usuario_id"
     eventos_notificacion ||--o{ preferencias_notificacion : "evento_codigo"
+    usuarios ||--o| horarios_silencio : "usuario_id"
     usuarios ||--o{ dispositivos_usuario : "usuario_id"
     usuarios ||--o{ notificaciones : "usuario_id"
     eventos_notificacion ||--o{ notificaciones : "evento_codigo"

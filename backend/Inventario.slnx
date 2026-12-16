@@ -39,6 +39,11 @@
     <Project Path="src/Modules/Finanzas/Inventario.Finanzas.Domain/Inventario.Finanzas.Domain.csproj" />
     <Project Path="src/Modules/Finanzas/Inventario.Finanzas.Infrastructure/Inventario.Finanzas.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Notificaciones/">
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Application/Inventario.Notificaciones.Application.csproj" />
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Domain/Inventario.Notificaciones.Domain.csproj" />
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Infrastructure/Inventario.Notificaciones.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Importacion/">
     <Project Path="src/Modules/Importacion/Inventario.Importacion.Application/Inventario.Importacion.Application.csproj" />
     <Project Path="src/Modules/Importacion/Inventario.Importacion.Domain/Inventario.Importacion.Domain.csproj" />

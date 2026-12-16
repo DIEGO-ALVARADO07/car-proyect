@@ -7,6 +7,8 @@ using Inventario.Catalogo.Infrastructure.Persistence;
 using Inventario.Compras.Infrastructure.Persistence;
 using Inventario.Existencias.Infrastructure.Persistence;
 using Inventario.Importacion.Infrastructure.Persistence;
+using Inventario.Notificaciones.Application;
+using Inventario.Notificaciones.Infrastructure.Persistence;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Infrastructure.Persistence;
 using Inventario.Proveedores.Infrastructure.Persistence;
@@ -16,7 +18,10 @@ using Inventario.Ventas.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -39,6 +44,12 @@ public sealed class ApiFixture : IAsyncLifetime
 
     /// <summary>Carpeta temporal para los archivos que suben las pruebas (facturas PDF); se borra al final.</summary>
     private readonly string _almacen = Path.Combine(Path.GetTempPath(), $"inventario-pruebas-{Guid.NewGuid():N}");
+
+    /// <summary>Registra lo que la API habría enviado por push y WhatsApp.</summary>
+    public EnviadoresFalsos Enviadores { get; } = new();
+
+    /// <summary>Servicios de la API (para despachar envíos y correr tareas programadas en las pruebas).</summary>
+    public IServiceProvider Servicios => _factory!.Services;
 
     public string AdminConnectionString { get; private set; } = string.Empty;
     public string AppConnectionString { get; private set; } = string.Empty;
@@ -89,6 +100,10 @@ public sealed class ApiFixture : IAsyncLifetime
         {
             await db.Database.MigrateAsync();
         }
+        await using (var db = new NotificacionesDbContext(OpcionesAdmin<NotificacionesDbContext>(NotificacionesDbContext.Modulo), new TenantContextSistema()))
+        {
+            await db.Database.MigrateAsync();
+        }
 
         // La migración crea inventario_app sin login; aquí se le da contraseña, como haría el servidor.
         var appPassword = $"App{Guid.NewGuid():N}";
@@ -114,6 +129,15 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("SuperAdmin:Password", SuperAdminPassword);
             web.UseSetting("Seguridad:LoginIntentosPorMinuto", "1000");
             web.UseSetting("Almacenamiento:Ruta", _almacen);
+            // Las pruebas despachan y corren las tareas a mano; los envíos van a enviadores falsos.
+            web.UseSetting("Notificaciones:Trabajos:Activo", "false");
+            web.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IEnviadorPush>();
+                services.RemoveAll<IEnviadorWhatsApp>();
+                services.AddSingleton<IEnviadorPush>(Enviadores);
+                services.AddSingleton<IEnviadorWhatsApp>(Enviadores);
+            });
         });
         _ = _factory.Server; // arranca la API (crea el Super Admin inicial)
     }

@@ -48,7 +48,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `plantillas_industria` | Atributos extra del producto según el tipo de negocio. Es lo que hace genérico al sistema. |
 | `tenants` | Cada empresa cliente. |
 | `sucursales` | Puntos de venta/bodegas. El cliente 1 tiene una, pero el modelo admite varias. |
-| `usuarios` | Usuarios. `tenant_id` nulo solo para el Super Admin. Incluye % de descuento máximo y horario de silencio. |
+| `usuarios` | Usuarios. `tenant_id` nulo solo para el Super Admin. Incluye % de descuento máximo; `telefono` es el número para WhatsApp. |
 | `roles`, `permisos`, `rol_permisos`, `usuario_roles` | Autorización por permisos. Roles base (DUEÑO, VENDEDOR) con `tenant_id` nulo. |
 | `usuario_sucursales` | En qué sucursales opera cada usuario. |
 | `refresh_tokens` | Sesiones renovables y revocables. |
@@ -107,7 +107,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `sesiones_caja` | Turno: apertura, cierre, efectivo esperado vs contado, diferencia con justificación. Índices únicos: una sola sesión abierta por caja y por vendedor. |
 | `movimientos_caja` | Libro de caja (ventas, abonos, gastos, retiros). Solo **registra**; la app no procesa pagos. |
 | `categorias_gasto`, `gastos` | Gastos del negocio por categoría. Si se pagan desde la caja salen del arqueo (`sesion_caja_id`); si no, solo cuentan en el flujo de caja. El pago de una obligación crea su gasto. |
-| `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. La usará el aviso de día sin ganancia (Notificaciones); el panel de finanzas se calcula en vivo desde ventas, gastos, abonos y el libro de caja. |
+| `resumenes_diarios` | Foto del día: ventas, costo, margen, gastos, utilidad, abonos, flujo neto. **Todavía no se crea**: el panel de finanzas y los avisos de día sin ganancia y resumen se calculan en vivo desde ventas, gastos, abonos y el libro de caja (D-13, D-15). |
 
 ### 3.7 Clientes y ventas
 ![Clientes y ventas](database/diagramas/07_clientes_y_ventas.png)
@@ -161,10 +161,11 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 | `eventos_notificacion` | Catálogo global de eventos con canales por defecto. |
 | `reglas_notificacion` | Configuración por empresa (canales y parámetros como el umbral de margen). |
 | `preferencias_notificacion` | Lo que cada usuario quiere recibir. |
-| `plantillas_whatsapp` | Plantillas aprobadas en Twilio (Content SID). |
+| `plantillas_whatsapp` | Plantillas aprobadas en Twilio (Content SID). **Todavía no se crea**: el SID de cada evento va en la configuración del servidor (D-15). |
+| `horarios_silencio` | Horario sin push ni WhatsApp de cada usuario (hora de la empresa; puede cruzar la medianoche). Lo que llega en silencio sale al terminar. |
 | `dispositivos_usuario` | Tokens FCM por celular o navegador. |
-| `notificaciones` | Centro in-app (campanita). |
-| `envios_notificacion` | Cada envío push/WhatsApp a usuarios: estado, intentos, costo. |
+| `notificaciones` | Centro in-app (campanita). `clave` evita repetir un aviso programado al mismo usuario. |
+| `envios_notificacion` | Cada envío push/WhatsApp a usuarios: estado (incluye *omitido* con su motivo), intentos, costo y `programado_para` (silencio y reintentos). Es la cola que atiende el despachador. |
 | `recordatorios_cobro` | Recordatorio informativo de pago al **cliente final** por WhatsApp: programado, enviado u omitido (con motivo: sin autorización, fuera de horario, festivo, ya contactado esa semana, tope de WhatsApp). |
 | `uso_whatsapp_mensual` | Contador para el tope mensual del plan (avisos al empresario + recordatorios a clientes). |
 
