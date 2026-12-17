@@ -79,6 +79,25 @@ internal static class InventarioEndpoints
             .RequirePermiso(Permisos.InventarioAjustar)
             .WithSummary("Ajuste manual con motivo: cantidad contada o diferencia (no deja stock negativo)");
 
+        app.MapGet("/api/v1/inventario/sin-movimiento", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
+                ProductosSinMovimientoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(dias, sucursalId, VerCostos(user), ct)))
+            .WithTags("Inventario")
+            .RequirePermiso(Permisos.ReportesVer)
+            .WithSummary("Productos con stock sin ventas en los últimos N días (90 por defecto) o nunca; valor inmovilizado con permiso de costos (RF-REP-02)");
+
+        app.MapGet("/api/v1/inventario/sin-movimiento/excel", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
+                ExportarSinMovimientoHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var result = await handler.HandleAsync(dias, sucursalId, VerCostos(user), ct);
+                return result.IsSuccess
+                    ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("inventario-quieto", clock.GetUtcNow()))
+                    : result.Error!.ToProblem();
+            })
+            .WithTags("Inventario")
+            .RequirePermiso(Permisos.ReportesVer)
+            .WithSummary("Inventario quieto en Excel (RF-REP-02)");
+
         var conteos = app.MapGroup("/api/v1/inventario/conteos").WithTags("Inventario");
 
         conteos.MapPost("", async (ConteoRequest r, CrearConteoHandler handler, CancellationToken ct) =>

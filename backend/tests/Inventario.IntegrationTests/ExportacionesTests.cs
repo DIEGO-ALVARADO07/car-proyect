@@ -96,6 +96,44 @@ public sealed class ExportacionesTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, (await dueno.GetAsync("/api/v1/gastos/excel?metodoPago=bitcoin", Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task InventarioQuieto_ProductosConStockSinVentasEnNDias()
+    {
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        using var dueno = await ClienteAsync(empresa.DuenoEmail, empresa.DuenoPassword);
+        using var vendedor = await ClienteAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword);
+        var reciente = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "Q-1", nombre = "Vendido hoy", precioVenta = 10_000m, costo = 5_000m });
+        var viejo = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "Q-2", nombre = "Vendido hace 100 días", precioVenta = 10_000m, costo = 4_000m });
+        var nunca = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "Q-3", nombre = "Nunca vendido", precioVenta = 10_000m, costo = 2_000m });
+        var agotado = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "Q-4", nombre = "Sin stock", precioVenta = 10_000m, costo = 1_000m });
+        foreach (var (id, stock) in new[] { (reciente.Id, 5m), (viejo.Id, 4m), (nunca.Id, 3m) }) await AjusteAsync(dueno, id, stock);
+        await AbrirCajaAsync(dueno);
+        foreach (var id in new[] { reciente.Id, viejo.Id })
+            await VenderAsync(dueno, new { lineas = new[] { new { productoId = id, cantidad = 1m } }, pagos = new[] { new { metodoPago = "efectivo", valor = 10_000m } } });
+
+        // La venta del segundo fue hace 100 días.
+        await using (var conn = new Npgsql.NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync(Ct);
+            await using var cmd = new Npgsql.NpgsqlCommand("UPDATE movimientos_inventario SET fecha = now() - interval '100 days' WHERE producto_id = @p AND tipo = 'venta'", conn);
+            cmd.Parameters.AddWithValue("p", viejo.Id);
+            Assert.Equal(1, await cmd.ExecuteNonQueryAsync(Ct));
+        }
+
+        var quieto = await dueno.GetFromJsonAsync<InventarioQuietoPruebaDto>("/api/v1/inventario/sin-movimiento?dias=90", Ct);
+        Assert.Equal([nunca.Id, viejo.Id], quieto!.Items.Select(i => i.ProductoId));
+        Assert.Null(quieto.Items[0].DiasSinVender);
+        Assert.InRange(quieto.Items[1].DiasSinVender!.Value, 99, 101);
+        Assert.Equal((2, 6m, 18_000m), (quieto.Productos, quieto.Unidades, quieto.ValorInmovilizado!.Value));
+        Assert.DoesNotContain(quieto.Items, i => i.ProductoId == agotado.Id || i.ProductoId == reciente.Id);
+        var largo = await dueno.GetFromJsonAsync<InventarioQuietoPruebaDto>("/api/v1/inventario/sin-movimiento?dias=120", Ct);
+        Assert.Equal([nunca.Id], largo!.Items.Select(i => i.ProductoId));
+
+        using (var libro = await ExcelAsync(dueno, "/api/v1/inventario/sin-movimiento/excel", "inventario-quieto-"))
+            Assert.Equal("Nunca", libro.Worksheet(1).Cell(2, 7).GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await vendedor.GetAsync("/api/v1/inventario/sin-movimiento", Ct)).StatusCode);
+    }
+
     // ---------- Ayudas ----------
 
     private async Task<HttpClient> ClienteAsync(string email, string password) =>
@@ -139,3 +177,7 @@ public sealed class ExportacionesTests(ApiFixture fixture)
         Assert.True(politica.StatusCode == HttpStatusCode.OK, await politica.Content.ReadAsStringAsync(Ct));
     }
 }
+
+public sealed record SinMovimientoPruebaDto(Guid ProductoId, string Referencia, decimal Stock, decimal? ValorInmovilizado, int? DiasSinVender);
+
+public sealed record InventarioQuietoPruebaDto(int Dias, int Productos, decimal Unidades, decimal? ValorInmovilizado, List<SinMovimientoPruebaDto> Items);

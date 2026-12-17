@@ -18,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<ImportarConteoHandler>();
         services.AddScoped<CambiarEstadoConteoHandler>();
         services.AddScoped<AprobarConteoHandler>();
+        services.AddScoped<ProductosSinMovimientoHandler>();
+        services.AddScoped<ExportarSinMovimientoHandler>();
         services.AddScoped<ExistenciasDeProductoHandler>();
         return services;
     }

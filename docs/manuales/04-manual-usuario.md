@@ -212,6 +212,7 @@ Cada listado se descarga en Excel con **los mismos filtros** que tenga puestos (
 | Cartera (`/api/v1/cartera/creditos/excel`) | Quien ve la cartera | Incluye la hoja **Por edades** (al día, 1–30, 31–60, 61–90 y más de 90 días de mora) |
 | Gastos (`/api/v1/gastos/excel`) | Todos | El vendedor, solo los suyos; al final el total |
 | Faltantes y flujo de caja | Dueño | Ver las secciones de compras y finanzas |
+| Inventario quieto (`/api/v1/inventario/sin-movimiento/excel?dias=90`) | Dueño | Productos con stock que no se venden hace N días o nunca, con el dinero que hay en ellos |
 
 ## 11. Notificaciones
 
