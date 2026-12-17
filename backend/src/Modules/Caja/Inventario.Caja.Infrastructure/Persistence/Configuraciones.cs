@@ -72,7 +72,7 @@ internal sealed class MovimientoCajaConfiguration : IEntityTypeConfiguration<Mov
         builder.ToTable("movimientos_caja", t =>
         {
             t.HasCheckConstraint("ck_movimientos_caja_tipo",
-                "tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion')");
+                "tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion','devolucion')");
             t.HasCheckConstraint("ck_movimientos_caja_metodo_pago", $"metodo_pago IN {MetodosPago.Check}");
             t.HasCheckConstraint("ck_movimientos_caja_valor", "valor <> 0");
         });

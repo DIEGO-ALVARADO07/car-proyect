@@ -16,6 +16,7 @@ public sealed class VentasDbContext(DbContextOptions<VentasDbContext> options, I
     public const string Modulo = "ventas";
 
     public DbSet<Venta> Ventas => Set<Venta>();
+    public DbSet<Devolucion> Devoluciones => Set<Devolucion>();
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<SolicitudCredito> SolicitudesCredito => Set<SolicitudCredito>();
     public IQueryable<ProductoRef> Productos => Set<ProductoRef>().AsNoTracking();

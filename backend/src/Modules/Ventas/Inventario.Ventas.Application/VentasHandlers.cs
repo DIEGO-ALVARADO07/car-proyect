@@ -499,6 +499,10 @@ public sealed class AnularVentaHandler(
             var venta = await db.Ventas.Include(v => v.Lineas).Include(v => v.Pagos).FirstOrDefaultAsync(v => v.Id == ventaId, ct2);
             if (venta is null) return Result.Failure<VentaDto>(VentasErrores.VentaNoEncontrada);
             if (venta.Estado == EstadoVenta.Anulada) return Result.Failure<VentaDto>(VentasErrores.YaAnulada);
+            // Lo ya devuelto no se puede volver a devolver al anular: se siguen registrando devoluciones.
+            if (await db.Devoluciones.AnyAsync(d => d.VentaId == ventaId, ct2))
+                return Result.Failure<VentaDto>(AppError.Conflict("venta.con_devoluciones",
+                    "La venta tiene devoluciones: registre otra devolución por lo que falta en vez de anularla."));
 
             try { venta.Anular(motivo, usuarioId, clock.GetUtcNow()); }
             catch (DomainException ex) { return Result.Failure<VentaDto>(VentasErrores.Datos(ex)); }
@@ -560,6 +564,7 @@ public sealed class FacturarVentaHandler(IVentasDbContext db, IUsuarioActual usu
 public static class DocumentosVenta
 {
     public const string Venta = "venta";
+    public const string Devolucion = "devolucion";
 }
 
 /// <summary>Estados del producto tal como los guarda el Catálogo.</summary>

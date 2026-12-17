@@ -53,9 +53,10 @@ internal sealed class RegistroCaja(ICajaDbContext db, IUsuarioActual usuario, Ti
             return Result.Failure(CajaErrores.Datos(ex));
         }
 
-        // Un retiro o un gasto en efectivo no puede sacar más efectivo del que hay en la caja.
+        // Un retiro, un gasto o el reembolso de una devolución en efectivo no puede sacar más efectivo del que hay en la caja.
         var retiroEfectivo = movimientos
-            .Where(m => (m.Tipo is TipoMovimientoCaja.Retiro or TipoMovimientoCaja.Gasto) && m.MetodoPago == MetodoPago.Efectivo)
+            .Where(m => (m.Tipo is TipoMovimientoCaja.Retiro or TipoMovimientoCaja.Gasto or TipoMovimientoCaja.Devolucion)
+                && m.MetodoPago == MetodoPago.Efectivo)
             .Sum(m => m.Valor);
         if (retiroEfectivo < 0)
         {

@@ -557,7 +557,7 @@ CREATE TABLE movimientos_caja (
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     sesion_caja_id          uuid            NOT NULL REFERENCES sesiones_caja(id),
     tipo                    varchar(20)     NOT NULL
-                            CHECK (tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion')),
+                            CHECK (tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion','devolucion')),
     metodo_pago             varchar(20)     NOT NULL
                             CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
     valor                   numeric(14,2)   NOT NULL CHECK (valor <> 0),
@@ -695,18 +695,25 @@ CREATE TABLE devoluciones (
     motivo                  varchar(200)    NOT NULL,
     total                   numeric(14,2)   NOT NULL,
     reintegra_stock         boolean         NOT NULL DEFAULT true,
+    costo_devuelto          numeric(14,2)   NOT NULL DEFAULT 0,
+    aplicado_credito        numeric(14,2)   NOT NULL DEFAULT 0,
+    reembolsado             numeric(14,2)   NOT NULL DEFAULT 0,
+    metodo_reembolso        varchar(20),
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
     UNIQUE (tenant_id, numero)
 );
+COMMENT ON TABLE devoluciones IS 'RF-VEN-13: devolución parcial o total. En contado se reembolsa por la caja; a crédito baja el saldo (aplicado_credito) y solo se reembolsa lo pagado de más. costo_devuelto = costo de lo que volvió al stock (0 si no se reintegra). No se edita ni se borra.';
 
 CREATE TABLE devolucion_detalles (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     devolucion_id           uuid            NOT NULL REFERENCES devoluciones(id),
     venta_detalle_id        uuid            NOT NULL REFERENCES venta_detalles(id),
+    producto_id             uuid            NOT NULL REFERENCES productos(id),
     cantidad                numeric(12,3)   NOT NULL CHECK (cantidad > 0),
-    valor                   numeric(14,2)   NOT NULL
+    valor                   numeric(14,2)   NOT NULL,
+    costo_unitario          numeric(14,2)   NOT NULL
 );
 
 

@@ -116,6 +116,51 @@ internal sealed class VentaDetalleConfiguration : IEntityTypeConfiguration<Venta
     }
 }
 
+internal sealed class DevolucionConfiguration : IEntityTypeConfiguration<Devolucion>
+{
+    public void Configure(EntityTypeBuilder<Devolucion> builder)
+    {
+        builder.ToTable("devoluciones", t =>
+        {
+            t.HasCheckConstraint("ck_devoluciones_valores", "total > 0 AND aplicado_credito >= 0 AND reembolsado >= 0 AND costo_devuelto >= 0");
+            t.HasCheckConstraint("ck_devoluciones_metodo_reembolso", $"metodo_reembolso IS NULL OR metodo_reembolso IN {MetodosPago.Check}");
+        });
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.Numero).HasMaxLength(20);
+        builder.Property(d => d.Motivo).HasMaxLength(Devolucion.MaxMotivo);
+        builder.Property(d => d.Total).HasPrecision(14, 2);
+        builder.Property(d => d.CostoDevuelto).HasPrecision(14, 2);
+        builder.Property(d => d.AplicadoCredito).HasPrecision(14, 2);
+        builder.Property(d => d.Reembolsado).HasPrecision(14, 2);
+        builder.Property(d => d.MetodoReembolso).ComoTexto(20);
+        builder.HasIndex(d => new { d.TenantId, d.Numero }).IsUnique();
+        builder.HasIndex(d => new { d.TenantId, d.Fecha });
+        builder.HasOne<Venta>().WithMany().HasForeignKey(d => d.VentaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(d => d.UsuarioId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_devoluciones_usuarios_usuario_id");
+
+        builder.HasMany(d => d.Detalles).WithOne().HasForeignKey(x => x.DevolucionId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(d => d.Detalles).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class DevolucionDetalleConfiguration : IEntityTypeConfiguration<DevolucionDetalle>
+{
+    public void Configure(EntityTypeBuilder<DevolucionDetalle> builder)
+    {
+        builder.ToTable("devolucion_detalles", t => t.HasCheckConstraint("ck_devolucion_detalles_cantidad", "cantidad > 0"));
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.Cantidad).HasPrecision(12, 3);
+        builder.Property(d => d.Valor).HasPrecision(14, 2);
+        builder.Property(d => d.CostoUnitario).HasPrecision(14, 2);
+        builder.HasOne<VentaDetalle>().WithMany().HasForeignKey(d => d.VentaDetalleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProductoRef>().WithMany().HasForeignKey(d => d.ProductoId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_devolucion_detalles_productos_producto_id");
+    }
+}
+
 internal sealed class VentaPagoConfiguration : IEntityTypeConfiguration<VentaPago>
 {
     public void Configure(EntityTypeBuilder<VentaPago> builder)

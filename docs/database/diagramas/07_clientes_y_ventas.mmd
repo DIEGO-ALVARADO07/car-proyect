@@ -76,6 +76,10 @@ erDiagram
         varchar motivo
         numeric total
         boolean reintegra_stock
+        numeric costo_devuelto
+        numeric aplicado_credito
+        numeric reembolsado
+        varchar metodo_reembolso
         uuid usuario_id FK
         uuid sesion_caja_id FK
     }
@@ -84,8 +88,10 @@ erDiagram
         uuid tenant_id FK
         uuid devolucion_id FK
         uuid venta_detalle_id FK
+        uuid producto_id FK
         numeric cantidad
         numeric valor
+        numeric costo_unitario
     }
     usuarios {
         uuid id PK

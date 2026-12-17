@@ -82,6 +82,20 @@ internal sealed class RegistroCreditos(ICarteraDbContext db, ITenantContext tena
         return Result.Success();
     }
 
+    public async Task<Result<decimal>> DescontarDevolucionAsync(Guid ventaId, decimal valor, CancellationToken ct)
+    {
+        await db.BloquearCreditoDeVentaAsync(ventaId, ct);
+        var credito = await db.Creditos.Include(c => c.Cuotas).FirstOrDefaultAsync(c => c.VentaId == ventaId, ct);
+        if (credito is null) return Result.Failure<decimal>(CarteraErrores.CreditoNoEncontrado);
+
+        decimal aplicado;
+        try { aplicado = credito.DescontarDevolucion(valor); }
+        catch (DomainException ex) { return Result.Failure<decimal>(CarteraErrores.Datos(ex)); }
+
+        await db.SaveChangesAsync(ct);
+        return Result.Success(aplicado);
+    }
+
     /// <summary>Arma el plan y valida la usura con la tasa REAL del plan (RN-19).</summary>
     private static Result<PlanCuotas> Planificar(PoliticaCredito politica, decimal? usura, PlanCreditoSolicitud s, DateOnly hoy)
     {

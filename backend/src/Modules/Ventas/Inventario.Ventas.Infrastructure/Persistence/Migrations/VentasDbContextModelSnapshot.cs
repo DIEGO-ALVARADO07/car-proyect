@@ -182,6 +182,152 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Ventas.Domain.Devolucion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AplicadoCredito")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("aplicado_credito");
+
+                    b.Property<decimal>("CostoDevuelto")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("costo_devuelto");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("MetodoReembolso")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("metodo_reembolso");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("numero");
+
+                    b.Property<decimal>("Reembolsado")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("reembolsado");
+
+                    b.Property<bool>("ReintegraStock")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reintegra_stock");
+
+                    b.Property<Guid?>("SesionCajaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sesion_caja_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<Guid>("VentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_devoluciones");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_devoluciones_usuario_id");
+
+                    b.HasIndex("VentaId")
+                        .HasDatabaseName("ix_devoluciones_venta_id");
+
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_devoluciones_tenant_id_fecha");
+
+                    b.HasIndex("TenantId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_devoluciones_tenant_id_numero");
+
+                    b.ToTable("devoluciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_devoluciones_metodo_reembolso", "metodo_reembolso IS NULL OR metodo_reembolso IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')");
+
+                            t.HasCheckConstraint("ck_devoluciones_valores", "total > 0 AND aplicado_credito >= 0 AND reembolsado >= 0 AND costo_devuelto >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.DevolucionDetalle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("costo_unitario");
+
+                    b.Property<Guid>("DevolucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("devolucion_id");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor");
+
+                    b.Property<Guid>("VentaDetalleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_detalle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_devolucion_detalles");
+
+                    b.HasIndex("DevolucionId")
+                        .HasDatabaseName("ix_devolucion_detalles_devolucion_id");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_devolucion_detalles_producto_id");
+
+                    b.HasIndex("VentaDetalleId")
+                        .HasDatabaseName("ix_devolucion_detalles_venta_detalle_id");
+
+                    b.ToTable("devolucion_detalles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_devolucion_detalles_cantidad", "cantidad > 0");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Ventas.Domain.EmpresaRef", b =>
                 {
                     b.Property<Guid>("Id")
@@ -741,6 +887,47 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_clientes_usuarios_credito_habilitado_por");
                 });
 
+            modelBuilder.Entity("Inventario.Ventas.Domain.Devolucion", b =>
+                {
+                    b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_devoluciones_usuarios_usuario_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_devoluciones_ventas_venta_id");
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.DevolucionDetalle", b =>
+                {
+                    b.HasOne("Inventario.Ventas.Domain.Devolucion", null)
+                        .WithMany("Detalles")
+                        .HasForeignKey("DevolucionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_devolucion_detalles_devoluciones_devolucion_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.ProductoRef", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_devolucion_detalles_productos_producto_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.VentaDetalle", null)
+                        .WithMany()
+                        .HasForeignKey("VentaDetalleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_devolucion_detalles_venta_detalle_venta_detalle_id");
+                });
+
             modelBuilder.Entity("Inventario.Ventas.Domain.SolicitudCredito", b =>
                 {
                     b.HasOne("Inventario.Ventas.Domain.Cliente", null)
@@ -837,6 +1024,11 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_venta_pagos_ventas_venta_id");
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.Devolucion", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("Inventario.Ventas.Domain.Venta", b =>

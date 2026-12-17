@@ -100,6 +100,17 @@ Con la sesión iniciada, escribir la actual y la nueva (`POST /api/v1/auth/cambi
 
 `POST /api/v1/ventas/{id}/anular` con el motivo. Devuelve el stock y registra la salida del dinero. Una venta a crédito solo se anula si no tiene abonos.
 
+### Devolución de productos (Dueño)
+
+Cuando el cliente devuelve una parte o todo (`POST /api/v1/ventas/{id}/devoluciones`):
+
+1. Elegir las líneas y las cantidades que devuelve, y escribir el motivo.
+2. Indicar si el producto **vuelve al stock** (en buen estado) o no (dañado: no vuelve y su costo es pérdida).
+3. El dinero:
+   - **Contado**: sale de su caja abierta (efectivo por defecto o el método que se elija; en efectivo, no más de lo que hay en la caja).
+   - **Crédito**: baja lo que el cliente debe; si ya había pagado más de lo que queda, la diferencia se le devuelve por la caja.
+4. No se puede devolver más de lo vendido, y una venta con devoluciones ya no se anula: si falta algo, se registra otra devolución.
+
 ### Factura manual (Dueño)
 
 Mientras no haya facturación electrónica integrada, la factura se emite por fuera y aquí se registra su número (`PUT /api/v1/ventas/{id}/facturacion`). El listado de ventas filtra las que faltan por facturar.

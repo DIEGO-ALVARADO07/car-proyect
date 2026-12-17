@@ -8,6 +8,7 @@ public interface IFinanzasDbContext
 {
     IQueryable<VentaFin> Ventas { get; }
     IQueryable<VentaDetalleFin> VentaDetalles { get; }
+    IQueryable<DevolucionFin> Devoluciones { get; }
     IQueryable<GastoFin> Gastos { get; }
     IQueryable<CategoriaGastoFin> CategoriasGasto { get; }
     IQueryable<MovimientoCajaFin> MovimientosCaja { get; }

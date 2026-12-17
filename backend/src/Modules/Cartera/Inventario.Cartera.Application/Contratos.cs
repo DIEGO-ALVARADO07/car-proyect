@@ -88,6 +88,12 @@ public interface IRegistroCreditos
 
     /// <summary>RN-10: anula el crédito de la venta; falla si ya tiene abonos.</summary>
     Task<Result> AnularDeVentaAsync(Guid ventaId, CancellationToken ct);
+
+    /// <summary>
+    /// RF-VEN-13: una devolución de una venta a crédito baja el saldo (desde la última cuota). Devuelve
+    /// cuánto se aplicó: lo que exceda el saldo se le reembolsa al cliente por la caja.
+    /// </summary>
+    Task<Result<decimal>> DescontarDevolucionAsync(Guid ventaId, decimal valor, CancellationToken ct);
 }
 
 // ---------- DTOs ----------

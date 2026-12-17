@@ -55,6 +55,8 @@ internal static class VentasEndpoints
 
     public sealed record FacturacionRequest(string? NumeroFactura);
 
+    public sealed record DevolucionRequest(string? Motivo, bool? ReintegraStock, string? MetodoReembolso, List<LineaDevolucionCommand>? Lineas);
+
     public static IEndpointRouteBuilder MapVentasEndpoints(this IEndpointRouteBuilder app)
     {
         var ventas = app.MapGroup("/api/v1/ventas").WithTags("Ventas");
@@ -94,6 +96,22 @@ internal static class VentasEndpoints
             })
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Historial de ventas con filtros; facturacion=por_facturar es la bandeja por facturar (RF-VEN-14)");
+
+        ventas.MapPost("/{id:guid}/devoluciones", async (Guid id, DevolucionRequest r, RegistrarDevolucionHandler handler,
+                CancellationToken ct) =>
+            {
+                var metodo = Filtros.Enum<MetodoPago>(r.MetodoReembolso, "devolucion.metodo", out var error);
+                if (error is not null) return error;
+                var result = await handler.HandleAsync(id, new DevolucionCommand(r.Motivo, r.ReintegraStock ?? true, metodo, r.Lineas), ct);
+                return result.IsSuccess ? Results.Created($"/api/v1/ventas/{id}/devoluciones", result.Value) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.VentasAnular)
+            .WithSummary("Devolución parcial o total (líneas y cantidades), con o sin reingreso al stock; reembolsa por la caja o baja el crédito (RF-VEN-13)");
+
+        ventas.MapGet("/{id:guid}/devoluciones", async (Guid id, ListarDevolucionesHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("Devoluciones de la venta");
 
         ventas.MapGet("/excel", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
                 string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero,

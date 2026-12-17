@@ -229,6 +229,30 @@ public sealed class Credito : Entity, ITenantEntity, IAuditable
         if (Saldo == 0 && Estado == EstadoCredito.AlDia) Estado = EstadoCredito.Pagado;
     }
 
+    /// <summary>
+    /// RF-VEN-13: la devolución de productos baja lo que falta por pagar, empezando por la última cuota
+    /// (primero su capital). Devuelve lo aplicado; si el cliente ya había pagado más que lo que queda,
+    /// el resto se le reembolsa aparte. Con saldo cero el crédito queda pagado.
+    /// </summary>
+    public decimal DescontarDevolucion(decimal valor)
+    {
+        if (Estado is EstadoCredito.Anulado) throw new DomainException("El crédito está anulado.");
+        if (valor <= 0) throw new DomainException("El valor de la devolución debe ser mayor que cero.");
+
+        var restante = Math.Min(valor, Saldo);
+        var aplicado = 0m;
+        foreach (var cuota in _cuotas.OrderByDescending(c => c.Numero))
+        {
+            if (restante == 0) break;
+            var descuento = cuota.Descontar(restante);
+            restante -= descuento;
+            aplicado += descuento;
+        }
+        Saldo -= aplicado;
+        if (Saldo == 0 && Estado == EstadoCredito.AlDia) Estado = EstadoCredito.Pagado;
+        return aplicado;
+    }
+
     /// <summary>RN-10: un crédito con abonos no se anula (se registra una devolución).</summary>
     public void Anular(DateTimeOffset ahora)
     {
@@ -276,6 +300,23 @@ public sealed class CuotaCredito : Entity, ITenantEntity
     public bool EstaVencidaEn(DateOnly hoy) => Pendiente > 0 && FechaVencimiento < hoy;
 
     public EstadoCuota EstadoEn(DateOnly hoy) => EstaVencidaEn(hoy) ? EstadoCuota.Vencida : Estado;
+
+    /// <summary>Baja lo pendiente de la cuota (capital, luego interés, luego recargos); devuelve cuánto bajó.</summary>
+    internal decimal Descontar(decimal disponible)
+    {
+        var descuento = Math.Min(disponible, Pendiente);
+        if (descuento <= 0) return 0;
+        var restante = descuento;
+        var deCapital = Math.Min(restante, ValorCapital);
+        ValorCapital -= deCapital;
+        restante -= deCapital;
+        var deInteres = Math.Min(restante, ValorInteres);
+        ValorInteres -= deInteres;
+        restante -= deInteres;
+        ValorRecargos -= restante;
+        if (Pendiente == 0) Estado = EstadoCuota.Pagada;
+        return descuento;
+    }
 
     internal void SumarRecargo(decimal valor)
     {

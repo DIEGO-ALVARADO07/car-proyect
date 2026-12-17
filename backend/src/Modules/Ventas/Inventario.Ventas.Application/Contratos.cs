@@ -9,6 +9,7 @@ namespace Inventario.Ventas.Application;
 public interface IVentasDbContext
 {
     DbSet<Venta> Ventas { get; }
+    DbSet<Devolucion> Devoluciones { get; }
     DbSet<Cliente> Clientes { get; }
     DbSet<SolicitudCredito> SolicitudesCredito { get; }
 

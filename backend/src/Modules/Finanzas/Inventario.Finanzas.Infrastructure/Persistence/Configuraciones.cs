@@ -17,6 +17,17 @@ internal sealed class VentaFinConfiguration : IEntityTypeConfiguration<VentaFin>
     }
 }
 
+internal sealed class DevolucionFinConfiguration : IEntityTypeConfiguration<DevolucionFin>
+{
+    public void Configure(EntityTypeBuilder<DevolucionFin> builder)
+    {
+        builder.ToTable("devoluciones", t => t.ExcludeFromMigrations());
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Total).HasPrecision(14, 2);
+        builder.Property(d => d.CostoDevuelto).HasPrecision(14, 2);
+    }
+}
+
 internal sealed class VentaDetalleFinConfiguration : IEntityTypeConfiguration<VentaDetalleFin>
 {
     public void Configure(EntityTypeBuilder<VentaDetalleFin> builder)

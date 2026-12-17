@@ -23,6 +23,8 @@ public enum TipoMovimientoCaja
     Retiro,
     /// <summary>Devolución del dinero de una venta anulada. Salida.</summary>
     Anulacion,
+    /// <summary>Reembolso de una devolución de productos (RF-VEN-13). Salida.</summary>
+    Devolucion,
 }
 
 /// <summary>
@@ -196,7 +198,7 @@ public sealed class MovimientoCaja : Entity, ITenantEntity
     public static int Sentido(TipoMovimientoCaja tipo) => tipo switch
     {
         TipoMovimientoCaja.Venta or TipoMovimientoCaja.Abono or TipoMovimientoCaja.IngresoOtro => 1,
-        TipoMovimientoCaja.Gasto or TipoMovimientoCaja.Retiro or TipoMovimientoCaja.Anulacion => -1,
+        TipoMovimientoCaja.Gasto or TipoMovimientoCaja.Retiro or TipoMovimientoCaja.Anulacion or TipoMovimientoCaja.Devolucion => -1,
         _ => throw new DomainException("Tipo de movimiento de caja no válido."),
     };
 }

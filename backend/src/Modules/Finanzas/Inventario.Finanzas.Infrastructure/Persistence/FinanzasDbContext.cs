@@ -17,6 +17,7 @@ public sealed class FinanzasDbContext(DbContextOptions<FinanzasDbContext> option
 
     public IQueryable<VentaFin> Ventas => Set<VentaFin>().AsNoTracking();
     public IQueryable<VentaDetalleFin> VentaDetalles => Set<VentaDetalleFin>().AsNoTracking();
+    public IQueryable<DevolucionFin> Devoluciones => Set<DevolucionFin>().AsNoTracking();
     public IQueryable<GastoFin> Gastos => Set<GastoFin>().AsNoTracking();
     public IQueryable<CategoriaGastoFin> CategoriasGasto => Set<CategoriaGastoFin>().AsNoTracking();
     public IQueryable<MovimientoCajaFin> MovimientosCaja => Set<MovimientoCajaFin>().AsNoTracking();

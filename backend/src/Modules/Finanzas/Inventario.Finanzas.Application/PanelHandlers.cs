@@ -111,6 +111,7 @@ public sealed class ExportarFlujoCajaHandler(IFinanzasDbContext db, IGeneradorEx
         Textos.MovimientoVenta => "Cobro de venta",
         Textos.MovimientoAbono => "Abono a crédito",
         Textos.MovimientoAnulacion => "Devolución por anulación",
+        Textos.MovimientoDevolucion => "Reembolso de devolución",
         Textos.MovimientoGasto => "Gasto desde la caja",
         _ => tipo,
     };
@@ -160,6 +161,9 @@ internal sealed class CalculoFinanciero
     public required List<MovimientoCajaFin> Movimientos { get; init; }
     public required decimal Abonos { get; init; }
 
+    /// <summary>RF-VEN-13: devoluciones del periodo (por su fecha), con el tipo y el vendedor de su venta.</summary>
+    public required List<DevolucionCalculo> Devoluciones { get; init; }
+
     private IEnumerable<VentaFin> Registradas => Ventas.Where(v => v.Estado == Textos.VentaRegistrada);
 
     public static Task<string?> ZonaAsync(IFinanzasDbContext db, Guid tenantId, CancellationToken ct) =>
@@ -179,7 +183,8 @@ internal sealed class CalculoFinanciero
             .Where(g => g.Estado == Textos.GastoRegistrado && g.Fecha >= desde && g.Fecha <= hasta
                 && (sucursalId == null || g.SucursalId == sucursalId))
             .ToListAsync(ct);
-        string[] tipos = [Textos.MovimientoVenta, Textos.MovimientoAbono, Textos.MovimientoGasto, Textos.MovimientoAnulacion];
+        string[] tipos = [Textos.MovimientoVenta, Textos.MovimientoAbono, Textos.MovimientoGasto, Textos.MovimientoAnulacion,
+            Textos.MovimientoDevolucion];
         var movimientos = await db.MovimientosCaja
             .Where(m => m.Fecha >= inicio && m.Fecha < fin && tipos.Contains(m.Tipo)
                 && (sucursalId == null || db.SesionesCaja.Any(s => s.Id == m.SesionCajaId && s.SucursalId == sucursalId)))
@@ -189,25 +194,33 @@ internal sealed class CalculoFinanciero
                 && (sucursalId == null || a.SucursalId == sucursalId))
             .SumAsync(a => (decimal?)a.Valor, ct) ?? 0;
 
+        var devoluciones = await db.Devoluciones
+            .Where(d => d.Fecha >= inicio && d.Fecha < fin)
+            .Join(db.Ventas, d => d.VentaId, v => v.Id,
+                (d, v) => new DevolucionCalculo(d.Fecha, d.Total, d.CostoDevuelto, v.Tipo, v.VendedorId, v.SucursalId))
+            .Where(d => sucursalId == null || d.SucursalId == sucursalId)
+            .ToListAsync(ct);
+
         return new CalculoFinanciero
         {
             Desde = desde, Hasta = hasta, Zona = zona, SucursalId = sucursalId, Inicio = inicio, Fin = fin,
-            Ventas = ventas, Gastos = gastos, Movimientos = movimientos, Abonos = abonos,
+            Ventas = ventas, Gastos = gastos, Movimientos = movimientos, Abonos = abonos, Devoluciones = devoluciones,
         };
     }
 
     public ResumenFinancieroDto Resumen()
     {
         var registradas = Registradas.ToList();
-        var total = registradas.Sum(v => v.Total);
-        var costo = registradas.Sum(v => v.CostoTotal);
+        // Las devoluciones restan de las ventas (y del costo si la mercancía volvió al stock).
+        var total = registradas.Sum(v => v.Total) - Devoluciones.Sum(d => d.Total);
+        var costo = registradas.Sum(v => v.CostoTotal) - Devoluciones.Sum(d => d.CostoDevuelto);
         var margen = total - costo;
         var gastos = Gastos.Sum(g => g.Valor);
         var (entradas, salidas) = Flujo(Movimientos, Gastos);
         return new ResumenFinancieroDto(
             Desde, Hasta, registradas.Count,
-            registradas.Where(v => v.Tipo == Textos.Contado).Sum(v => v.Total),
-            registradas.Where(v => v.Tipo == Textos.Credito).Sum(v => v.Total),
+            registradas.Where(v => v.Tipo == Textos.Contado).Sum(v => v.Total) - Devoluciones.Where(d => d.Tipo == Textos.Contado).Sum(d => d.Total),
+            registradas.Where(v => v.Tipo == Textos.Credito).Sum(v => v.Total) - Devoluciones.Where(d => d.Tipo == Textos.Credito).Sum(d => d.Total),
             total, costo, margen, total == 0 ? 0 : decimal.Round(margen / total * 100, 2), gastos, margen - gastos, Abonos,
             entradas, salidas, entradas - salidas, Ventas.Count(v => v.Estado == Textos.VentaAnulada));
     }
@@ -217,6 +230,7 @@ internal sealed class CalculoFinanciero
         var ventas = Registradas.GroupBy(v => FechaEmpresa.DiaDe(v.Fecha, Zona)).ToDictionary(g => g.Key, g => g.ToList());
         var gastos = Gastos.GroupBy(g => g.Fecha).ToDictionary(g => g.Key, g => g.ToList());
         var movimientos = Movimientos.GroupBy(m => FechaEmpresa.DiaDe(m.Fecha, Zona)).ToDictionary(g => g.Key, g => g.ToList());
+        var devoluciones = Devoluciones.GroupBy(d => FechaEmpresa.DiaDe(d.Fecha, Zona)).ToDictionary(g => g.Key, g => g.ToList());
 
         var dias = new List<DiaFinancieroDto>();
         for (var dia = Desde; dia <= Hasta; dia = dia.AddDays(1))
@@ -224,9 +238,10 @@ internal sealed class CalculoFinanciero
             var v = ventas.GetValueOrDefault(dia) ?? [];
             var g = gastos.GetValueOrDefault(dia) ?? [];
             var (entradas, salidas) = Flujo(movimientos.GetValueOrDefault(dia) ?? [], g);
-            var margen = v.Sum(x => x.Total - x.CostoTotal);
+            var d = devoluciones.GetValueOrDefault(dia) ?? [];
+            var margen = v.Sum(x => x.Total - x.CostoTotal) - d.Sum(x => x.Total - x.CostoDevuelto);
             var totalGastos = g.Sum(x => x.Valor);
-            dias.Add(new DiaFinancieroDto(dia, v.Count, v.Sum(x => x.Total), margen, totalGastos, margen - totalGastos,
+            dias.Add(new DiaFinancieroDto(dia, v.Count, v.Sum(x => x.Total) - d.Sum(x => x.Total), margen, totalGastos, margen - totalGastos,
                 entradas, salidas, entradas - salidas));
         }
         return dias;
@@ -240,7 +255,7 @@ internal sealed class CalculoFinanciero
         {
             var propios = Movimientos.Where(m => m.MetodoPago == metodo).ToList();
             var cobrado = propios.Where(m => m.Tipo is Textos.MovimientoVenta or Textos.MovimientoAbono).Sum(m => m.Valor);
-            var devuelto = -propios.Where(m => m.Tipo == Textos.MovimientoAnulacion).Sum(m => m.Valor);
+            var devuelto = -propios.Where(m => m.Tipo is Textos.MovimientoAnulacion or Textos.MovimientoDevolucion).Sum(m => m.Valor);
             var pagado = Gastos.Where(g => g.MetodoPago == metodo).Sum(g => g.Valor);
             return new MetodoPagoFinDto(metodo, cobrado, devuelto, pagado, cobrado - devuelto - pagado);
         }).OrderByDescending(m => m.Cobrado)];
@@ -251,9 +266,14 @@ internal sealed class CalculoFinanciero
         var grupos = Registradas.GroupBy(v => v.VendedorId).ToList();
         var ids = grupos.Select(g => g.Key).ToList();
         var nombres = await db.Usuarios.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
+        var devueltas = Devoluciones.GroupBy(d => d.VendedorId).ToDictionary(g => g.Key, g => g.ToList());
         return [.. grupos
-            .Select(g => new VendedorFinDto(g.Key, nombres.GetValueOrDefault(g.Key, ""), g.Count(), g.Sum(v => v.Total),
-                g.Sum(v => v.Total - v.CostoTotal)))
+            .Select(g =>
+            {
+                var d = devueltas.GetValueOrDefault(g.Key) ?? [];
+                return new VendedorFinDto(g.Key, nombres.GetValueOrDefault(g.Key, ""), g.Count(), g.Sum(v => v.Total) - d.Sum(x => x.Total),
+                    g.Sum(v => v.Total - v.CostoTotal) - d.Sum(x => x.Total - x.CostoDevuelto));
+            })
             .OrderByDescending(v => v.TotalVentas)];
     }
 
@@ -303,3 +323,6 @@ internal sealed class CalculoFinanciero
         return (entradas, salidas);
     }
 }
+
+/// <summary>Una devolución con el tipo, el vendedor y la sucursal de su venta.</summary>
+internal sealed record DevolucionCalculo(DateTimeOffset Fecha, decimal Total, decimal CostoDevuelto, string Tipo, Guid VendedorId, Guid SucursalId);

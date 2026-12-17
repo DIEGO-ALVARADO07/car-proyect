@@ -19,6 +19,7 @@ public static class Textos
     public const string MovimientoAbono = "abono";
     public const string MovimientoGasto = "gasto";
     public const string MovimientoAnulacion = "anulacion";
+    public const string MovimientoDevolucion = "devolucion";
 }
 
 public sealed class VentaFin : ITenantEntity
@@ -34,6 +35,19 @@ public sealed class VentaFin : ITenantEntity
     public decimal CostoTotal { get; private set; }
 
     private VentaFin() { }
+}
+
+/// <summary>RF-VEN-13: devolución de productos; resta de las ventas (y del costo si la mercancía volvió al stock).</summary>
+public sealed class DevolucionFin : ITenantEntity
+{
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid VentaId { get; private set; }
+    public DateTimeOffset Fecha { get; private set; }
+    public decimal Total { get; private set; }
+    public decimal CostoDevuelto { get; private set; }
+
+    private DevolucionFin() { }
 }
 
 public sealed class VentaDetalleFin : ITenantEntity

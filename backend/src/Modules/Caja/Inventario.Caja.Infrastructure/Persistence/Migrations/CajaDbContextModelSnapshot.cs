@@ -279,7 +279,7 @@ namespace Inventario.Caja.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_movimientos_caja_metodo_pago", "metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')");
 
-                            t.HasCheckConstraint("ck_movimientos_caja_tipo", "tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion')");
+                            t.HasCheckConstraint("ck_movimientos_caja_tipo", "tipo IN ('venta','abono','gasto','ingreso_otro','retiro','anulacion','devolucion')");
 
                             t.HasCheckConstraint("ck_movimientos_caja_valor", "valor <> 0");
                         });
