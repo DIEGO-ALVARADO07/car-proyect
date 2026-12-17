@@ -89,7 +89,9 @@ erDiagram
         varchar estado
         uuid usuario_id FK
         uuid condonado_por FK
+        timestamptz condonado_en
         varchar motivo
+        timestamptz creado_en
     }
     abonos {
         uuid id PK
@@ -99,6 +101,7 @@ erDiagram
         varchar numero
         timestamptz fecha
         numeric valor
+        numeric saldo_despues
         varchar metodo_pago
         varchar referencia
         uuid sesion_caja_id FK

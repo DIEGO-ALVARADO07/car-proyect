@@ -658,3 +658,11 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### Excel: inventario valorizado
 GET {{Api}}/api/v1/inventario/valorizado/excel
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Agenda de cobro de hoy
+GET {{Api}}/api/v1/cartera/agenda
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Comprobante de un abono (reemplace el id)
+GET {{Api}}/api/v1/cartera/abonos/00000000-0000-0000-0000-000000000000/comprobante
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

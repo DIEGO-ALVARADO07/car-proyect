@@ -133,6 +133,7 @@ internal sealed class AbonoConfiguration : IEntityTypeConfiguration<Abono>
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Numero).HasMaxLength(20).IsRequired();
         builder.Property(a => a.Valor).HasPrecision(14, 2);
+        builder.Property(a => a.SaldoDespues).HasPrecision(14, 2);
         builder.Property(a => a.MetodoPago).ComoTexto(20);
         builder.Property(a => a.Referencia).HasMaxLength(Abono.MaxReferencia);
         builder.Property(a => a.Estado).ComoTexto(20);
@@ -176,6 +177,35 @@ internal sealed class GestionCobroConfiguration : IEntityTypeConfiguration<Gesti
             .HasConstraintName("fk_gestiones_cobro_usuarios_usuario_id");
         builder.HasIndex(g => new { g.CreditoId, g.Fecha });
         builder.HasIndex(g => new { g.TenantId, g.FechaPromesaPago });
+    }
+}
+
+internal sealed class CargoCreditoConfiguration : IEntityTypeConfiguration<CargoCredito>
+{
+    public void Configure(EntityTypeBuilder<CargoCredito> builder)
+    {
+        builder.ToTable("cargos_credito", t =>
+        {
+            t.HasCheckConstraint("ck_cargos_credito_tipo", "tipo IN ('recargo_mora','interes_mora','otro')");
+            t.HasCheckConstraint("ck_cargos_credito_estado", "estado IN ('aplicado','condonado')");
+            t.HasCheckConstraint("ck_cargos_credito_valor", "valor > 0");
+        });
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Tipo).ComoTexto(20);
+        builder.Property(c => c.Estado).ComoTexto(15);
+        builder.Property(c => c.Valor).HasPrecision(14, 2);
+        builder.Property(c => c.Motivo).HasMaxLength(CargoCredito.MaxMotivo);
+
+        builder.HasOne<Credito>().WithMany().HasForeignKey(c => c.CreditoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CuotaCredito>().WithMany().HasForeignKey(c => c.CuotaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_cargos_credito_usuarios_usuario_id");
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(c => c.CondonadoPor).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_cargos_credito_usuarios_condonado_por");
+        // La tarea corre varias veces al día: un recargo por cuota y fecha.
+        builder.HasIndex(c => new { c.CuotaId, c.Tipo, c.Fecha }).IsUnique().HasFilter("cuota_id IS NOT NULL");
+        builder.HasIndex(c => c.CreditoId);
     }
 }
 
@@ -266,6 +296,7 @@ internal sealed class EmpresaRefConfiguration : IEntityTypeConfiguration<Empresa
         builder.ToTable("tenants", t => t.ExcludeFromMigrations());
         builder.HasKey(e => e.Id);
         builder.Property(e => e.NombreComercial).HasMaxLength(150);
+        builder.Property(e => e.Nit).HasMaxLength(20);
         builder.Property(e => e.ZonaHoraria).HasMaxLength(50);
     }
 }

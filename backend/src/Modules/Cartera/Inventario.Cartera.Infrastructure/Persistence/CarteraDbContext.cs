@@ -19,6 +19,7 @@ public sealed class CarteraDbContext(DbContextOptions<CarteraDbContext> options,
     public DbSet<Credito> Creditos => Set<Credito>();
     public DbSet<Abono> Abonos => Set<Abono>();
     public DbSet<RecordatorioCobro> Recordatorios => Set<RecordatorioCobro>();
+    public DbSet<CargoCredito> Cargos => Set<CargoCredito>();
     public DbSet<GestionCobro> Gestiones => Set<GestionCobro>();
     public IQueryable<ClienteRef> Clientes => Set<ClienteRef>().AsNoTracking();
     public IQueryable<VentaRef> Ventas => Set<VentaRef>().AsNoTracking();

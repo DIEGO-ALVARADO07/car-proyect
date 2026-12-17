@@ -57,6 +57,7 @@ public sealed class EmpresaRef
 {
     public Guid Id { get; private set; }
     public string NombreComercial { get; private set; } = null!;
+    public string? Nit { get; private set; }
     public string ZonaHoraria { get; private set; } = null!;
 
     private EmpresaRef() { }

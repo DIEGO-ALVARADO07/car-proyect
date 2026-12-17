@@ -174,6 +174,61 @@ public sealed class Credito : Entity, ITenantEntity, IAuditable
         if (Saldo == 0) Estado = EstadoCredito.Pagado;
     }
 
+    /// <summary>
+    /// RF-CAR-25: recargos por mora con las condiciones congeladas en el crédito. A cada cuota con saldo
+    /// vencida hace más de los días de gracia le corresponde un recargo el primer día después de la
+    /// gracia y, si es mensual, otro cada mes desde ese día. Solo se crean los que no existan todavía.
+    /// </summary>
+    /// <param name="aplicados">Recargos que ya tiene el crédito (cuota y fecha), aplicados o condonados.</param>
+    public IReadOnlyList<CargoCredito> AplicarRecargosMora(DateOnly hoy, IReadOnlyCollection<(Guid CuotaId, DateOnly Fecha)> aplicados, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(aplicados);
+        if (!EstaActivo || RecargoMoraTipo == TipoRecargoMora.Ninguno || RecargoMoraValor <= 0) return [];
+
+        var nuevos = new List<CargoCredito>();
+        foreach (var cuota in _cuotas.Where(c => c.Pendiente > 0).OrderBy(c => c.Numero))
+        {
+            var desde = cuota.FechaVencimiento.AddDays(DiasGracia + 1);
+            for (var fecha = desde; fecha <= hoy; fecha = fecha.AddMonths(1))
+            {
+                if (!aplicados.Contains((cuota.Id, fecha)))
+                {
+                    var valor = RecargoMoraTipo == TipoRecargoMora.ValorFijo
+                        ? RecargoMoraValor
+                        : decimal.Round((cuota.ValorCapital + cuota.ValorInteres) * RecargoMoraValor / 100m, 0, MidpointRounding.AwayFromZero);
+                    if (valor > 0)
+                    {
+                        cuota.SumarRecargo(valor);
+                        RecargosTotal += valor;
+                        Saldo += valor;
+                        nuevos.Add(CargoCredito.RecargoMora(this, cuota, valor, fecha, ahora));
+                    }
+                }
+                if (RecargoMoraPeriodicidad == PeriodicidadRecargo.Unico) break;
+            }
+        }
+        return nuevos;
+    }
+
+    /// <summary>
+    /// RF-CAR-26: el Dueño perdona un recargo que todavía no se ha pagado: baja de la cuota y del saldo.
+    /// </summary>
+    public void CondonarCargo(CargoCredito cargo, Guid usuarioId, string? motivo, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(cargo);
+        if (cargo.CreditoId != Id) throw new DomainException("El cargo no es de este crédito.");
+        if (Estado == EstadoCredito.Anulado) throw new DomainException("El crédito está anulado.");
+        var cuota = _cuotas.FirstOrDefault(c => c.Id == cargo.CuotaId)
+            ?? throw new DomainException("El cargo no tiene cuota.");
+        if (cuota.Pendiente < cargo.Valor) throw new DomainException("Ese recargo ya se pagó: no se puede condonar.");
+
+        cargo.Condonar(usuarioId, motivo, ahora);
+        cuota.RestarRecargo(cargo.Valor);
+        RecargosTotal -= cargo.Valor;
+        Saldo -= cargo.Valor;
+        if (Saldo == 0 && Estado == EstadoCredito.AlDia) Estado = EstadoCredito.Pagado;
+    }
+
     /// <summary>RN-10: un crédito con abonos no se anula (se registra una devolución).</summary>
     public void Anular(DateTimeOffset ahora)
     {
@@ -222,6 +277,18 @@ public sealed class CuotaCredito : Entity, ITenantEntity
 
     public EstadoCuota EstadoEn(DateOnly hoy) => EstaVencidaEn(hoy) ? EstadoCuota.Vencida : Estado;
 
+    internal void SumarRecargo(decimal valor)
+    {
+        ValorRecargos += valor;
+        if (Estado == EstadoCuota.Pagada) Estado = EstadoCuota.Parcial;
+    }
+
+    internal void RestarRecargo(decimal valor)
+    {
+        ValorRecargos -= valor;
+        if (Pendiente == 0) Estado = EstadoCuota.Pagada;
+    }
+
     /// <summary>Aplica hasta lo que falta de la cuota y devuelve cuánto tomó.</summary>
     internal decimal Aplicar(decimal disponible)
     {
@@ -245,6 +312,9 @@ public sealed class Abono : Entity, ITenantEntity
     public string Numero { get; private set; } = null!;
     public DateTimeOffset Fecha { get; private set; }
     public decimal Valor { get; private set; }
+
+    /// <summary>Saldo del crédito justo después de este abono (para el comprobante). Null en abonos antiguos.</summary>
+    public decimal? SaldoDespues { get; private set; }
     public MetodoPago MetodoPago { get; private set; }
     public string? Referencia { get; private set; }
     public Guid SesionCajaId { get; private set; }
@@ -274,6 +344,7 @@ public sealed class Abono : Entity, ITenantEntity
             Numero = Texto.Obligatorio(numero, 20, "El número del abono"),
             Fecha = ahora,
             Valor = valor,
+            SaldoDespues = credito.Saldo,
             MetodoPago = metodoPago,
             Referencia = Texto.Opcional(referencia, MaxReferencia, "La referencia del pago"),
             SesionCajaId = sesionCajaId,

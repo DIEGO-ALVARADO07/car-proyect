@@ -13,6 +13,7 @@ public interface ICarteraDbContext
     DbSet<Abono> Abonos { get; }
     DbSet<GestionCobro> Gestiones { get; }
     DbSet<RecordatorioCobro> Recordatorios { get; }
+    DbSet<CargoCredito> Cargos { get; }
 
     IQueryable<ClienteRef> Clientes { get; }
     IQueryable<VentaRef> Ventas { get; }

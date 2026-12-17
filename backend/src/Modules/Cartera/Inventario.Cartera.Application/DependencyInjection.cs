@@ -18,10 +18,16 @@ public static class DependencyInjection
         services.AddScoped<FichaClienteHandler>();
         services.AddScoped<RegistrarAbonoHandler>();
         services.AddScoped<RegistrarGestionHandler>();
+        // Primero los recargos: los avisos y recordatorios del día ya los incluyen.
+        services.AddScoped<ITareaProgramada, RecargosPorMora>();
         services.AddScoped<ITareaProgramada, AvisosDeCartera>();
         services.AddScoped<ITareaProgramada, RecordatoriosDeCobro>();
         services.AddScoped<IEstadoWhatsApp, EstadoWhatsAppRecordatorios>();
         services.AddScoped<ListarRecordatoriosHandler>();
+        services.AddScoped<ListarCargosHandler>();
+        services.AddScoped<CondonarCargoHandler>();
+        services.AddScoped<AgendaCobroHandler>();
+        services.AddScoped<ComprobanteAbonoHandler>();
         return services;
     }
 }

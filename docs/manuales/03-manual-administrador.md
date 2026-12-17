@@ -142,6 +142,7 @@ Contraseñas olvidadas: el propio usuario las recupera (ver el [manual de usuari
 | Vender sin stock | `PUT /api/v1/empresa/configuracion` (`permitirStockNegativo`) | Si se permite, el stock puede quedar negativo y se ve en el kardex |
 | Política de crédito | `GET` · `PUT /api/v1/cartera/politica` | Aprobación del primer crédito de cada cliente, bloqueo si está en mora, horas de validez de la solicitud, tipo y tasa de interés (nunca por encima de la usura), recargo por mora, días de gracia y **recordatorios por WhatsApp** (activar, días antes, el día del vencimiento, cada cuántos días en mora) |
 | Cupo de un cliente | `PUT /api/v1/clientes/{id}/credito` | Cupo (0 = sin tope) y si tiene el crédito habilitado |
+| Condonar un recargo por mora | `POST /api/v1/cartera/creditos/{id}/cargos/{cargoId}/condonar` con `motivo` (permiso `cartera.condonar`) | Solo si el recargo no se ha pagado; baja de la cuota y del saldo y queda en la auditoría. Los recargos los aplica el sistema cada día según la política **con la que se creó el crédito** |
 | Categorías de gasto | `GET` · `POST` · `PUT /api/v1/gastos/categorias` | Vienen unas por defecto (arriendo, servicios, transporte…) |
 
 ### 3.4 Notificaciones de la empresa

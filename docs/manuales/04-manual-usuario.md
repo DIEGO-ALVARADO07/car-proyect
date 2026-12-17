@@ -111,6 +111,9 @@ Mientras no haya facturación electrónica integrada, la factura se emite por fu
 - **Ver la cartera**: saldo, próxima cuota, días de mora y estado, con filtros (`GET /api/v1/cartera/creditos`). **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/cartera/clientes/{id}`).
 - **Registrar un abono**: con la caja abierta, valor y método (`POST /api/v1/cartera/creditos/{id}/abonos`). Se aplica a la cuota más antigua y no puede superar el saldo.
 - **Registrar una gestión de cobro**: canal, resultado (contactado, no contesta, promesa de pago…) y, si promete pagar, fecha y valor (`POST /api/v1/cartera/creditos/{id}/gestiones`). El sistema **advierte** si es fuera del horario de la Ley 2300 (L–V 7 a. m.–7 p. m., sáb. 8 a. m.–3 p. m., nunca domingos ni festivos), si ya hubo un contacto por ese canal en la semana o si el cliente no autorizó WhatsApp. La advertencia no impide guardar.
+- **Agenda de cobro del día** (`GET /api/v1/cartera/agenda`): primero los clientes que prometieron pagar hoy y luego los créditos con cuotas vencidas (más días de mora primero), con su teléfono, el valor vencido y la última gestión.
+- **Comprobante del abono** (`GET /api/v1/cartera/abonos/{id}/comprobante`): texto listo para copiar o imprimir y un enlace que abre WhatsApp en el celular con el comprobante para el cliente.
+- **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven en `GET /api/v1/cartera/creditos/{id}/cargos`. El Dueño puede **condonar** uno que no se haya pagado, con motivo.
 - **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`).
 
 ---

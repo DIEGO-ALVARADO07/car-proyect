@@ -843,9 +843,12 @@ CREATE TABLE cargos_credito (
                             CHECK (estado IN ('aplicado','condonado')),
     usuario_id              uuid            REFERENCES usuarios(id),
     condonado_por           uuid            REFERENCES usuarios(id),
-    motivo                  varchar(200)
+    condonado_en            timestamptz,
+    motivo                  varchar(200),
+    creado_en               timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE cargos_credito IS 'Recargos por mora aplicados (automáticos o manuales). El Dueño puede condonarlos.';
+COMMENT ON TABLE cargos_credito IS 'Recargos por mora aplicados (automáticos: uno por cuota y fecha, el primer día tras la gracia y, si es mensual, cada mes). El Dueño puede condonar uno no pagado, con motivo. No se borran.';
+CREATE UNIQUE INDEX ux_cargos_credito_cuota_fecha ON cargos_credito (cuota_id, tipo, fecha) WHERE cuota_id IS NOT NULL;
 
 CREATE TABLE abonos (
     id                      uuid            PRIMARY KEY,
@@ -855,6 +858,7 @@ CREATE TABLE abonos (
     numero                  varchar(20)     NOT NULL,
     fecha                   timestamptz     NOT NULL DEFAULT now(),
     valor                   numeric(14,2)   NOT NULL CHECK (valor > 0),
+    saldo_despues           numeric(14,2),
     metodo_pago             varchar(20)     NOT NULL
                             CHECK (metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')),
     referencia              varchar(60),

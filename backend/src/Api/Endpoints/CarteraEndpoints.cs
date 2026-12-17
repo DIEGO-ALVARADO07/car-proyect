@@ -28,6 +28,8 @@ internal static class CarteraEndpoints
 
     public sealed record AbonoRequest(decimal Valor, MetodoPago? MetodoPago, string? Referencia, string? Notas);
 
+    public sealed record CondonarRequest(string? Motivo);
+
     public sealed record GestionRequest(
         CanalGestion Canal, ResultadoGestion Resultado, DateOnly? FechaPromesaPago, decimal? ValorPromesa, string? Nota);
 
@@ -93,6 +95,27 @@ internal static class CarteraEndpoints
                     new GestionCommand(r.Canal, r.Resultado, r.FechaPromesaPago, r.ValorPromesa, r.Nota), ct)))
             .RequirePermiso(Permisos.CarteraAbonar)
             .WithSummary("Registra una gestión de cobro: canal, resultado y promesa de pago (RF-CAR-09)");
+
+        cartera.MapGet("/creditos/{id:guid}/cargos", async (Guid id, ListarCargosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.CarteraVer)
+            .WithSummary("Recargos por mora del crédito, aplicados y condonados (RF-CAR-25)");
+
+        cartera.MapPost("/creditos/{id:guid}/cargos/{cargoId:guid}/condonar", async (Guid id, Guid cargoId, CondonarRequest r,
+                CondonarCargoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, cargoId, r.Motivo, ct)))
+            .RequirePermiso(Permisos.CarteraCondonar)
+            .WithSummary("Condona un recargo no pagado, con motivo; baja de la cuota y del saldo (RF-CAR-26)");
+
+        cartera.MapGet("/agenda", async (Guid? responsableId, AgendaCobroHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(responsableId, ct)))
+            .RequirePermiso(Permisos.CarteraVer)
+            .WithSummary("Agenda de cobro de hoy: promesas de pago para hoy y créditos con cuotas vencidas, con contacto y última gestión (RF-CAR-10)");
+
+        cartera.MapGet("/abonos/{id:guid}/comprobante", async (Guid id, ComprobanteAbonoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.CarteraVer)
+            .WithSummary("Comprobante del abono: texto para copiar o imprimir y enlace para enviarlo por WhatsApp desde el celular (RF-CAR-08)");
 
         cartera.MapGet("/creditos/{id:guid}/recordatorios", async (Guid id, ListarRecordatoriosHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
