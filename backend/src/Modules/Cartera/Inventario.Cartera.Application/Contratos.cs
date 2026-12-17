@@ -157,7 +157,8 @@ public sealed record GestionDto(
     string? Nota,
     bool Automatica,
     Guid? UsuarioId,
-    string? UsuarioNombre);
+    string? UsuarioNombre,
+    IReadOnlyList<string>? Advertencias = null);
 
 /// <summary>RF-CAR-06: el crédito con su plan, abonos y gestiones.</summary>
 public sealed record CreditoDto(

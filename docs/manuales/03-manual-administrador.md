@@ -1,0 +1,164 @@
+# Manual del administrador
+
+Para quienes administran el sistema. Hay dos niveles:
+
+- **Super Admin** (de la plataforma): crea y atiende a las empresas clientes y carga los datos legales que valen para todas.
+- **Dueño** (de cada empresa): configura su negocio, su gente y sus reglas.
+
+> **Estado (diciembre de 2026):** todavía no hay pantallas; lo que aquí se describe se hace con la API (los ejemplos están en `backend/src/Api/Inventario.Api.http`). Cuando exista la interfaz web, cada operación tendrá su pantalla con el mismo nombre. Lo que todavía no está construido se marca como **Pendiente**.
+
+---
+
+## 1. Cuentas y seguridad
+
+| Regla | Detalle |
+|---|---|
+| Inicio de sesión | Correo y contraseña (`POST /api/v1/auth/login`). La sesión dura 15 minutos y se renueva sola hasta por 7 días |
+| Contraseña errada | Tras 5 intentos seguidos la cuenta se bloquea 15 minutos |
+| Demasiados intentos | Más de 10 intentos por minuto desde la misma conexión reciben "demasiadas solicitudes"; esperar un minuto |
+| Cerrar sesión | `POST /api/v1/auth/logout`. Si alguien reutiliza un token de renovación robado, el sistema cierra **todas** las sesiones de ese usuario |
+| Mis datos | `GET /api/v1/auth/yo`: nombre, empresa, roles y permisos de la sesión |
+
+Recomendaciones: contraseñas de 12 caracteres o más, una cuenta por persona (nunca compartida) y cerrar sesión en equipos compartidos.
+
+---
+
+## 2. Super Admin
+
+### 2.1 El primer Super Admin
+
+No se crea desde la aplicación: al arrancar, la API lo crea con los secretos `SuperAdmin:Email` y `SuperAdmin:Password` si todavía no existe ninguno (ver el [manual de despliegue](05-despliegue.md)). Después de crearlo se pueden borrar esos secretos.
+
+### 2.2 Crear una empresa cliente
+
+`POST /api/v1/admin/empresas` crea en un solo paso la empresa, su sucursal principal y el usuario **Dueño**.
+
+| Dato | Obligatorio | Notas |
+|---|---|---|
+| `nombreComercial` | Sí | Aparece en los mensajes al cliente (recordatorios de pago) |
+| `nit`, `razonSocial`, `emailContacto`, `telefonoContacto` | No | |
+| `planCodigo` | No | `BASICO` (por defecto) o `PRO` |
+| `plantillaCodigo` | No | `REPUESTOS_AUTO` (atributos de repuestos y compatibilidad vehicular) o `GENERICO` |
+| `nombreSucursal` | No | Por defecto, "Principal" |
+| `duenoNombre`, `duenoEmail`, `duenoPassword` | Sí | Entregar la contraseña al Dueño por un canal seguro y pedirle que la cambie cuando exista esa opción |
+
+Planes actuales:
+
+| Plan | Usuarios | Sucursales | Productos | WhatsApp al mes |
+|---|---|---|---|---|
+| Básico | 3 | 1 | 3.000 | 60 |
+| Pro | 10 | 3 | 20.000 | 300 |
+
+### 2.3 Datos legales que carga el Super Admin
+
+Valen para **todas** las empresas. Sin ellos algunas funciones no operan bien, así que se cargan con esta frecuencia:
+
+| Dato | Cuándo | Endpoint | Para qué |
+|---|---|---|---|
+| **Tasa de usura** | Cada mes, cuando la Superintendencia Financiera la certifica | `PUT /api/v1/admin/tasas-usura/{desde}` con `vigenciaHasta`, `tasaEfectivaAnualPct` y `fuente` | Ningún crédito puede cobrar intereses por encima. Sin una tasa vigente, la política de crédito con intereses no se puede guardar |
+| **UVT** | Cada año, en enero (la fija la DIAN) | `PUT /api/v1/admin/uvt/{año}` con `valor` | Marca las ventas de 5 UVT o más que requieren factura electrónica |
+| **Festivos** | Cada año (opcional) | `GET` · `PUT /api/v1/admin/festivos/{año}` | Los recordatorios de cobro no salen en festivo. Si no se cargan, el sistema usa los **calculados por la Ley Emiliani**; `PUT` sin lista guarda los calculados y con lista los reemplaza (por ejemplo, si el Gobierno decreta uno nuevo) |
+
+### 2.4 Soporte y vigilancia
+
+| Tarea | Cómo |
+|---|---|
+| Ver qué pasó en una empresa | `GET /api/v1/admin/auditoria?tenantId=<id>&desde=&hasta=&entidad=&accion=`: quién hizo qué, cuándo, desde qué IP y con qué valores antes y después |
+| Tope de WhatsApp | Al 80 % y al 100 % del tope mensual de una empresa, el Super Admin y el Dueño reciben un aviso en la campanita. Al llegar al tope el WhatsApp se detiene hasta el mes siguiente; la campanita y el push siguen |
+| Credenciales de Twilio y Firebase | Son del servidor (no de cada empresa): ver el manual de despliegue |
+
+### 2.5 Pendiente para el Super Admin
+
+- Suspender y reactivar una empresa (RF-PLT-03).
+- Entrar a una empresa en modo soporte con auditoría (RF-PLT-04).
+- Ver por empresa usuarios, productos, ventas del mes y consumo de WhatsApp en un solo lugar (RF-PLT-13).
+- Cambiar el plan de una empresa.
+
+---
+
+## 3. Dueño (administrador de la empresa)
+
+### 3.1 Roles y permisos
+
+Hay dos roles base. El Dueño tiene todos los permisos; el Vendedor solo los operativos.
+
+| Permiso | Dueño | Vendedor | Qué permite |
+|---|:-:|:-:|---|
+| `productos.ver` | ✔ | ✔ | Consultar productos, precios y stock |
+| `ventas.registrar` | ✔ | ✔ | Vender de contado y a crédito, clientes |
+| `caja.operar` | ✔ | ✔ | Abrir y cerrar **su** caja |
+| `cartera.ver` · `cartera.abonar` | ✔ | ✔ | Ver créditos, registrar abonos y gestiones de cobro |
+| `gastos.registrar` | ✔ | ✔ | Registrar gastos |
+| `calendario.ver` | ✔ | ✔ | Ver el calendario de pagos |
+| `inventario.contar` | ✔ | ✔ | Conteos de inventario |
+| `productos.gestionar` · `productos.ver_costos` | ✔ | | Crear y editar productos y precios; ver costos y márgenes |
+| `inventario.importar` · `inventario.ajustar` | ✔ | | Importar Excel; ajustar stock |
+| `proveedores.gestionar` · `compras.gestionar` | ✔ | | Proveedores, faltantes, órdenes y recepciones |
+| `ventas.anular` · `ventas.facturacion` · `ventas.descuento_libre` | ✔ | | Anular ventas, marcarlas facturadas, descuentos sin tope |
+| `cartera.gestionar` · `cartera.aprobar` · `cartera.politicas` · `cartera.condonar` | ✔ | | Cupos, aprobar el primer crédito, política de crédito |
+| `caja.supervisar` | ✔ | | Ver y operar las cajas de todos |
+| `finanzas.ver` · `reportes.ver` | ✔ | | Panel de finanzas y flujo de caja |
+| `calendario.gestionar` | ✔ | | Crear y ajustar obligaciones de pago |
+| `usuarios.gestionar` · `sucursales.gestionar` · `empresa.configurar` | ✔ | | Usuarios, sucursales y reglas del negocio |
+| `notificaciones.configurar` · `auditoria.ver` | ✔ | | Reglas de avisos y bitácora |
+
+### 3.2 Usuarios
+
+| Tarea | Estado |
+|---|---|
+| Fijar el **% máximo de descuento** de un vendedor | `PUT /api/v1/usuarios/{id}/descuento-maximo` |
+| Ver las sucursales | `GET /api/v1/sucursales` |
+| Crear, editar, bloquear y desbloquear usuarios; asignar rol y sucursal (RF-PLT-05) | **Pendiente** |
+| Invitar por correo con enlace para crear la contraseña (RF-PLT-17) y recuperar la contraseña (RF-PLT-08) | **Pendiente** (necesita el correo de la plataforma, P-07) |
+| Crear sucursales (RF-PLT-06) | **Pendiente** |
+
+> Mientras se construye la gestión de usuarios, los vendedores los crea el equipo técnico directamente en la base de datos. Es la **prioridad siguiente** antes de salir a producción.
+
+### 3.3 Reglas del negocio
+
+| Configuración | Endpoint | Detalle |
+|---|---|---|
+| Vender sin stock | `PUT /api/v1/empresa/configuracion` (`permitirStockNegativo`) | Si se permite, el stock puede quedar negativo y se ve en el kardex |
+| Política de crédito | `GET` · `PUT /api/v1/cartera/politica` | Aprobación del primer crédito de cada cliente, bloqueo si está en mora, horas de validez de la solicitud, tipo y tasa de interés (nunca por encima de la usura), recargo por mora, días de gracia y **recordatorios por WhatsApp** (activar, días antes, el día del vencimiento, cada cuántos días en mora) |
+| Cupo de un cliente | `PUT /api/v1/clientes/{id}/credito` | Cupo (0 = sin tope) y si tiene el crédito habilitado |
+| Categorías de gasto | `GET` · `POST` · `PUT /api/v1/gastos/categorias` | Vienen unas por defecto (arriendo, servicios, transporte…) |
+
+### 3.4 Notificaciones de la empresa
+
+| Tarea | Endpoint |
+|---|---|
+| Ver y cambiar qué eventos avisan y por qué canal | `GET` · `PUT /api/v1/notificaciones/reglas` |
+| Parámetros | Stock bajo: `horas_agrupacion` (1–168). Día sin ganancia: `umbral_margen_pct` (0–100). Resumen: `frecuencia` (`semanal`, `mensual` o `ambas`) |
+| Ver los envíos (push y WhatsApp) con su estado, error y costo | `GET /api/v1/notificaciones/envios?estado=&canal=` |
+| Consumo de WhatsApp del mes contra el tope del plan | `GET /api/v1/notificaciones/whatsapp/uso` |
+
+El WhatsApp solo está disponible para pagos del negocio (próximo y vencido), día sin ganancia, resumen periódico y recordatorios al cliente, porque cuestan y necesitan plantilla aprobada por Meta.
+
+### 3.5 Recordatorios de pago a los clientes (Ley 2300)
+
+Si se activan en la política de crédito, el sistema le escribe por WhatsApp al cliente que lo autorizó. Lo que conviene saber:
+
+- Los mensajes son **informativos**: negocio, valor y fecha de la cuota y saldo; nunca links de pago. Terminan con "Responde BAJA si no quieres recibir más recordatorios".
+- Solo salen de **lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m.**, nunca domingos ni festivos.
+- En mora sale como máximo **uno cada 7 días**, y no sale si ya hubo un contacto por WhatsApp en la semana.
+- Si el cliente responde NO o BAJA, se le quita la autorización de WhatsApp.
+- Cada recordatorio enviado queda como **gestión de cobro automática** en el crédito. El que no sale queda omitido con su motivo: `GET /api/v1/cartera/creditos/{id}/recordatorios`.
+- Cuentan para el tope de WhatsApp del plan.
+
+Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) si es fuera del horario legal, si ya hubo un contacto por el mismo canal en la semana o si el cliente no autorizó WhatsApp.
+
+### 3.6 Bitácora de auditoría
+
+`GET /api/v1/auditoria?desde=&hasta=&usuarioId=&entidad=&entidadId=&accion=` muestra quién cambió qué: productos y precios, ajustes de inventario, anulaciones, clientes, cierres de caja, créditos, política, recepciones, usuarios, roles, sucursales y configuración. No se puede editar ni borrar.
+
+---
+
+## 4. Lista de tareas periódicas
+
+| Frecuencia | Quién | Tarea |
+|---|---|---|
+| Cada mes | Super Admin | Cargar la tasa de usura del mes |
+| Cada mes | Dueño | Revisar el consumo de WhatsApp y los envíos fallidos |
+| Cada año (enero) | Super Admin | Cargar la UVT; revisar los festivos del año |
+| Cada día | Dueño / vendedores | Abrir y cerrar caja con arqueo; revisar la campanita |
+| Cada semana | Dueño | Revisar faltantes, cartera vencida y el calendario de pagos |

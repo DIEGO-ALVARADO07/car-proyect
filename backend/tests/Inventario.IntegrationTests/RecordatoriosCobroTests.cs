@@ -195,6 +195,34 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task GestionManual_AdvierteLey2300SinBloquear()
+    {
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        using var dueno = fixture.CrearCliente((await fixture.LoginAsync(empresa.DuenoEmail, empresa.DuenoPassword, Ct)).AccessToken);
+        var producto = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "G-1", nombre = "Llanta", precioVenta = 200_000m, costo = 120_000m });
+        (await dueno.PostAsJsonAsync("/api/v1/inventario/ajustes", new { productoId = producto.Id, cantidadFinal = 5m, motivo = "Conteo" }, Ct))
+            .EnsureSuccessStatusCode();
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        await PoliticaSinAprobacionAsync(dueno, recordatorios: false);
+        var credito = await CreditoAsync(dueno, producto.Id, "Pedro Díaz", $"3{Random.Shared.NextInt64(100_000_000, 999_999_999)}", autoriza: false);
+
+        async Task<List<string>> GestionAsync(string canal)
+        {
+            var respuesta = await dueno.PostAsJsonAsync($"/api/v1/cartera/creditos/{credito}/gestiones", new { canal, resultado = "contactado" }, Ct);
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            var json = await respuesta.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            // El aviso de horario depende de la hora en que corre la prueba.
+            return [.. json.GetProperty("advertencias").EnumerateArray().Select(a => a.GetString()!).Where(a => !a.StartsWith("Fuera del horario", StringComparison.Ordinal))];
+        }
+
+        Assert.Empty(await GestionAsync("llamada"));
+        Assert.Contains(await GestionAsync("llamada"), a => a.Contains("máximo uno por semana por canal", StringComparison.Ordinal));
+        Assert.Contains(await GestionAsync("whatsapp"), a => a.Contains("no autorizó WhatsApp", StringComparison.Ordinal));
+        var presencial = await dueno.PostAsJsonAsync($"/api/v1/cartera/creditos/{credito}/gestiones", new { canal = "presencial_tienda", resultado = "contactado" }, Ct);
+        Assert.Empty((await presencial.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("advertencias").EnumerateArray());
+    }
+
+    [Fact]
     public async Task CambiosEnElCalendario_AvisanALosVendedores()
     {
         var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);

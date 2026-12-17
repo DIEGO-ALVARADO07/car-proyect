@@ -263,10 +263,42 @@ public sealed class RegistrarGestionHandler(
             return Result.Failure<GestionDto>(CarteraErrores.Datos(ex));
         }
 
+        // RF-CAR-11: se advierte antes de guardar lo que ya hay (no se bloquea: el usuario decide).
+        var advertencias = await AdvertenciasLey2300Async(credito, command.Canal, ct);
         db.Gestiones.Add(gestion);
         await db.SaveChangesAsync(ct);
         var nombre = await db.Usuarios.Where(u => u.Id == usuarioId).Select(u => u.Nombre).FirstOrDefaultAsync(ct);
-        return Result.Success(LecturaCartera.Gestion(gestion, nombre));
+        return Result.Success(LecturaCartera.Gestion(gestion, nombre) with { Advertencias = advertencias });
+    }
+
+    /// <summary>
+    /// RN-11 (Ley 2300 de 2023): fuera del horario permitido, un segundo contacto por el mismo canal en la
+    /// semana o un canal que el cliente no autorizó. Atender al cliente en la tienda no cuenta.
+    /// </summary>
+    private async Task<List<string>> AdvertenciasLey2300Async(Credito credito, CanalGestion canal, CancellationToken ct)
+    {
+        var advertencias = new List<string>();
+        if (canal == CanalGestion.PresencialTienda) return advertencias;
+
+        var ahora = clock.GetUtcNow();
+        var zona = await db.Empresas.Where(e => e.Id == credito.TenantId).Select(e => e.ZonaHoraria).FirstOrDefaultAsync(ct);
+        var local = FechaEmpresa.Local(ahora, zona).DateTime;
+        if (!HorarioCobro.Permitido(local, await ContextoCartera.EsFestivoAsync(db, DateOnly.FromDateTime(local), ct)))
+        {
+            advertencias.Add("Fuera del horario permitido por la Ley 2300: lunes a viernes de 7:00 a. m. a 7:00 p. m. y sábados de "
+                + "8:00 a. m. a 3:00 p. m.; nunca domingos ni festivos.");
+        }
+
+        var haceUnaSemana = ahora.AddDays(-7);
+        var mismoCanal = await db.Gestiones.AnyAsync(g => g.Canal == canal && g.Fecha > haceUnaSemana
+            && db.Creditos.Any(c => c.Id == g.CreditoId && c.ClienteId == credito.ClienteId), ct);
+        if (mismoCanal)
+            advertencias.Add("Ya hubo un contacto por este canal con el cliente en los últimos 7 días (Ley 2300: máximo uno por semana por canal).");
+
+        if (canal == CanalGestion.Whatsapp
+            && !await db.Clientes.AnyAsync(c => c.Id == credito.ClienteId && c.AutorizaWhatsapp, ct))
+            advertencias.Add("El cliente no autorizó WhatsApp como canal de cobro.");
+        return advertencias;
     }
 }
 

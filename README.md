@@ -10,11 +10,21 @@ Aplicación multiempresa (multitenant) para controlar inventario, ventas de cont
 car-proyect/
 ├── backend/     API .NET 10 (monolito modular) — Inventario.slnx
 ├── frontend/    Angular + Ionic/Capacitor (web y Android) ← más adelante
-├── infra/       docker-compose y scripts de desarrollo
-└── docs/        Requisitos, arquitectura, modelo de datos y vigilancia tecnológica
+├── infra/       docker-compose de desarrollo, Dockerfile de la API y scripts
+└── docs/        Requisitos, arquitectura, modelo de datos, vigilancia tecnológica y manuales
 ```
 
 La documentación completa está en [docs/README.md](docs/README.md).
+
+## Manuales
+
+| Manual | Para quién |
+|---|---|
+| [Instalación y ejecución](docs/manuales/01-instalacion-y-ejecucion.md) | Desarrolladores: dejar el proyecto corriendo en un computador, migraciones, pruebas y problemas frecuentes |
+| [Manual técnico](docs/manuales/02-manual-tecnico.md) | Desarrolladores: arquitectura, módulos, seguridad por empresa, notificaciones, configuración y cómo ampliar el sistema |
+| [Manual del administrador](docs/manuales/03-manual-administrador.md) | Super Admin y Dueño: empresas, datos legales (usura, UVT, festivos), roles, reglas y auditoría |
+| [Manual de usuario](docs/manuales/04-manual-usuario.md) | Vendedores y Dueño: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones |
+| [Despliegue](docs/manuales/05-despliegue.md) | Quien instala en producción: imagen Docker, variables de entorno, HTTPS, Twilio, actualizaciones y copias de seguridad |
 
 ## Requisitos para desarrollar
 

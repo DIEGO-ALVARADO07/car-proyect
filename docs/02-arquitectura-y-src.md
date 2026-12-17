@@ -216,7 +216,7 @@ car-proyect/
 │       └── firebase-messaging-sw.js          # Service worker web push
 ├── infra/
 │   ├── docker-compose.yml                    # PostgreSQL, Seq, API local
-│   ├── api.Dockerfile
+│   ├── api.Dockerfile                        # Imagen de la API (ver docs/manuales/05-despliegue.md)
 │   └── github-workflows/                     # CI: build, test, deploy por ruta
 └── docs/                                     # Esta documentación
 ```

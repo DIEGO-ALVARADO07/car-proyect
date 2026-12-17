@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -125,6 +126,20 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddProblemDetails();
 
+// Detrás de un proxy (Caddy, Nginx, el balanceador de la nube): la IP real del cliente y el esquema
+// llegan en X-Forwarded-For / X-Forwarded-Proto. Solo se confía en ellos si se activa, porque sin
+// proxy cualquiera podría falsear su IP y saltarse el límite de intentos de login.
+var detrasDeProxy = builder.Configuration.GetValue("Proxy:ConfiarEncabezados", false);
+if (detrasDeProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 // Documento OpenAPI (/openapi/v1.json). El frontend generará su cliente TypeScript desde aquí.
 builder.Services.AddOpenApi();
 
@@ -134,6 +149,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+if (detrasDeProxy) app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

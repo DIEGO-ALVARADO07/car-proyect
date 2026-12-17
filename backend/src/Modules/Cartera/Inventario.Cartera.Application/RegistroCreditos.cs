@@ -122,6 +122,16 @@ internal static class ContextoCartera
         return FechaEmpresa.Hoy(clock.GetUtcNow(), zona);
     }
 
+    /// <summary>Festivo cargado por el Super Admin; si el año no tiene ninguno cargado, los calculados (Ley Emiliani).</summary>
+    public static async Task<bool> EsFestivoAsync(ICarteraDbContext db, DateOnly dia, CancellationToken ct)
+    {
+        var desde = new DateOnly(dia.Year, 1, 1);
+        var hasta = new DateOnly(dia.Year, 12, 31);
+        var cargados = await db.Festivos
+            .Where(f => f.Pais == FestivosColombia.Pais && f.Fecha >= desde && f.Fecha <= hasta).Select(f => f.Fecha).ToListAsync(ct);
+        return cargados.Count > 0 ? cargados.Contains(dia) : FestivosColombia.Del(dia.Year).Any(f => f.Fecha == dia);
+    }
+
     /// <summary>La política de la empresa o, si nunca se configuró, la de por defecto.</summary>
     public static async Task<PoliticaCredito> PoliticaAsync(ICarteraDbContext db, ITenantContext tenant, CancellationToken ct)
     {

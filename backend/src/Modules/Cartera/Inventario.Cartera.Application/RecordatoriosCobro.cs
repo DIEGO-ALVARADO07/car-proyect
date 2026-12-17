@@ -33,7 +33,7 @@ public sealed class RecordatoriosDeCobro(
         var empresa = await db.Empresas.Where(e => e.Id == politica.TenantId)
             .Select(e => new { e.NombreComercial, e.ZonaHoraria }).FirstAsync(ct);
         var ahora = (trabajo.Ahora ?? clock.GetUtcNow()).ToUniversalTime();
-        var festivo = await EsFestivoAsync(hoy, ct);
+        var festivo = await ContextoCartera.EsFestivoAsync(db, hoy, ct);
         var diaPermitido = HorarioCobro.DiaPermitido(hoy, festivo);
         if (diaPermitido && !HorarioCobro.Permitido(FechaEmpresa.Local(ahora, empresa.ZonaHoraria).DateTime, festivo)) return;
 
@@ -111,16 +111,6 @@ public sealed class RecordatoriosDeCobro(
                 candidatos.Add((credito, proxima, TipoRecordatorio.DiaVencimiento));
         }
         return candidatos;
-    }
-
-    /// <summary>Festivo cargado por el Super Admin; si el año no tiene ninguno cargado, los calculados.</summary>
-    private async Task<bool> EsFestivoAsync(DateOnly dia, CancellationToken ct)
-    {
-        var desde = new DateOnly(dia.Year, 1, 1);
-        var hasta = new DateOnly(dia.Year, 12, 31);
-        var cargados = await db.Festivos
-            .Where(f => f.Pais == FestivosColombia.Pais && f.Fecha >= desde && f.Fecha <= hasta).Select(f => f.Fecha).ToListAsync(ct);
-        return cargados.Count > 0 ? cargados.Contains(dia) : FestivosColombia.Del(dia.Year).Any(f => f.Fecha == dia);
     }
 
     /// <summary>Otro proceso pudo crear el mismo recordatorio (mismo crédito, tipo y día): entonces no se repite.</summary>

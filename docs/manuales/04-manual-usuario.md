@@ -1,0 +1,178 @@
+# Manual de usuario
+
+Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
+
+> **Estado (diciembre de 2026):** la interfaz web (Angular 22 + Angular Material) todavía no existe. Las tareas ya funcionan en la API; entre paréntesis va la operación de la API correspondiente, útil para quien construya o pruebe la interfaz. Cuando existan las pantallas, este manual se actualizará con capturas, sin cambiar los pasos.
+
+---
+
+## 1. Conceptos básicos
+
+| Término | Significado |
+|---|---|
+| Empresa | Su negocio. Nadie de otra empresa ve sus datos |
+| Sucursal | Punto de venta o bodega. El stock y las cajas son por sucursal |
+| Caja / sesión de caja | Cada vendedor abre **su** caja al empezar el día y la cierra con el arqueo |
+| Kardex | Historia de cada entrada y salida de un producto. No se edita ni se borra |
+| Producto pendiente | Le faltan datos (nombre, precio, categoría…): no se puede vender hasta completarlo |
+| Crédito | Venta que el cliente paga en cuotas |
+| Abono | Pago de un cliente a su crédito; se aplica a la cuota más antigua |
+| Gestión de cobro | Cada contacto con el cliente para cobrar (llamada, WhatsApp, visita…) |
+| Campanita | Centro de notificaciones de cada usuario |
+
+### Lo que ve cada rol
+
+- **Vendedor:** vende, maneja su caja, consulta productos y stock, registra clientes, abonos, gestiones y gastos, y ve el calendario. No ve costos ni márgenes.
+- **Dueño:** todo lo anterior, más catálogo, precios, inventario, compras, cartera, finanzas, configuración y auditoría.
+
+---
+
+## 2. Iniciar y cerrar sesión
+
+1. Ingresar correo y contraseña (`POST /api/v1/auth/login`).
+2. La sesión se mantiene sola mientras se use (hasta 7 días). Al terminar, **cerrar sesión** (`POST /api/v1/auth/logout`), sobre todo en equipos compartidos.
+3. Tras 5 contraseñas erradas la cuenta se bloquea 15 minutos.
+
+---
+
+## 3. Caja
+
+### Abrir la caja (al empezar el día)
+
+1. Contar el efectivo con que se arranca (la base).
+2. Abrir caja con ese monto (`POST /api/v1/caja/sesiones`, `montoApertura`).
+3. Sin caja abierta no se puede vender, recibir abonos ni pagar gastos en efectivo.
+
+### Durante el día
+
+- **Retiro** (por ejemplo, llevar efectivo al banco) o **ingreso** de dinero que no es venta: con su motivo (`POST /api/v1/caja/sesiones/{id}/movimientos`). No se puede retirar más efectivo del que hay.
+- **Consultar la caja**: libro con cada movimiento, totales por método de pago y efectivo esperado (`GET /api/v1/caja/sesiones/actual`).
+
+### Cerrar la caja (arqueo)
+
+1. Contar el efectivo de la caja.
+2. Registrar lo contado (`POST /api/v1/caja/sesiones/{id}/cerrar`, `efectivoContado`).
+3. El sistema calcula la diferencia contra lo esperado. **Si hay sobrante o faltante, hay que escribir la justificación**; al Dueño le llega un aviso.
+
+---
+
+## 4. Ventas
+
+### Vender de contado
+
+1. Buscar el producto por referencia, nombre, marca, vehículo o referencia del proveedor; la búsqueda tolera errores de escritura y tildes (`GET /api/v1/productos/buscar?q=`).
+2. Agregar las líneas con la cantidad; aplicar descuento si corresponde (el vendedor tiene un **% máximo** que fija el Dueño).
+3. Registrar los pagos: efectivo, transferencia, Nequi, Daviplata, tarjeta u otro. La suma debe dar el total exacto; se pueden combinar métodos.
+4. El cliente es opcional en contado. Si la venta llega a **5 UVT** o más, queda marcada como "requiere factura electrónica".
+5. Confirmar (`POST /api/v1/ventas`). Se descuenta el stock, entra a la caja y se asigna el número consecutivo.
+
+> Si el producto no tiene stock, la venta se rechaza (salvo que el Dueño permita vender sin stock).
+
+### Vender a crédito
+
+1. Elegir o crear el **cliente** (documento, nombre, teléfono y WhatsApp). Debe **autorizar el tratamiento de sus datos** (Ley 1581); si acepta recordatorios por WhatsApp, marcar esa autorización.
+2. Indicar la cuota inicial (opcional, entra a la caja), el número de cuotas, la frecuencia y la fecha del primer vencimiento. Para ver el plan antes de vender: simulación (`POST /api/v1/cartera/simulacion`).
+3. Confirmar (`POST /api/v1/ventas` con `tipo = credito`).
+4. Si es el **primer crédito** del cliente y el Dueño exige aprobación, queda una **solicitud** pendiente: al Dueño le llega el aviso y al vendedor la respuesta. Al aprobarla se registra la venta. El vendedor puede retirar su solicitud mientras esté pendiente.
+5. No se le da otro crédito a un cliente en mora ni por encima de su cupo (el Dueño sí puede).
+
+### Anular una venta (Dueño)
+
+`POST /api/v1/ventas/{id}/anular` con el motivo. Devuelve el stock y registra la salida del dinero. Una venta a crédito solo se anula si no tiene abonos.
+
+### Factura manual (Dueño)
+
+Mientras no haya facturación electrónica integrada, la factura se emite por fuera y aquí se registra su número (`PUT /api/v1/ventas/{id}/facturacion`). El listado de ventas filtra las que faltan por facturar.
+
+---
+
+## 5. Cartera (créditos)
+
+- **Ver la cartera**: saldo, próxima cuota, días de mora y estado, con filtros (`GET /api/v1/cartera/creditos`). **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/cartera/clientes/{id}`).
+- **Registrar un abono**: con la caja abierta, valor y método (`POST /api/v1/cartera/creditos/{id}/abonos`). Se aplica a la cuota más antigua y no puede superar el saldo.
+- **Registrar una gestión de cobro**: canal, resultado (contactado, no contesta, promesa de pago…) y, si promete pagar, fecha y valor (`POST /api/v1/cartera/creditos/{id}/gestiones`). El sistema **advierte** si es fuera del horario de la Ley 2300 (L–V 7 a. m.–7 p. m., sáb. 8 a. m.–3 p. m., nunca domingos ni festivos), si ya hubo un contacto por ese canal en la semana o si el cliente no autorizó WhatsApp. La advertencia no impide guardar.
+- **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`).
+
+---
+
+## 6. Productos e inventario
+
+### Consultar (todos)
+
+- Buscar productos (`GET /api/v1/productos`, `GET /api/v1/productos/buscar`), ver el detalle, el stock por sucursal (`/existencias`) y los vehículos compatibles (`/compatibilidades`).
+- El vendedor no ve costos ni márgenes.
+
+### Catálogo (Dueño)
+
+- **Crear o editar** productos, categorías (con subcategorías) y marcas. Si faltan datos, el producto queda **pendiente** y se completa luego.
+- **Precios**: cada cambio de precio o costo queda en el historial (`/historial-precios`). Cambiar precio, nombre o estado avisa a los vendedores.
+- **Proveedores del producto**: varios por producto, uno principal, con su referencia y costo.
+- **Compatibilidades** (repuestos): marca, línea, años y motor del vehículo.
+- **Inactivar** retira el producto sin borrar su historia.
+
+### Importar el inventario desde Excel (Dueño)
+
+1. Descargar la plantilla (`GET /api/v1/importaciones/plantilla`): trae las columnas de la industria.
+2. Llenarla (o usar el Excel propio con sus encabezados) y subirla (`POST /api/v1/importaciones`; máx. 10 MB y 20.000 filas).
+3. Revisar la **vista previa**: filas listas, pendientes (les faltan datos), duplicadas y con error.
+4. Decidir qué hacer con las duplicadas: omitir, actualizar o crear nuevo.
+5. **Confirmar**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial.
+6. Descargar el **reporte** de las filas con problemas y completar los productos pendientes en la bandeja (`PATCH /api/v1/productos/lote`, también en lote).
+
+### Ajustar el stock (Dueño)
+
+`POST /api/v1/inventario/ajustes` con lo contado (`cantidadFinal`) o la diferencia, y el motivo. Queda en el kardex (`GET /api/v1/productos/{id}/kardex`).
+
+---
+
+## 7. Compras (Dueño)
+
+1. **Faltantes**: productos con stock en el mínimo o por debajo, con la cantidad sugerida y filtros por proveedor, categoría o marca; también en Excel (`/api/v1/compras/faltantes`).
+2. **Órdenes de compra**: una por proveedor, a mano o desde los faltantes; se marcan enviadas y se exportan a Excel.
+3. **Recepción de mercancía**:
+   - A mano: con o sin orden, total o parcial.
+   - **Desde la factura PDF del proveedor**: elegir el proveedor y subir el PDF (`POST /api/v1/compras/recepciones/factura-pdf`). El sistema lee número, fecha, totales y líneas; lo que no pudo leer queda marcado para revisarlo. Las facturas escaneadas o en foto todavía no se leen: se escriben las líneas a mano.
+4. **Revisión**: antes de guardar se revisa cada línea y el **precio de venta**. Nada cambia hasta *Guardar* (`/confirmar`): entonces suma el stock, actualiza el costo promedio y agenda el pago al proveedor según sus días de crédito (60 por defecto).
+
+---
+
+## 8. Gastos y calendario de pagos
+
+- **Gasto**: categoría, valor y método (`POST /api/v1/gastos`). En efectivo sale de la caja abierta (no más de lo que hay).
+- **Obligaciones** (Dueño): pagos únicos o recurrentes del negocio (arriendo, servicios, nómina…) con su frecuencia y días de aviso (`/api/v1/calendario/obligaciones`). Las facturas de proveedores recibidas se agendan solas.
+- **Calendario**: vencimientos del mes con lo pendiente, vencido y pagado (`GET /api/v1/calendario?mes=`), y lo próximo a vencer (`/proximos`).
+- **Pagar** una ocurrencia registra el gasto; también se puede **ajustar** el monto o la fecha de una sola, u **omitirla**.
+- Avisos: pago próximo (N días antes) y pago vencido, en la campanita y, si se configuró, por WhatsApp.
+
+---
+
+## 9. Finanzas (Dueño)
+
+- **Panel** del día, la semana, el mes o un rango: ventas, margen, gastos, utilidad y flujo de efectivo, comparados con el periodo anterior (`GET /api/v1/finanzas/panel`).
+- **Flujo de caja en Excel**: resumen, por día y cada movimiento (`GET /api/v1/finanzas/flujo-caja/excel`).
+- Avisos automáticos: **día sin ganancia** y **resumen** semanal o mensual.
+
+---
+
+## 10. Notificaciones
+
+| Tarea | Cómo |
+|---|---|
+| Ver la campanita | `GET /api/v1/notificaciones` (solo las no leídas con `soloNoLeidas=true`) y el contador (`/no-leidas`) |
+| Marcar como leída | Una (`POST /{id}/leida`) o todas (`POST /leidas`) |
+| Recibir push en el celular o el navegador | Al iniciar sesión la aplicación registra el dispositivo; al cerrar sesión lo da de baja |
+| Elegir qué recibir | Push y WhatsApp por evento, y un **horario de silencio** (por ejemplo, de 10 p. m. a 6 a. m.): lo que llegue en ese horario se envía al terminar (`PUT /api/v1/notificaciones/preferencias`) |
+
+Quien hace un cambio no recibe aviso de su propio cambio.
+
+Avisos que existen:
+
+| Aviso | A quién |
+|---|---|
+| Venta realizada · venta anulada · crédito nuevo · crédito por aprobar | Dueño |
+| Cierre de caja con diferencia · stock bajo · productos pendientes de una importación | Dueño |
+| Pago próximo · pago vencido · día sin ganancia · resumen periódico | Dueño (también por WhatsApp si se configuró) |
+| Cambio en un producto · cambio en el calendario de pagos | Vendedores |
+| Solicitud de crédito aprobada o rechazada | El vendedor que la pidió |
+| Crédito vencido | El responsable del crédito |
+| Tope de WhatsApp (80 % y 100 %) | Dueño y Super Admin |
