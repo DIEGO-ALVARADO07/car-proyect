@@ -10,6 +10,14 @@ public static class DependencyInjection
         services.AddScoped<AjustarInventarioHandler>();
         services.AddScoped<ConsultarKardexHandler>();
         services.AddScoped<ExportarKardexHandler>();
+        services.AddScoped<CrearConteoHandler>();
+        services.AddScoped<ListarConteosHandler>();
+        services.AddScoped<ObtenerConteoHandler>();
+        services.AddScoped<RegistrarConteoHandler>();
+        services.AddScoped<ExportarConteoHandler>();
+        services.AddScoped<ImportarConteoHandler>();
+        services.AddScoped<CambiarEstadoConteoHandler>();
+        services.AddScoped<AprobarConteoHandler>();
         services.AddScoped<ExistenciasDeProductoHandler>();
         return services;
     }

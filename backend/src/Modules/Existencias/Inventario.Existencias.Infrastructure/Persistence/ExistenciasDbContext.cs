@@ -22,4 +22,7 @@ public sealed class ExistenciasDbContext(DbContextOptions<ExistenciasDbContext> 
     IQueryable<Existencia> IExistenciasDbContext.Existencias => Existencias;
     public IQueryable<ProductoRef> Productos => Set<ProductoRef>().AsNoTracking();
     public IQueryable<SucursalRef> Sucursales => Set<SucursalRef>().AsNoTracking();
+    public IQueryable<CategoriaRef> Categorias => Set<CategoriaRef>().AsNoTracking();
+    public IQueryable<UsuarioRef> Usuarios => Set<UsuarioRef>().AsNoTracking();
+    public DbSet<ConteoInventario> Conteos => Set<ConteoInventario>();
 }

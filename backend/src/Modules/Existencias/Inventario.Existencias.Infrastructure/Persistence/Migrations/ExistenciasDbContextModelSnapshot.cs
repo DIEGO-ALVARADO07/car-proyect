@@ -22,6 +22,182 @@ namespace Inventario.Existencias.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Inventario.Existencias.Domain.CategoriaRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoriaPadreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("categoria_padre_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categorias");
+
+                    b.ToTable("categorias", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Existencias.Domain.ConteoDetalle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("CantidadContada")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad_contada");
+
+                    b.Property<decimal>("CantidadSistema")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad_sistema");
+
+                    b.Property<DateTimeOffset?>("ContadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("contado_en");
+
+                    b.Property<Guid?>("ContadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contado_por");
+
+                    b.Property<Guid>("ConteoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conteo_id");
+
+                    b.Property<Guid?>("MovimientoAjusteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movimiento_ajuste_id");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conteo_detalles");
+
+                    b.HasIndex("ContadoPor")
+                        .HasDatabaseName("ix_conteo_detalles_contado_por");
+
+                    b.HasIndex("MovimientoAjusteId")
+                        .HasDatabaseName("ix_conteo_detalles_movimiento_ajuste_id");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_conteo_detalles_producto_id");
+
+                    b.HasIndex("ConteoId", "ProductoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conteo_detalles_conteo_id_producto_id");
+
+                    b.ToTable("conteo_detalles", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Existencias.Domain.ConteoInventario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Alcance")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("alcance");
+
+                    b.Property<DateTimeOffset?>("AprobadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aprobado_en");
+
+                    b.Property<Guid?>("AprobadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aprobado_por");
+
+                    b.Property<Guid?>("AsignadoA")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asignado_a");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("CreadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creado_por");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Filtro")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filtro");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conteos_inventario");
+
+                    b.HasIndex("AprobadoPor")
+                        .HasDatabaseName("ix_conteos_inventario_aprobado_por");
+
+                    b.HasIndex("AsignadoA")
+                        .HasDatabaseName("ix_conteos_inventario_asignado_a");
+
+                    b.HasIndex("CreadoPor")
+                        .HasDatabaseName("ix_conteos_inventario_creado_por");
+
+                    b.HasIndex("SucursalId")
+                        .HasDatabaseName("ix_conteos_inventario_sucursal_id");
+
+                    b.HasIndex("TenantId", "Estado")
+                        .HasDatabaseName("ix_conteos_inventario_tenant_id_estado");
+
+                    b.HasIndex("TenantId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conteos_inventario_tenant_id_numero");
+
+                    b.ToTable("conteos_inventario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conteos_inventario_alcance", "alcance IN ('total','categoria','ubicacion','seleccion')");
+
+                            t.HasCheckConstraint("ck_conteos_inventario_estado", "estado IN ('abierto','en_revision','aprobado','cancelado')");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Existencias.Domain.Existencia", b =>
                 {
                     b.Property<Guid>("Id")
@@ -156,6 +332,10 @@ namespace Inventario.Existencias.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CategoriaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("categoria_id");
+
                     b.Property<decimal?>("CostoPromedio")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
@@ -181,6 +361,11 @@ namespace Inventario.Existencias.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("Ubicacion")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("ubicacion");
 
                     b.Property<string>("UnidadMedida")
                         .IsRequired()
@@ -231,6 +416,96 @@ namespace Inventario.Existencias.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Existencias.Domain.UsuarioRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usuarios");
+
+                    b.ToTable("usuarios", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Existencias.Domain.ConteoDetalle", b =>
+                {
+                    b.HasOne("Inventario.Existencias.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("ContadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_conteo_detalles_usuarios_contado_por");
+
+                    b.HasOne("Inventario.Existencias.Domain.ConteoInventario", null)
+                        .WithMany("Detalles")
+                        .HasForeignKey("ConteoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conteo_detalles_conteos_inventario_conteo_id");
+
+                    b.HasOne("Inventario.Existencias.Domain.MovimientoInventario", null)
+                        .WithMany()
+                        .HasForeignKey("MovimientoAjusteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_conteo_detalles_movimientos_movimiento_ajuste_id");
+
+                    b.HasOne("Inventario.Existencias.Domain.ProductoRef", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_conteo_detalles_productos_producto_id");
+                });
+
+            modelBuilder.Entity("Inventario.Existencias.Domain.ConteoInventario", b =>
+                {
+                    b.HasOne("Inventario.Existencias.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("AprobadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_conteos_inventario_usuarios_aprobado_por");
+
+                    b.HasOne("Inventario.Existencias.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("AsignadoA")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_conteos_inventario_usuarios_asignado_a");
+
+                    b.HasOne("Inventario.Existencias.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("CreadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_conteos_inventario_usuarios_creado_por");
+
+                    b.HasOne("Inventario.Existencias.Domain.SucursalRef", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_conteos_inventario_sucursales_sucursal_id");
+                });
+
             modelBuilder.Entity("Inventario.Existencias.Domain.Existencia", b =>
                 {
                     b.HasOne("Inventario.Existencias.Domain.ProductoRef", null)
@@ -263,6 +538,11 @@ namespace Inventario.Existencias.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_movimientos_inventario_sucursales_sucursal_id");
+                });
+
+            modelBuilder.Entity("Inventario.Existencias.Domain.ConteoInventario", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 #pragma warning restore 612, 618
         }

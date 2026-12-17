@@ -142,6 +142,17 @@ Mientras no haya facturación electrónica integrada, la factura se emite por fu
 5. **Confirmar**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial.
 6. Descargar el **reporte** de las filas con problemas y completar los productos pendientes en la bandeja (`PATCH /api/v1/productos/lote`, también en lote).
 
+### Conteo físico
+
+1. **El Dueño crea el conteo** (`POST /api/v1/inventario/conteos`): sucursal, nombre, qué se cuenta (todo, una categoría con sus subcategorías, una ubicación como "Estante 1" o una selección de productos) y a quién se le asigna. El sistema guarda el stock de ese momento.
+2. **Quien lo tiene asignado cuenta** sin ver el stock del sistema:
+   - en la app, producto por producto (`PUT /api/v1/inventario/conteos/{id}/cantidades`), o
+   - con Excel: descarga la lista (`GET .../excel`), llena la columna "Cantidad contada" y la sube (`POST .../excel`). Lo que no se pudo leer vuelve con el número de fila.
+   - Puede corregir mientras el conteo esté abierto y, al final, lo **termina** (`POST .../terminar`).
+3. **El Dueño revisa** las diferencias (sistema contra contado) y lo **aprueba** (`POST .../aprobar`): cada diferencia queda en el kardex como ajuste de conteo. También puede reabrirlo para contar otra vez o cancelarlo.
+
+Se puede seguir vendiendo mientras se cuenta: el ajuste es la diferencia entre lo contado y el stock del momento en que se creó el conteo, así que las ventas de ese rato no se pierden.
+
 ### Ajustar el stock (Dueño)
 
 `POST /api/v1/inventario/ajustes` con lo contado (`cantidadFinal`) o la diferencia, y el motivo. Queda en el kardex (`GET /api/v1/productos/{id}/kardex`).

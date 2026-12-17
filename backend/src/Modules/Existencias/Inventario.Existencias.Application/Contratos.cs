@@ -15,6 +15,14 @@ public interface IExistenciasDbContext
 
     /// <summary>Sucursales de Plataforma, solo para leer.</summary>
     IQueryable<SucursalRef> Sucursales { get; }
+
+    IQueryable<CategoriaRef> Categorias { get; }
+    IQueryable<UsuarioRef> Usuarios { get; }
+
+    /// <summary>RF-INV-06: conteos físicos (los movimientos los registra <see cref="IRegistroMovimientos"/>).</summary>
+    DbSet<ConteoInventario> Conteos { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>Un movimiento que otro caso de uso pide registrar (venta, importación, recepción, ajuste).</summary>

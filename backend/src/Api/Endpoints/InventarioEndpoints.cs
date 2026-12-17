@@ -12,6 +12,9 @@ namespace Inventario.Api.Endpoints;
 internal static class InventarioEndpoints
 {
     /// <summary>Ajuste manual: cantidadFinal (lo contado) o diferencia (+/−), solo una de las dos.</summary>
+    public sealed record ConteoRequest(
+        Guid? SucursalId, string? Nombre, string? Alcance, Guid? CategoriaId, string? Ubicacion, List<Guid>? Productos, Guid? AsignadoA);
+
     public sealed record AjusteRequest(
         Guid ProductoId, Guid? SucursalId, decimal? CantidadFinal, decimal? Diferencia, string? Motivo);
 
@@ -76,10 +79,85 @@ internal static class InventarioEndpoints
             .RequirePermiso(Permisos.InventarioAjustar)
             .WithSummary("Ajuste manual con motivo: cantidad contada o diferencia (no deja stock negativo)");
 
+        var conteos = app.MapGroup("/api/v1/inventario/conteos").WithTags("Inventario");
+
+        conteos.MapPost("", async (ConteoRequest r, CrearConteoHandler handler, CancellationToken ct) =>
+            {
+                var alcance = Filtros.Enum<AlcanceConteo>(r.Alcance, "conteo.alcance", out var error);
+                if (error is not null) return error;
+                var result = await handler.HandleAsync(new CrearConteoCommand(
+                    r.SucursalId, r.Nombre, alcance ?? AlcanceConteo.Total, r.CategoriaId, r.Ubicacion, r.Productos, r.AsignadoA), ct);
+                return result.IsSuccess ? Results.Created($"/api/v1/inventario/conteos/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.InventarioAjustar)
+            .WithSummary("Crea un conteo físico (alcance total, categoria, ubicacion o seleccion) y lo asigna; toma la foto del stock (RF-INV-06)");
+
+        conteos.MapGet("", async (string? estado, ClaimsPrincipal user, ListarConteosHandler handler, CancellationToken ct) =>
+            {
+                var filtro = Filtros.Enum<EstadoConteo>(estado, "conteo.estado", out var error);
+                return error ?? Results.Ok(await handler.HandleAsync(filtro, Supervisa(user), ct));
+            })
+            .RequirePermiso(Permisos.InventarioContar)
+            .WithSummary("Conteos; quien cuenta ve solo los que tiene asignados");
+
+        conteos.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, Supervisa(user), ct)))
+            .RequirePermiso(Permisos.InventarioContar)
+            .WithSummary("Conteo con sus productos; el stock del sistema y las diferencias solo los ve quien aprueba");
+
+        conteos.MapPut("/{id:guid}/cantidades", async (Guid id, List<CantidadContadaCommand> r, ClaimsPrincipal user,
+                RegistrarConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, r, Supervisa(user), ct)))
+            .RequirePermiso(Permisos.InventarioContar)
+            .WithSummary("Registra lo contado (por productoId o referencia); se puede corregir mientras esté abierto (RF-INV-07)");
+
+        conteos.MapGet("/{id:guid}/excel", async (Guid id, ClaimsPrincipal user, ExportarConteoHandler handler, CancellationToken ct) =>
+            {
+                var result = await handler.HandleAsync(id, Supervisa(user), ct);
+                return result.IsSuccess
+                    ? Results.File(result.Value.Libro, Exportacion.TipoExcel, $"conteo-{result.Value.Numero}.xlsx")
+                    : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.InventarioContar)
+            .WithSummary("Lista para contar en Excel, sin el stock del sistema (RF-INV-07)");
+
+        conteos.MapPost("/{id:guid}/excel", async (Guid id, IFormFile archivo, ClaimsPrincipal user, ImportarConteoHandler handler,
+                CancellationToken ct) =>
+            {
+                await using var stream = archivo.OpenReadStream();
+                return Responder(await handler.HandleAsync(id, stream, Supervisa(user), ct));
+            })
+            .RequirePermiso(Permisos.InventarioContar)
+            .DisableAntiforgery() // API con token JWT: no usa cookies
+            .WithSummary("Sube el Excel del conteo lleno (columnas Referencia y Cantidad contada; campo 'archivo') (RF-INV-07)");
+
+        conteos.MapPost("/{id:guid}/terminar", async (Guid id, ClaimsPrincipal user, CambiarEstadoConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, CambiarEstadoConteoHandler.Accion.Terminar, Supervisa(user), ct)))
+            .RequirePermiso(Permisos.InventarioContar)
+            .WithSummary("Terminé de contar: pasa a revisión");
+
+        conteos.MapPost("/{id:guid}/reabrir", async (Guid id, CambiarEstadoConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, CambiarEstadoConteoHandler.Accion.Reabrir, true, ct)))
+            .RequirePermiso(Permisos.InventarioAjustar)
+            .WithSummary("Devuelve el conteo para contar de nuevo");
+
+        conteos.MapPost("/{id:guid}/cancelar", async (Guid id, CambiarEstadoConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, CambiarEstadoConteoHandler.Accion.Cancelar, true, ct)))
+            .RequirePermiso(Permisos.InventarioAjustar)
+            .WithSummary("Cancela el conteo sin ajustar nada");
+
+        conteos.MapPost("/{id:guid}/aprobar", async (Guid id, AprobarConteoHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.InventarioAjustar)
+            .WithSummary("Aprueba las diferencias: cada una entra al kardex como ajuste de conteo (RF-INV-08)");
+
         return app;
     }
 
     private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
+
+    /// <summary>Quien aprueba conteos ve la foto del sistema y cualquier conteo.</summary>
+    private static bool Supervisa(ClaimsPrincipal user) => user.TienePermiso(Permisos.InventarioAjustar);
 
     private static IResult Responder<T>(Result<T> result) =>
         result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();

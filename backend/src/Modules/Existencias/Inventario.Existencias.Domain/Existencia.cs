@@ -39,6 +39,8 @@ public sealed class ProductoRef : ITenantEntity
     public string UnidadMedida { get; private set; } = null!;
     public decimal? CostoPromedio { get; private set; }
     public string Estado { get; private set; } = null!;
+    public Guid? CategoriaId { get; private set; }
+    public string? Ubicacion { get; private set; }
 
     private ProductoRef() { }
 }
@@ -53,4 +55,25 @@ public sealed class SucursalRef : ITenantEntity
     public bool Activa { get; private set; }
 
     private SucursalRef() { }
+}
+
+/// <summary>Categoría del Catálogo (solo lectura): para contar una categoría con sus subcategorías.</summary>
+public sealed class CategoriaRef : ITenantEntity
+{
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid? CategoriaPadreId { get; private set; }
+
+    private CategoriaRef() { }
+}
+
+/// <summary>Usuario de Plataforma (solo lectura): a quién se asigna un conteo.</summary>
+public sealed class UsuarioRef : ITenantOptionalEntity
+{
+    public Guid Id { get; private set; }
+    public Guid? TenantId { get; private set; }
+    public string Nombre { get; private set; } = null!;
+    public string Estado { get; private set; } = null!;
+
+    private UsuarioRef() { }
 }

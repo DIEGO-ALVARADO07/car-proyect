@@ -666,3 +666,10 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### Comprobante de un abono (reemplace el id)
 GET {{Api}}/api/v1/cartera/abonos/00000000-0000-0000-0000-000000000000/comprobante
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Conteo físico de una ubicación, asignado a un usuario (reemplace el id)
+POST {{Api}}/api/v1/inventario/conteos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Estante 1", "alcance": "ubicacion", "ubicacion": "Estante 1", "asignadoA": "00000000-0000-0000-0000-000000000000" }

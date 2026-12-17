@@ -39,3 +39,23 @@ public interface IZonaHorariaEmpresa
 {
     Task<string?> ZonaAsync(CancellationToken ct);
 }
+
+/// <summary>Una tabla leída de Excel: los encabezados de la primera fila y el texto de cada celda.</summary>
+/// <param name="Filas">Número de fila en el archivo y sus celdas (en el orden de los encabezados).</param>
+public sealed record TablaExcel(IReadOnlyList<string> Encabezados, IReadOnlyList<(int Numero, IReadOnlyList<string> Celdas)> Filas)
+{
+    /// <summary>Posición de la columna por su encabezado, sin distinguir mayúsculas, tildes ni espacios; -1 si no está.</summary>
+    public int Columna(string encabezado)
+    {
+        var buscado = SharedKernel.Domain.Texto.Clave(encabezado);
+        for (var i = 0; i < Encabezados.Count; i++)
+            if (SharedKernel.Domain.Texto.Clave(Encabezados[i]) == buscado) return i;
+        return -1;
+    }
+}
+
+/// <summary>Lee la primera hoja con datos de un .xlsx (lo implementa SharedKernel.Infrastructure).</summary>
+public interface ILectorExcel
+{
+    Result<TablaExcel> Leer(Stream archivo, int maxFilas);
+}

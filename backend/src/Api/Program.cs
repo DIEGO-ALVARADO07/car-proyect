@@ -72,6 +72,7 @@ builder.Services.AddSingleton(builder.Configuration.GetSection(OpcionesCorreo.Se
 builder.Services.AddSingleton<IEnviadorCorreo, EnviadorCorreoSmtp>();
 // Exportaciones a Excel de todos los módulos (RF-REP-01).
 builder.Services.AddSingleton<IGeneradorExcel, GeneradorExcel>();
+builder.Services.AddSingleton<ILectorExcel, LectorExcel>();
 // Dirección de la aplicación web: los enlaces de los correos llevan a sus pantallas.
 builder.Services.AddSingleton(new EnlacesCuenta(builder.Configuration["Web:UrlBase"] ?? "http://localhost:4200"));
 
