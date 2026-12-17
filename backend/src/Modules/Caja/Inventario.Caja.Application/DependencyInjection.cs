@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<CerrarCajaHandler>();
         services.AddScoped<IRegistroGastos, RegistroGastos>();
         services.AddScoped<ListarCategoriasGastoHandler>();
+        services.AddScoped<ExportarGastosHandler>();
         services.AddScoped<GuardarCategoriaGastoHandler>();
         services.AddScoped<RegistrarGastoHandler>();
         services.AddScoped<ListarGastosHandler>();

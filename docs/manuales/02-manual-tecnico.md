@@ -129,7 +129,10 @@ Para agregar un aviso: crear la constante en `EventosNotificacion`, agregarlo al
 
 ---
 
-## 6. Archivos
+## 6. Archivos y exportaciones
+
+Excel: `IGeneradorExcel` (SharedKernel, implementado con ClosedXML) arma libros de una o varias `HojaExcel`. Para exportar un listado, su consulta tiene `Exportar = true` (página 1 con hasta `Exportacion.MaxFilas` = 50.000 filas) y el handler de exportación arma las filas desde los mismos DTO; las fechas se pasan a la hora de la empresa con `IZonaHorariaEmpresa`.
+
 
 `IAlmacenArchivos` guarda los archivos que suben los usuarios (hoy, las facturas PDF). La implementación actual es en disco (`AlmacenArchivosLocal`, carpeta `Almacenamiento:Ruta`) con claves `{tenant}/{carpeta}/{uuid}.ext` y escritura sin sobrescribir. Cambiar a Cloudflare R2 u otro almacenamiento es implementar esa interfaz.
 

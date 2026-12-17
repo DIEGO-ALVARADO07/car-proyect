@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddScoped<AjustarInventarioHandler>();
         services.AddScoped<ConsultarKardexHandler>();
+        services.AddScoped<ExportarKardexHandler>();
         services.AddScoped<ExistenciasDeProductoHandler>();
         return services;
     }

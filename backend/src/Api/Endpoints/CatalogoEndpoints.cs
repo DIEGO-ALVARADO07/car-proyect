@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Inventario.Api.Seguridad;
+using Inventario.SharedKernel.Application;
 using Inventario.Catalogo.Application;
 using Inventario.Catalogo.Domain;
 using Inventario.Plataforma.Domain.Seguridad;
@@ -141,6 +142,18 @@ internal static class CatalogoEndpoints
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Buscar productos por referencia o nombre, categoría, marca y estado");
+
+        grupo.MapGet("/excel", async (string? buscar, Guid? categoriaId, Guid? marcaId, string? estado, ClaimsPrincipal user,
+                ExportarProductosHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var filtroEstado = Filtros.Enum<EstadoProducto>(estado, "producto.estado", out var error);
+                if (error is not null) return error;
+                var libro = await handler.HandleAsync(
+                    new ListarProductosQuery(buscar, categoriaId, marcaId, filtroEstado, null, null, VerCostos(user)), ct);
+                return Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo("productos", clock.GetUtcNow()));
+            })
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Productos en Excel con los mismos filtros del listado; costo y margen solo con permiso (RF-REP-01)");
 
         grupo.MapGet("/pendientes/resumen", async (ResumenPendientesHandler handler, CancellationToken ct) =>
                 Results.Ok(await handler.HandleAsync(ct)))

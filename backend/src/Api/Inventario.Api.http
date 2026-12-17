@@ -646,3 +646,15 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "nombre": "Sede Norte", "direccion": "Calle 100 # 15-20", "ciudad": "Bogotá", "telefono": "6011234567" }
+
+### Excel: ventas a crédito del mes (los mismos filtros del historial)
+GET {{Api}}/api/v1/ventas/excel?tipo=credito&desde=2026-12-01T00:00:00-05:00
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Excel: cartera con la hoja por edades de mora
+GET {{Api}}/api/v1/cartera/creditos/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Excel: inventario valorizado
+GET {{Api}}/api/v1/inventario/valorizado/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

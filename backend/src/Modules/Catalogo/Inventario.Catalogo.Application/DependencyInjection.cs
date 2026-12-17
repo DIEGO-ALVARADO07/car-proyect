@@ -8,6 +8,8 @@ public static class DependencyInjection
     public static IServiceCollection AddCatalogoApplication(this IServiceCollection services)
     {
         services.AddScoped<ListarCategoriasHandler>();
+        services.AddScoped<ExportarProductosHandler>();
+        services.AddScoped<ExportarInventarioValorizadoHandler>();
         services.AddScoped<CrearCategoriaHandler>();
         services.AddScoped<ActualizarCategoriaHandler>();
         services.AddScoped<CambiarEstadoCategoriaHandler>();

@@ -14,7 +14,8 @@ public sealed record CreditosQuery(
     int? MoraMinima,
     int? MoraMaxima,
     int? Pagina,
-    int? Tamano);
+    int? Tamano,
+    bool Exportar = false);
 
 public sealed record AbonoCommand(decimal Valor, MetodoPago MetodoPago, string? Referencia, string? Notas);
 
@@ -86,7 +87,7 @@ public sealed class ListarCreditosHandler(ICarteraDbContext db, ITenantContext t
         if (tenant.TenantId is null) return Result.Failure<Pagina<CreditoResumenDto>>(CarteraErrores.SinEmpresa);
 
         var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
-        var (numero, tamano) = Paginacion.Normalizar(query.Pagina, query.Tamano);
+        var (numero, tamano) = Exportacion.Pagina(query.Pagina, query.Tamano, query.Exportar);
         var creditos = db.Creditos.AsNoTracking();
 
         if (query.ClienteId is { } clienteId) creditos = creditos.Where(c => c.ClienteId == clienteId);

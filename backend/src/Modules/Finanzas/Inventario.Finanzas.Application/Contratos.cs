@@ -18,13 +18,6 @@ public interface IFinanzasDbContext
 }
 
 /// <summary>Una hoja de un libro de Excel: números y fechas se escriben como tales.</summary>
-public sealed record HojaExcel(string Nombre, IReadOnlyList<string> Encabezados, IReadOnlyList<object?[]> Filas);
-
-public interface IExcelFinanzas
-{
-    byte[] Libro(IReadOnlyList<HojaExcel> hojas);
-}
-
 public sealed record ArchivoFinanzasDto(byte[] Contenido, string Nombre);
 
 public enum Periodo

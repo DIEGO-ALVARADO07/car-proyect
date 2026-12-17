@@ -95,6 +95,23 @@ internal static class VentasEndpoints
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Historial de ventas con filtros; facturacion=por_facturar es la bandeja por facturar (RF-VEN-14)");
 
+        ventas.MapGet("/excel", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
+                string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero,
+                ClaimsPrincipal user, ExportarVentasHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var filtroTipo = Filtros.Enum<TipoVenta>(tipo, "venta.tipo", out var error);
+                if (error is not null) return error;
+                var filtroEstado = Filtros.Enum<EstadoVenta>(estado, "venta.estado", out error);
+                if (error is not null) return error;
+                var filtroFacturacion = Filtros.Enum<EstadoFacturacion>(facturacion, "venta.facturacion", out error);
+                if (error is not null) return error;
+                var result = await handler.HandleAsync(new VentasQuery(desde, hasta, vendedorId, filtroTipo, clienteId, filtroEstado,
+                    filtroFacturacion, requiereFacturaElectronica, numero, null, null, VerTodas(user)), ct);
+                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("ventas", clock.GetUtcNow())) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("Ventas en Excel con los mismos filtros del historial; el vendedor, solo las suyas (RF-REP-01)");
+
         ventas.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerVentaHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, VerTodas(user), VerCostos(user), ct)))
             .RequirePermiso(Permisos.VentasRegistrar)

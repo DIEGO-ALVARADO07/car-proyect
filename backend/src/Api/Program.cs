@@ -70,6 +70,8 @@ builder.Services.AddSingleton<IAlmacenArchivos>(new AlmacenArchivosLocal(
 // y la invitación devuelve el enlace para entregarlo por otro medio.
 builder.Services.AddSingleton(builder.Configuration.GetSection(OpcionesCorreo.Seccion).Get<OpcionesCorreo>() ?? new OpcionesCorreo());
 builder.Services.AddSingleton<IEnviadorCorreo, EnviadorCorreoSmtp>();
+// Exportaciones a Excel de todos los módulos (RF-REP-01).
+builder.Services.AddSingleton<IGeneradorExcel, GeneradorExcel>();
 // Dirección de la aplicación web: los enlaces de los correos llevan a sus pantallas.
 builder.Services.AddSingleton(new EnlacesCuenta(builder.Configuration["Web:UrlBase"] ?? "http://localhost:4200"));
 

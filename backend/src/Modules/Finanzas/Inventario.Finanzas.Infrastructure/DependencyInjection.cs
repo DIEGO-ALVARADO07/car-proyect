@@ -12,7 +12,6 @@ public static class DependencyInjection
     {
         services.AddModuloDbContext<FinanzasDbContext>(FinanzasDbContext.Modulo);
         services.AddScoped<IFinanzasDbContext>(sp => sp.GetRequiredService<FinanzasDbContext>());
-        services.AddSingleton<IExcelFinanzas, ExcelFinanzas>();
         return services;
     }
 }

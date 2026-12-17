@@ -50,7 +50,7 @@ public sealed class PanelFinanzasHandler(IFinanzasDbContext db, ITenantContext t
 /// RF-FIN-06: el flujo de caja del periodo en Excel: resumen, día por día y cada movimiento de
 /// dinero (cobros, abonos, devoluciones y gastos, de la caja o por fuera).
 /// </summary>
-public sealed class ExportarFlujoCajaHandler(IFinanzasDbContext db, IExcelFinanzas excel, ITenantContext tenant, TimeProvider clock)
+public sealed class ExportarFlujoCajaHandler(IFinanzasDbContext db, IGeneradorExcel excel, ITenantContext tenant, TimeProvider clock)
 {
     public async Task<Result<ArchivoFinanzasDto>> HandleAsync(PanelQuery query, CancellationToken ct)
     {

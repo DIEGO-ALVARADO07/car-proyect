@@ -46,7 +46,7 @@ public sealed record ProductoCommand(
     IReadOnlyDictionary<string, JsonElement>? Atributos = null);
 
 public sealed record ListarProductosQuery(
-    string? Buscar, Guid? CategoriaId, Guid? MarcaId, EstadoProducto? Estado, int? Pagina, int? Tamano, bool VerCostos);
+    string? Buscar, Guid? CategoriaId, Guid? MarcaId, EstadoProducto? Estado, int? Pagina, int? Tamano, bool VerCostos, bool Exportar = false);
 
 public sealed record HistorialPrecioDto(
     Guid Id, decimal? PrecioAnterior, decimal? PrecioNuevo, decimal? CostoAnterior, decimal? CostoNuevo,
@@ -261,7 +261,7 @@ public sealed class ListarProductosHandler(ICatalogoDbContext db)
     public async Task<Pagina<ProductoDto>> HandleAsync(ListarProductosQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var (numero, tamano) = Paginacion.Normalizar(query.Pagina, query.Tamano);
+        var (numero, tamano) = Exportacion.Pagina(query.Pagina, query.Tamano, query.Exportar);
 
         var consulta = db.Productos.AsNoTracking();
 

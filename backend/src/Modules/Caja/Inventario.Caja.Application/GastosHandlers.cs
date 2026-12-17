@@ -32,7 +32,8 @@ public sealed record GastoDto(
 public sealed record GastosPaginaDto(List<GastoDto> Items, int Numero, int Tamano, int TotalItems, decimal Total);
 
 public sealed record GastosQuery(
-    DateOnly? Desde, DateOnly? Hasta, Guid? CategoriaGastoId, MetodoPago? MetodoPago, int? Pagina, int? Tamano, bool VerTodos);
+    DateOnly? Desde, DateOnly? Hasta, Guid? CategoriaGastoId, MetodoPago? MetodoPago, int? Pagina, int? Tamano, bool VerTodos,
+    bool Exportar = false);
 
 /// <summary>
 /// RF-CAJ-05: lo que otros módulos usan para registrar un gasto (el calendario al pagar una
@@ -218,7 +219,7 @@ public sealed class ListarGastosHandler(ICajaDbContext db, IUsuarioActual usuari
         ArgumentNullException.ThrowIfNull(query);
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<GastosPaginaDto>(CajaErrores.SinUsuario);
 
-        var (numero, tamano) = Paginacion.Normalizar(query.Pagina, query.Tamano);
+        var (numero, tamano) = Exportacion.Pagina(query.Pagina, query.Tamano, query.Exportar);
         var gastos = db.Gastos.AsNoTracking().Where(g => g.Estado == EstadoGasto.Registrado);
         if (!query.VerTodos) gastos = gastos.Where(g => g.RegistradoPor == usuarioId);
         if (query.Desde is { } desde) gastos = gastos.Where(g => g.Fecha >= desde);

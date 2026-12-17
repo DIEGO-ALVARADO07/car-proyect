@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<CambiarEstadoSucursalHandler>();
         services.AddScoped<ListarEmpresasHandler>();
         services.AddScoped<CambiarEstadoEmpresaHandler>();
+        services.AddScoped<SharedKernel.Application.IZonaHorariaEmpresa, ZonaHorariaEmpresa>();
         services.AddScoped<ObtenerConfiguracionEmpresaHandler>();
         services.AddScoped<CambiarConfiguracionEmpresaHandler>();
         services.AddScoped<ListarValoresUvtHandler>();

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Inventario.Api.Seguridad;
+using Inventario.Catalogo.Application;
+using Inventario.Catalogo.Domain;
 using Inventario.Existencias.Application;
 using Inventario.Existencias.Domain;
 using Inventario.Plataforma.Domain.Seguridad;
@@ -42,6 +44,29 @@ internal static class InventarioEndpoints
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Kardex del producto (más reciente primero); el costo solo con permiso de ver costos");
+
+        productos.MapGet("/kardex/excel", async (Guid id, Guid? sucursalId, DateTimeOffset? desde, DateTimeOffset? hasta, string? tipo,
+                ClaimsPrincipal user, ExportarKardexHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var filtroTipo = Filtros.Enum<TipoMovimiento>(tipo, "inventario.tipo", out var error);
+                if (error is not null) return error;
+                var result = await handler.HandleAsync(new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, null, null, VerCostos(user)), ct);
+                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("kardex", clock.GetUtcNow())) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.ProductosVer)
+            .WithSummary("Kardex del producto en Excel con los mismos filtros (RF-REP-01)");
+
+        app.MapGet("/api/v1/inventario/valorizado/excel", async (string? buscar, Guid? categoriaId, Guid? marcaId, string? estado,
+                ExportarInventarioValorizadoHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var filtroEstado = Filtros.Enum<EstadoProducto>(estado, "producto.estado", out var error);
+                if (error is not null) return error;
+                var libro = await handler.HandleAsync(new ListarProductosQuery(buscar, categoriaId, marcaId, filtroEstado, null, null, true), ct);
+                return Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo("inventario-valorizado", clock.GetUtcNow()));
+            })
+            .WithTags("Inventario")
+            .RequirePermiso(Permisos.ProductosVerCostos)
+            .WithSummary("Inventario valorizado en Excel: stock × costo promedio y a precio de venta, con totales (RF-REP-01)");
 
         app.MapPost("/api/v1/inventario/ajustes", async (AjusteRequest r, ClaimsPrincipal user,
                 AjustarInventarioHandler handler, CancellationToken ct) =>

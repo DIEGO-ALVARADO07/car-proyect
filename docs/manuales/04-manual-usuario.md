@@ -174,7 +174,21 @@ Mientras no haya facturación electrónica integrada, la factura se emite por fu
 
 ---
 
-## 10. Notificaciones
+## 10. Exportar a Excel
+
+Cada listado se descarga en Excel con **los mismos filtros** que tenga puestos (hasta 50.000 filas; para más, acotar las fechas). Las fechas salen en la hora de la empresa.
+
+| Qué | Quién | Detalle |
+|---|---|---|
+| Productos (`/api/v1/productos/excel`) | Todos | Costo y margen solo para quien puede ver costos |
+| Inventario valorizado (`/api/v1/inventario/valorizado/excel`) | Dueño | Stock × costo promedio y a precio de venta, con totales |
+| Kardex de un producto (`/api/v1/productos/{id}/kardex/excel`) | Todos | |
+| Ventas (`/api/v1/ventas/excel`) | Todos | El vendedor descarga solo las suyas |
+| Cartera (`/api/v1/cartera/creditos/excel`) | Quien ve la cartera | Incluye la hoja **Por edades** (al día, 1–30, 31–60, 61–90 y más de 90 días de mora) |
+| Gastos (`/api/v1/gastos/excel`) | Todos | El vendedor, solo los suyos; al final el total |
+| Faltantes y flujo de caja | Dueño | Ver las secciones de compras y finanzas |
+
+## 11. Notificaciones
 
 | Tarea | Cómo |
 |---|---|

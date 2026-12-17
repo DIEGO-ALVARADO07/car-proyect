@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<RegistrarVentaHandler>();
         services.AddScoped<ObtenerVentaHandler>();
         services.AddScoped<ListarVentasHandler>();
+        services.AddScoped<ExportarVentasHandler>();
         services.AddScoped<AnularVentaHandler>();
         services.AddScoped<FacturarVentaHandler>();
         services.AddScoped<CrearClienteHandler>();

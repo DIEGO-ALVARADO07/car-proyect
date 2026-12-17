@@ -1,10 +1,10 @@
 using ClosedXML.Excel;
-using Inventario.Finanzas.Application;
+using Inventario.SharedKernel.Application;
 
-namespace Inventario.Finanzas.Infrastructure;
+namespace Inventario.SharedKernel.Infrastructure.Archivos;
 
-/// <summary>RF-FIN-06: libro de Excel con varias hojas (ClosedXML).</summary>
-internal sealed class ExcelFinanzas : IExcelFinanzas
+/// <summary>RF-REP-01 y RF-FIN-06: libro de Excel con una o varias hojas (ClosedXML), con filtros y encabezado fijo.</summary>
+public sealed class GeneradorExcel : IGeneradorExcel
 {
     public byte[] Libro(IReadOnlyList<HojaExcel> hojas)
     {
@@ -44,6 +44,17 @@ internal sealed class ExcelFinanzas : IExcelFinanzas
                 return;
             case int i:
                 celda.Value = i;
+                return;
+            case DateOnly fecha:
+                celda.Value = fecha.ToDateTime(TimeOnly.MinValue);
+                celda.Style.DateFormat.Format = "yyyy-mm-dd";
+                return;
+            case DateTime fechaHora:
+                celda.Value = fechaHora;
+                celda.Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+                return;
+            case bool b:
+                celda.Value = b ? "Sí" : "No";
                 return;
             default:
                 celda.Value = valor.ToString();

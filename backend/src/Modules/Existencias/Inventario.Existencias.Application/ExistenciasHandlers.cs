@@ -12,7 +12,7 @@ public sealed record AjusteInventarioCommand(
 
 public sealed record KardexQuery(
     Guid ProductoId, Guid? SucursalId, DateTimeOffset? Desde, DateTimeOffset? Hasta, TipoMovimiento? Tipo,
-    int? Pagina, int? Tamano, bool VerCostos);
+    int? Pagina, int? Tamano, bool VerCostos, bool Exportar = false);
 
 public sealed record ExistenciaSucursalDto(Guid SucursalId, string SucursalNombre, bool EsPrincipal, decimal Cantidad);
 
@@ -56,7 +56,7 @@ public sealed class ConsultarKardexHandler(IExistenciasDbContext db)
         if (!await ConsultasInventario.ProductoExisteAsync(db, query.ProductoId, ct))
             return Result.Failure<Pagina<MovimientoDto>>(ExistenciasErrores.ProductoNoEncontrado);
 
-        var (numero, tamano) = Paginacion.Normalizar(query.Pagina, query.Tamano);
+        var (numero, tamano) = Exportacion.Pagina(query.Pagina, query.Tamano, query.Exportar);
         var movimientos = db.Movimientos.AsNoTracking().Where(m => m.ProductoId == query.ProductoId);
         if (query.SucursalId is { } sucursalId) movimientos = movimientos.Where(m => m.SucursalId == sucursalId);
         if (query.Desde is { } desde) movimientos = movimientos.Where(m => m.Fecha >= desde);

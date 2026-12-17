@@ -207,7 +207,7 @@ Necesitan Docker encendido: cada corrida levanta un PostgreSQL 18 temporal, apli
 dotnet test --solution Inventario.slnx
 ```
 
-Al final muestra `total`, `correcto` y `error` (hoy: 150 pruebas). Para correr una sola clase y ver el detalle de los errores:
+Al final muestra `total`, `correcto` y `error` (hoy: 151 pruebas). Para correr una sola clase y ver el detalle de los errores:
 
 ```powershell
 dotnet test --solution Inventario.slnx -- --filter-class "Inventario.IntegrationTests.CarteraTests" --output Detailed

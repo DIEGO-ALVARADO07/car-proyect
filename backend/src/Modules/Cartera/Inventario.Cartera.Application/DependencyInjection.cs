@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<CambiarPoliticaCreditoHandler>();
         services.AddScoped<SimularPlanHandler>();
         services.AddScoped<ListarCreditosHandler>();
+        services.AddScoped<ExportarCarteraHandler>();
         services.AddScoped<ObtenerCreditoHandler>();
         services.AddScoped<FichaClienteHandler>();
         services.AddScoped<RegistrarAbonoHandler>();

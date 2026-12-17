@@ -50,7 +50,8 @@ public sealed record VentasQuery(
     string? Numero,
     int? Pagina,
     int? Tamano,
-    bool VerTodas);
+    bool VerTodas,
+    bool Exportar = false);
 
 /// <summary>
 /// RF-VEN-01 a 09: registra una venta. De contado, en UNA transacción: toma el consecutivo, guarda
@@ -433,7 +434,7 @@ public sealed class ListarVentasHandler(IVentasDbContext db, IUsuarioActual usua
         ArgumentNullException.ThrowIfNull(query);
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<Pagina<VentaResumenDto>>(VentasErrores.SinUsuario);
 
-        var (numero, tamano) = Paginacion.Normalizar(query.Pagina, query.Tamano);
+        var (numero, tamano) = Exportacion.Pagina(query.Pagina, query.Tamano, query.Exportar);
         var ventas = db.Ventas.AsNoTracking();
         if (!query.VerTodas) ventas = ventas.Where(v => v.VendedorId == usuarioId);
         else if (query.VendedorId is { } vendedorId) ventas = ventas.Where(v => v.VendedorId == vendedorId);

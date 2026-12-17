@@ -78,6 +78,17 @@ internal static class CalendarioEndpoints
             .RequirePermiso(Permisos.GastosRegistrar)
             .WithSummary("Gastos con filtros y su total; el vendedor ve los suyos, el Dueño todos");
 
+        gastos.MapGet("/excel", async (DateOnly? desde, DateOnly? hasta, Guid? categoriaGastoId, string? metodoPago,
+                ClaimsPrincipal user, ExportarGastosHandler handler, TimeProvider clock, CancellationToken ct) =>
+            {
+                var metodo = Filtros.Enum<MetodoPago>(metodoPago, "gasto.metodo_pago", out var error);
+                if (error is not null) return error;
+                var result = await handler.HandleAsync(new GastosQuery(desde, hasta, categoriaGastoId, metodo, null, null, VerTodos(user)), ct);
+                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("gastos", clock.GetUtcNow())) : result.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.GastosRegistrar)
+            .WithSummary("Gastos en Excel con los mismos filtros y el total; el vendedor, solo los suyos (RF-REP-01)");
+
         gastos.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerGastoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, VerTodos(user), ct)))
             .RequirePermiso(Permisos.GastosRegistrar)
