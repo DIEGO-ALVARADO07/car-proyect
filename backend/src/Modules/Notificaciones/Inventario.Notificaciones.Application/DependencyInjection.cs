@@ -10,6 +10,9 @@ public static class DependencyInjection
     {
         services.AddScoped<INotificador, Notificador>();
         services.AddScoped<DespachadorEnvios>();
+        services.AddScoped<CupoWhatsApp>();
+        services.AddScoped<IWhatsAppClientes, WhatsAppClientes>();
+        services.AddScoped<IEstadoWhatsApp, EstadoWhatsAppAvisos>();
 
         services.AddScoped<ListarNotificacionesHandler>();
         services.AddScoped<ContarNoLeidasHandler>();

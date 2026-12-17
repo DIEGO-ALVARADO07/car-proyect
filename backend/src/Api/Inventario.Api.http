@@ -571,3 +571,18 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 ### WhatsApp del mes contra el tope del plan
 GET {{Api}}/api/v1/notificaciones/whatsapp/uso
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Festivos de Colombia de un año (Super Admin): los cargados o los calculados
+GET {{Api}}/api/v1/admin/festivos/2027
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Guardar los festivos calculados del año (o enviar "festivos": [ { "fecha", "nombre" } ] para corregirlos)
+PUT {{Api}}/api/v1/admin/festivos/2027
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Recordatorios por WhatsApp de un crédito (reemplace el id)
+GET {{Api}}/api/v1/cartera/creditos/00000000-0000-0000-0000-000000000000/recordatorios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

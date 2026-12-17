@@ -11,7 +11,8 @@ public sealed record PagoOcurrenciaCommand(decimal? MontoPagado, MetodoPago Meto
 
 /// <summary>RF-CAL-01: crea una obligación única o recurrente.</summary>
 public sealed class CrearObligacionHandler(
-    ICalendarioDbContext db, IRegistroGastos gastos, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
+    ICalendarioDbContext db, IRegistroGastos gastos, ITenantContext tenant, IUsuarioActual usuario, IUnidadDeTrabajo unidad,
+    INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ObligacionDto>> HandleAsync(DatosObligacion datos, CancellationToken ct)
     {
@@ -24,14 +25,20 @@ public sealed class CrearObligacionHandler(
         try { obligacion = Obligacion.Crear(tenantId, datos, null, usuarioId, clock.GetUtcNow()); }
         catch (DomainException ex) { return Result.Failure<ObligacionDto>(CalendarioErrores.Datos(ex)); }
 
-        db.Obligaciones.Add(obligacion);
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaCalendario.ObligacionAsync(db, obligacion.Id, tenant, clock, ct))!);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            db.Obligaciones.Add(obligacion);
+            await db.SaveChangesAsync(t);
+            var dto = (await LecturaCalendario.ObligacionAsync(db, obligacion.Id, tenant, clock, t))!;
+            await AvisoCalendario.ObligacionAsync(notificador, dto, "Nueva obligación de pago", t);
+            return Result.Success(dto);
+        }, ct);
     }
 }
 
 /// <summary>Cambia la regla de una obligación; lo ya pagado, ajustado u omitido se conserva.</summary>
-public sealed class ActualizarObligacionHandler(ICalendarioDbContext db, IRegistroGastos gastos, ITenantContext tenant, TimeProvider clock)
+public sealed class ActualizarObligacionHandler(
+    ICalendarioDbContext db, IRegistroGastos gastos, ITenantContext tenant, IUnidadDeTrabajo unidad, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ObligacionDto>> HandleAsync(Guid id, DatosObligacion datos, CancellationToken ct)
     {
@@ -43,8 +50,13 @@ public sealed class ActualizarObligacionHandler(ICalendarioDbContext db, IRegist
         try { obligacion.Actualizar(datos, clock.GetUtcNow()); }
         catch (DomainException ex) { return Result.Failure<ObligacionDto>(CalendarioErrores.Datos(ex)); }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaCalendario.ObligacionAsync(db, id, tenant, clock, ct))!);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.SaveChangesAsync(t);
+            var dto = (await LecturaCalendario.ObligacionAsync(db, id, tenant, clock, t))!;
+            await AvisoCalendario.ObligacionAsync(notificador, dto, "Cambió una obligación de pago", t);
+            return Result.Success(dto);
+        }, ct);
     }
 }
 
@@ -123,7 +135,8 @@ public sealed class ProximosPagosHandler(ICalendarioDbContext db, ITenantContext
 }
 
 /// <summary>RF-CAL-03: ajusta el monto o la fecha de UNA ocurrencia sin cambiar las demás.</summary>
-public sealed class AjustarOcurrenciaHandler(ICalendarioDbContext db, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
+public sealed class AjustarOcurrenciaHandler(
+    ICalendarioDbContext db, ITenantContext tenant, IUsuarioActual usuario, IUnidadDeTrabajo unidad, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<OcurrenciaDto>> HandleAsync(
         Guid obligacionId, DateOnly fechaOriginal, decimal? monto, DateOnly? fecha, CancellationToken ct)
@@ -135,8 +148,18 @@ public sealed class AjustarOcurrenciaHandler(ICalendarioDbContext db, ITenantCon
         try { ocurrencia.Value.Ajustar(monto, fecha, usuarioId, clock.GetUtcNow()); }
         catch (DomainException ex) { return Result.Failure<OcurrenciaDto>(CalendarioErrores.Estado(ex)); }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await LecturaCalendario.OcurrenciaAsync(db, obligacionId, fechaOriginal, tenant, clock, ct));
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.SaveChangesAsync(t);
+            var dto = await LecturaCalendario.OcurrenciaAsync(db, obligacionId, fechaOriginal, tenant, clock, t);
+            await notificador.NotificarAsync(new Aviso(EventosNotificacion.CalendarioModificado, "Cambió una fecha de pago",
+                $"{dto.Nombre}: el pago del {Formato.Fecha(fechaOriginal)} ahora es de {Formato.Pesos(dto.Monto)} y vence el {Formato.Fecha(dto.FechaVencimiento)}.")
+            {
+                EntidadTipo = "obligacion",
+                EntidadId = obligacionId,
+            }, t);
+            return Result.Success(dto);
+        }, ct);
     }
 }
 
@@ -350,5 +373,20 @@ internal static class LecturaCalendario
             fechaOriginal, vencimiento, guardada?.Monto ?? o.MontoEstimado, estado,
             guardada is not null && (guardada.FechaVencimiento != fechaOriginal || guardada.Monto != o.MontoEstimado),
             guardada?.PagadoEn, guardada?.MontoPagado, guardada?.GastoId, vencimiento.DayNumber - hoy.DayNumber);
+    }
+}
+
+/// <summary>RF-CAL-06: crear o cambiar una obligación avisa a los vendedores (CALENDARIO_MODIFICADO).</summary>
+internal static class AvisoCalendario
+{
+    public static Task ObligacionAsync(INotificador notificador, ObligacionDto obligacion, string titulo, CancellationToken ct)
+    {
+        var vence = obligacion.ProximoVencimiento is { } fecha ? $", próximo vencimiento el {Formato.Fecha(fecha)}" : "";
+        return notificador.NotificarAsync(new Aviso(EventosNotificacion.CalendarioModificado, titulo,
+            $"{obligacion.Nombre}: {Formato.Pesos(obligacion.MontoEstimado)}{vence}.")
+        {
+            EntidadTipo = "obligacion",
+            EntidadId = obligacion.Id,
+        }, ct);
     }
 }

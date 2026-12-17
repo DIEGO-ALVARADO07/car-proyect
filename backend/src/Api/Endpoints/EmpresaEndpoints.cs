@@ -12,6 +12,8 @@ internal static class EmpresaEndpoints
 
     public sealed record UvtRequest(decimal Valor);
 
+    public sealed record FestivosRequest(List<FestivoDto>? Festivos);
+
     public sealed record DescuentoMaximoRequest(decimal Porcentaje);
 
     public sealed record TasaUsuraRequest(DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, string? Fuente);
@@ -45,6 +47,16 @@ internal static class EmpresaEndpoints
         admin.MapPut("/{anio:int}", async (int anio, UvtRequest r, GuardarValorUvtHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(anio, r.Valor, ct)))
             .WithSummary("Registra o corrige la UVT de un año");
+
+        var festivos = app.MapGroup("/api/v1/admin/festivos").WithTags("Super Admin").RequireSuperAdmin();
+
+        festivos.MapGet("/{anio:int}", async (int anio, ListarFestivosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(anio, ct)))
+            .WithSummary("Festivos de Colombia de un año: los cargados o, si no hay, los calculados por la Ley Emiliani (RF-PLT-16)");
+
+        festivos.MapPut("/{anio:int}", async (int anio, FestivosRequest? r, GuardarFestivosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(anio, r?.Festivos, ct)))
+            .WithSummary("Carga o corrige los festivos de un año (reemplaza los que había); sin lista guarda los calculados");
 
         app.MapGet("/api/v1/auditoria", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? usuarioId, string? entidad,
                 Guid? entidadId, string? accion, int? pagina, int? tamano, ConsultarAuditoriaHandler handler, CancellationToken ct) =>

@@ -126,6 +126,7 @@ internal sealed class EnvioNotificacionConfiguration : IEntityTypeConfiguration<
         // El despachador busca los pendientes que ya pueden salir.
         builder.HasIndex(e => new { e.Estado, e.ProgramadoPara }).HasDatabaseName("ix_envios_notificacion_cola");
         builder.HasIndex(e => new { e.TenantId, e.CreadoEn });
+        builder.HasIndex(e => e.ProveedorMensajeId).HasFilter("proveedor_mensaje_id IS NOT NULL");
     }
 }
 

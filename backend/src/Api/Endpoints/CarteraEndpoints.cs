@@ -82,6 +82,11 @@ internal static class CarteraEndpoints
             .RequirePermiso(Permisos.CarteraAbonar)
             .WithSummary("Registra una gestión de cobro: canal, resultado y promesa de pago (RF-CAR-09)");
 
+        cartera.MapGet("/creditos/{id:guid}/recordatorios", async (Guid id, ListarRecordatoriosHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .RequirePermiso(Permisos.CarteraVer)
+            .WithSummary("Recordatorios por WhatsApp del crédito: enviados, entregados u omitidos con su motivo (RF-CAR-29)");
+
         cartera.MapGet("/clientes/{id:guid}", async (Guid id, FichaClienteHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
             .RequirePermiso(Permisos.CarteraVer)

@@ -161,6 +161,7 @@ app.MapComprasEndpoints();
 app.MapCalendarioEndpoints();
 app.MapFinanzasEndpoints();
 app.MapNotificacionesEndpoints();
+app.MapWebhooksEndpoints();
 
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 

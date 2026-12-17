@@ -16,11 +16,10 @@ public sealed class DespachadorEnvios(
     IUnidadDeTrabajo unidad,
     IEnviadorPush push,
     IEnviadorWhatsApp whatsapp,
+    CupoWhatsApp cupo,
     TimeProvider clock)
 {
     public const int LotePorDefecto = 50;
-
-    private readonly Dictionary<Guid, (UsoWhatsappMensual Uso, int? Tope)> _usos = [];
 
     /// <returns>Cuántos envíos se procesaron.</returns>
     public async Task<int> DespacharAsync(int maximo, CancellationToken ct)
@@ -47,7 +46,7 @@ public sealed class DespachadorEnvios(
             await db.SaveChangesAsync(ct2);
             return Result.Success(envios.Count);
         }, ct);
-        _usos.Clear();
+        cupo.Limpiar();
         return resultado.Value;
     }
 
@@ -87,24 +86,15 @@ public sealed class DespachadorEnvios(
             return;
         }
 
-        var (uso, tope) = await UsoAsync(tenantId, ahora, ct);
-        if (tope is { } maximo && uso.MensajesEnviados >= maximo)
+        if (await cupo.SinCupoAsync(tenantId, ahora, ct) is { } motivo)
         {
-            envio.Omitir($"Se alcanzó el tope mensual de WhatsApp del plan ({maximo} mensajes).", ahora);
+            envio.Omitir(motivo, ahora);
             return;
         }
 
         var resultado = await IntentarAsync(() => whatsapp.EnviarAsync(envio.Destino, mensaje, ct));
         Registrar(envio, resultado);
-        if (!resultado.Exito) return;
-
-        var antes = uso.MensajesEnviados;
-        uso.Sumar(resultado.CostoUsd);
-        if (tope is { } t && t > 0)
-        {
-            if (antes * 100 < t * 80 && uso.MensajesEnviados * 100 >= t * 80) await AvisarTopeAsync(tenantId, uso, t, 80, ct);
-            if (uso.MensajesEnviados == t) await AvisarTopeAsync(tenantId, uso, t, 100, ct);
-        }
+        if (resultado.Exito) await cupo.SumarAsync(tenantId, resultado.CostoUsd, ahora, ct);
     }
 
     private void Registrar(EnvioNotificacion envio, ResultadoEnvio resultado)
@@ -126,52 +116,6 @@ public sealed class DespachadorEnvios(
 #pragma warning restore CA1031
         {
             return ResultadoEnvio.Temporal(ex.Message);
-        }
-    }
-
-    private async Task<(UsoWhatsappMensual Uso, int? Tope)> UsoAsync(Guid tenantId, DateTimeOffset ahora, CancellationToken ct)
-    {
-        if (_usos.TryGetValue(tenantId, out var cache)) return cache;
-
-        var empresa = await db.Empresas.Where(e => e.Id == tenantId)
-            .Select(e => new { e.ZonaHoraria, Tope = db.Planes.Where(p => p.Id == e.PlanId).Select(p => p.MaxWhatsappMes).FirstOrDefault() })
-            .FirstAsync(ct);
-        var hoy = FechaEmpresa.Hoy(ahora, empresa.ZonaHoraria);
-        var periodo = new DateOnly(hoy.Year, hoy.Month, 1);
-        var uso = await db.UsoWhatsapp.FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Periodo == periodo, ct);
-        if (uso is null)
-        {
-            uso = UsoWhatsappMensual.Crear(tenantId, periodo);
-            db.UsoWhatsapp.Add(uso);
-        }
-        return _usos[tenantId] = (uso, empresa.Tope);
-    }
-
-    /// <summary>RF-NOT-06: aviso en la campanita del Dueño de la empresa y del Super Admin (una vez por mes y umbral).</summary>
-    private async Task AvisarTopeAsync(Guid tenantId, UsoWhatsappMensual uso, int tope, int porcentaje, CancellationToken ct)
-    {
-        var empresa = await db.Empresas.Where(e => e.Id == tenantId).Select(e => e.NombreComercial).FirstAsync(ct);
-        var clave = $"tope:{uso.Periodo:yyyy-MM}:{porcentaje}";
-        var titulo = porcentaje >= 100 ? "Se alcanzó el tope de WhatsApp" : "WhatsApp al 80 % del tope";
-        var mensaje = porcentaje >= 100
-            ? $"{empresa} usó los {tope} mensajes de WhatsApp del mes: los avisos siguen en la app y por push."
-            : $"{empresa} lleva {uso.MensajesEnviados} de {tope} mensajes de WhatsApp este mes.";
-
-        var duenos = await db.Usuarios
-            .Where(u => u.TenantId == tenantId && u.Estado == "activo"
-                && db.UsuarioRoles.Any(ur => ur.UsuarioId == u.Id && db.Roles.Any(r => r.Id == ur.RolId && r.Codigo == RolRef.Dueno)))
-            .Select(u => new { u.Id, TenantId = (Guid?)tenantId }).ToListAsync(ct);
-        var superAdmins = await db.Usuarios.Where(u => u.EsSuperAdmin && u.Estado == "activo")
-            .Select(u => new { u.Id, TenantId = (Guid?)null }).ToListAsync(ct);
-
-        var ahora = clock.GetUtcNow();
-        foreach (var destinatario in duenos.Concat(superAdmins))
-        {
-            var claveUsuario = destinatario.TenantId is null ? $"{clave}:{tenantId:N}" : clave;
-            if (await db.Notificaciones.AnyAsync(n => n.UsuarioId == destinatario.Id && n.EventoCodigo == EventosNotificacion.TopeWhatsapp
-                    && n.Clave == claveUsuario, ct)) continue;
-            db.Notificaciones.Add(Notificacion.Crear(destinatario.TenantId, destinatario.Id, EventosNotificacion.TopeWhatsapp, titulo, mensaje,
-                "empresa", tenantId, claveUsuario, visible: true, ahora));
         }
     }
 

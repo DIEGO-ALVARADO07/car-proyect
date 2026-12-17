@@ -18,6 +18,9 @@ public static class DependencyInjection
         services.AddScoped<RegistrarAbonoHandler>();
         services.AddScoped<RegistrarGestionHandler>();
         services.AddScoped<ITareaProgramada, AvisosDeCartera>();
+        services.AddScoped<ITareaProgramada, RecordatoriosDeCobro>();
+        services.AddScoped<IEstadoWhatsApp, EstadoWhatsAppRecordatorios>();
+        services.AddScoped<ListarRecordatoriosHandler>();
         return services;
     }
 }

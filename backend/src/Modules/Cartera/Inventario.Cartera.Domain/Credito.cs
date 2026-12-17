@@ -304,6 +304,22 @@ public sealed class GestionCobro : Entity, ITenantEntity
 
     private GestionCobro() { }
 
+    /// <summary>RF-CAR-30: gestión que deja el sistema al enviar un recordatorio por WhatsApp (sin usuario).</summary>
+    public static GestionCobro RegistrarAutomatica(Credito credito, string nota, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(credito);
+        return new GestionCobro
+        {
+            TenantId = credito.TenantId,
+            CreditoId = credito.Id,
+            Fecha = ahora,
+            Canal = CanalGestion.Whatsapp,
+            Resultado = ResultadoGestion.Contactado,
+            Nota = nota.Length <= MaxNota ? nota : nota[..MaxNota],
+            Automatica = true,
+        };
+    }
+
     public static GestionCobro Registrar(
         Credito credito, CanalGestion canal, ResultadoGestion resultado, DateOnly? fechaPromesa, decimal? valorPromesa,
         string? nota, Guid usuarioId, DateOnly hoy, DateTimeOffset ahora)

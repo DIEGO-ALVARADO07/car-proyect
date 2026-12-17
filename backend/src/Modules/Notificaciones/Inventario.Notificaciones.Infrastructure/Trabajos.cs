@@ -44,7 +44,8 @@ public sealed partial class PlanificadorTareas(IServiceScopeFactory fabrica, Tim
     }
 
     /// <param name="hoy">Fecha de hoy en la empresa (las pruebas la fijan).</param>
-    public async Task EjecutarEmpresaAsync(Guid tenantId, DateOnly hoy, CancellationToken ct)
+    /// <param name="ahora">Momento de la corrida; null = la hora del servidor (las pruebas lo fijan).</param>
+    public async Task EjecutarEmpresaAsync(Guid tenantId, DateOnly hoy, CancellationToken ct, DateTimeOffset? ahora = null)
     {
         List<string> nombres;
         await using (var alcance = fabrica.CreateAsyncScope())
@@ -53,7 +54,9 @@ public sealed partial class PlanificadorTareas(IServiceScopeFactory fabrica, Tim
         foreach (var nombre in nombres)
         {
             await using var alcance = fabrica.CreateAsyncScope();
-            alcance.ServiceProvider.GetRequiredService<ContextoTrabajo>().TenantId = tenantId;
+            var trabajo = alcance.ServiceProvider.GetRequiredService<ContextoTrabajo>();
+            trabajo.TenantId = tenantId;
+            trabajo.Ahora = ahora?.ToUniversalTime();
             var tarea = alcance.ServiceProvider.GetServices<ITareaProgramada>().First(t => t.Nombre == nombre);
             try
             {

@@ -38,6 +38,8 @@ public sealed class ApiFixture : IAsyncLifetime
 {
     public const string SuperAdminEmail = "superadmin@pruebas.test";
     public const string SuperAdminPassword = "SuperAdmin123";
+    public const string TwilioAuthToken = "token-twilio-de-pruebas";
+    public const string TwilioUrlPublica = "https://api.pruebas.test";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
     private WebApplicationFactory<Program>? _factory;
@@ -131,6 +133,9 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Almacenamiento:Ruta", _almacen);
             // Las pruebas despachan y corren las tareas a mano; los envíos van a enviadores falsos.
             web.UseSetting("Notificaciones:Trabajos:Activo", "false");
+            // Firma de los webhooks de Twilio (los envíos reales los reemplaza EnviadoresFalsos).
+            web.UseSetting("Twilio:AuthToken", TwilioAuthToken);
+            web.UseSetting("Twilio:UrlPublica", TwilioUrlPublica);
             web.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IEnviadorPush>();

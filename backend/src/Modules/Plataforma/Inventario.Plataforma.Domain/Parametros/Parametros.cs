@@ -125,3 +125,25 @@ public sealed class Consecutivo : ITenantEntity
 
     private Consecutivo() { }
 }
+
+/// <summary>
+/// RF-PLT-16: día festivo de un país. Lo carga el Super Admin cada año (o se cargan los calculados
+/// por la Ley Emiliani); vale para todas las empresas. Los recordatorios de cobro no salen en
+/// festivo (RN-11, Ley 2300).
+/// </summary>
+public sealed class Festivo
+{
+    public const int MaxNombre = 100;
+
+    public DateOnly Fecha { get; private set; }
+    public string Pais { get; private set; } = FestivosColombia.Pais;
+    public string Nombre { get; private set; } = null!;
+
+    private Festivo() { }
+
+    public static Festivo Crear(DateOnly fecha, string? nombre) => new()
+    {
+        Fecha = fecha,
+        Nombre = Texto.Obligatorio(nombre, MaxNombre, "El nombre del festivo"),
+    };
+}

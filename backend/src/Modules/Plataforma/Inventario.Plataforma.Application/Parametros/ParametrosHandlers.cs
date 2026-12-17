@@ -12,6 +12,11 @@ public sealed record ConfiguracionEmpresaCommand(bool PermitirStockNegativo);
 
 public sealed record ValorUvtDto(int Anio, decimal Valor, decimal TopeFacturaElectronica);
 
+public sealed record FestivoDto(DateOnly Fecha, string Nombre);
+
+/// <param name="Cargados">false = el Super Admin no los ha cargado: se usan los calculados por la Ley Emiliani.</param>
+public sealed record FestivosAnioDto(int Anio, bool Cargados, List<FestivoDto> Festivos);
+
 public sealed record DescuentoMaximoDto(Guid UsuarioId, string Nombre, decimal DescuentoMaximoPct);
 
 /// <param name="TasaMensualEquivalentePct">La tasa mensual que da esa tasa efectiva anual (referencia para el Dueño).</param>
@@ -103,6 +108,52 @@ public sealed class GuardarValorUvtHandler(IPlataformaDbContext db, TimeProvider
         {
             return Result.Failure<ValorUvtDto>(ParametrosErrores.Datos("uvt.datos", ex));
         }
+    }
+}
+
+/// <summary>RF-PLT-16: festivos de Colombia de un año (los cargados o, si no hay, los calculados).</summary>
+public sealed class ListarFestivosHandler(IPlataformaDbContext db)
+{
+    public async Task<Result<FestivosAnioDto>> HandleAsync(int anio, CancellationToken ct)
+    {
+        if (anio is < 1984 or > 2200) return Result.Failure<FestivosAnioDto>(AppError.Validation("festivos.anio", "El año no es válido."));
+        var desde = new DateOnly(anio, 1, 1);
+        var hasta = new DateOnly(anio, 12, 31);
+        var cargados = await db.Festivos.AsNoTracking()
+            .Where(f => f.Pais == FestivosColombia.Pais && f.Fecha >= desde && f.Fecha <= hasta)
+            .OrderBy(f => f.Fecha).Select(f => new FestivoDto(f.Fecha, f.Nombre)).ToListAsync(ct);
+        return cargados.Count > 0
+            ? Result.Success(new FestivosAnioDto(anio, true, cargados))
+            : Result.Success(new FestivosAnioDto(anio, false, [.. FestivosColombia.Del(anio).Select(f => new FestivoDto(f.Fecha, f.Nombre))]));
+    }
+}
+
+/// <summary>
+/// RF-PLT-16: el Super Admin carga (o corrige) los festivos de un año; reemplaza los que había. Sin
+/// lista, se guardan los calculados por la Ley Emiliani.
+/// </summary>
+public sealed class GuardarFestivosHandler(IPlataformaDbContext db)
+{
+    public async Task<Result<FestivosAnioDto>> HandleAsync(int anio, IReadOnlyList<FestivoDto>? festivos, CancellationToken ct)
+    {
+        if (anio is < 1984 or > 2200) return Result.Failure<FestivosAnioDto>(AppError.Validation("festivos.anio", "El año no es válido."));
+        var lista = festivos is { Count: > 0 } ? festivos : [.. FestivosColombia.Del(anio).Select(f => new FestivoDto(f.Fecha, f.Nombre))];
+        if (lista.Any(f => f.Fecha.Year != anio))
+            return Result.Failure<FestivosAnioDto>(AppError.Validation("festivos.fecha", $"Todas las fechas deben ser de {anio}."));
+        if (lista.GroupBy(f => f.Fecha).Any(g => g.Count() > 1))
+            return Result.Failure<FestivosAnioDto>(AppError.Validation("festivos.fecha", "Hay fechas repetidas."));
+
+        List<Festivo> nuevos;
+        try { nuevos = [.. lista.Select(f => Festivo.Crear(f.Fecha, f.Nombre))]; }
+        catch (DomainException ex) { return Result.Failure<FestivosAnioDto>(ParametrosErrores.Datos("festivos.datos", ex)); }
+
+        var desde = new DateOnly(anio, 1, 1);
+        var hasta = new DateOnly(anio, 12, 31);
+        db.Festivos.RemoveRange(await db.Festivos
+            .Where(f => f.Pais == FestivosColombia.Pais && f.Fecha >= desde && f.Fecha <= hasta).ToListAsync(ct));
+        db.Festivos.AddRange(nuevos);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(new FestivosAnioDto(anio, true, [.. nuevos.OrderBy(f => f.Fecha).Select(f => new FestivoDto(f.Fecha, f.Nombre))]));
     }
 }
 

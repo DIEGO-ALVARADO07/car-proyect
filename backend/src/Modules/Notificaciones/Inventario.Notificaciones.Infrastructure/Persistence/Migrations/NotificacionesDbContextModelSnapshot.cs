@@ -195,6 +195,10 @@ namespace Inventario.Notificaciones.Infrastructure.Persistence.Migrations
                     b.HasIndex("NotificacionId")
                         .HasDatabaseName("ix_envios_notificacion_notificacion_id");
 
+                    b.HasIndex("ProveedorMensajeId")
+                        .HasDatabaseName("ix_envios_notificacion_proveedor_mensaje_id")
+                        .HasFilter("proveedor_mensaje_id IS NOT NULL");
+
                     b.HasIndex("Estado", "ProgramadoPara")
                         .HasDatabaseName("ix_envios_notificacion_cola");
 

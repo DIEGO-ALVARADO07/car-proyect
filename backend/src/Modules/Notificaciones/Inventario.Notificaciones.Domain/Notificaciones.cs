@@ -315,6 +315,26 @@ public sealed class EnvioNotificacion : Entity, ITenantOptionalEntity
         ActualizadoEn = ahora;
     }
 
+    /// <summary>
+    /// Estado de entrega que informa Twilio (webhook). Solo avanza (enviado → entregado → leído); una
+    /// falla después de enviado queda como fallido con su error.
+    /// </summary>
+    public void ActualizarEntrega(EstadoEnvio estado, string? error, DateTimeOffset ahora)
+    {
+        if (Estado is EstadoEnvio.Omitido or EstadoEnvio.Pendiente) return;
+        if (estado == EstadoEnvio.Fallido)
+        {
+            if (Estado == EstadoEnvio.Leido) return;
+            Estado = EstadoEnvio.Fallido;
+            Error = Recortar(error ?? "WhatsApp no pudo entregar el mensaje.");
+        }
+        else if (estado > Estado && estado is EstadoEnvio.Entregado or EstadoEnvio.Leido)
+        {
+            Estado = estado;
+        }
+        ActualizadoEn = ahora;
+    }
+
     /// <summary>Falla temporal: se reintenta con espera creciente hasta <see cref="MaxIntentos"/>; falla definitiva: no.</summary>
     public void Fallo(string error, bool reintentar, DateTimeOffset ahora)
     {

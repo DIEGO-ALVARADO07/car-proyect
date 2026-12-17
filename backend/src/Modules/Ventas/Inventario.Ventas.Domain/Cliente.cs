@@ -90,6 +90,14 @@ public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
         ActualizadoEn = ahora;
     }
 
+    /// <summary>RF-CAR-31: el cliente respondió "NO" o "BAJA": no recibe más recordatorios por WhatsApp.</summary>
+    public void RevocarWhatsapp(DateTimeOffset ahora)
+    {
+        if (!AutorizaWhatsapp) return;
+        AutorizaWhatsapp = false;
+        ActualizadoEn = ahora;
+    }
+
     /// <summary>RF-CAR-19: el siguiente crédito vuelve a necesitar aprobación del Dueño.</summary>
     public void DeshabilitarCredito(DateTimeOffset ahora)
     {

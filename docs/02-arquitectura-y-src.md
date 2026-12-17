@@ -111,7 +111,7 @@ sequenceDiagram
 
 ### 2.4 Trabajos programados
 
-Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los envíos listos de todas las empresas (`FOR UPDATE SKIP LOCKED`, así dos instancias no envían lo mismo) y cada 30 min corre los avisos programados de cada empresa activa en su zona horaria. Cada aviso lleva una clave para no repetirse. Se apaga con `Notificaciones:Trabajos:Activo = false`. Hoy están: pagos próximos y vencidos, créditos vencidos, stock bajo agrupado, día sin ganancia, resumen periódico y reintentos de envío; los demás de la tabla llegan con sus partes.
+Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los envíos listos de todas las empresas (`FOR UPDATE SKIP LOCKED`, así dos instancias no envían lo mismo) y cada 30 min corre los avisos programados de cada empresa activa en su zona horaria. Cada aviso lleva una clave para no repetirse. Se apaga con `Notificaciones:Trabajos:Activo = false`. Hoy están: pagos próximos y vencidos, créditos vencidos, recordatorios de pago al cliente (D-16), stock bajo agrupado, día sin ganancia, resumen periódico y reintentos de envío; los demás de la tabla llegan con sus partes. Twilio informa el estado de cada WhatsApp y las respuestas del cliente por webhooks firmados (`/api/v1/webhooks/twilio/estado` y `/entrante`).
 
 | Trabajo | Frecuencia | Qué hace |
 |---|---|---|

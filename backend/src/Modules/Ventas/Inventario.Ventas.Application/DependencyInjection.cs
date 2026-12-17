@@ -1,3 +1,4 @@
+using Inventario.SharedKernel.Application;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventario.Ventas.Application;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<CancelarSolicitudCreditoHandler>();
         services.AddScoped<ListarSolicitudesCreditoHandler>();
         services.AddScoped<ObtenerSolicitudCreditoHandler>();
+        services.AddScoped<IBajaWhatsApp, BajaWhatsApp>();
         return services;
     }
 }

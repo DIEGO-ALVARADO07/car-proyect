@@ -128,6 +128,27 @@ erDiagram
     usuarios {
         uuid id PK
     }
+    recordatorios_cobro {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credito_id FK
+        uuid cuota_id FK
+        uuid cliente_id FK
+        varchar tipo
+        date fecha
+        varchar destino
+        varchar mensaje
+        varchar estado
+        varchar motivo_omision
+        integer intentos
+        varchar error
+        varchar proveedor_mensaje_id
+        numeric costo_usd
+        timestamptz enviado_en
+        uuid gestion_cobro_id FK, UK
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
     ventas {
         uuid id PK
     }
@@ -156,3 +177,7 @@ erDiagram
     creditos ||--o{ gestiones_cobro : "credito_id"
     usuarios |o--o{ gestiones_cobro : "usuario_id"
     usuarios |o--o{ politicas_credito : "actualizado_por"
+    creditos ||--o{ recordatorios_cobro : "credito_id"
+    credito_cuotas |o--o{ recordatorios_cobro : "cuota_id"
+    clientes ||--o{ recordatorios_cobro : "cliente_id"
+    gestiones_cobro |o--o| recordatorios_cobro : "gestion_cobro_id"

@@ -79,6 +79,7 @@ flowchart LR
         cargos_credito["cargos_credito"]
         abonos["abonos"]
         gestiones_cobro["gestiones_cobro"]
+        recordatorios_cobro["recordatorios_cobro"]
     end
     style m7 fill:#f3e8ff,stroke:#94a3b8,stroke-width:1px
     subgraph m8["Compras y pedidos"]
@@ -99,7 +100,6 @@ flowchart LR
         direction TB
         eventos_notificacion["eventos_notificacion"]
         plantillas_whatsapp["plantillas_whatsapp"]
-        recordatorios_cobro["recordatorios_cobro"]
         reglas_notificacion["reglas_notificacion"]
         preferencias_notificacion["preferencias_notificacion"]
         dispositivos_usuario["dispositivos_usuario"]
@@ -184,7 +184,6 @@ flowchart LR
     creditos --> recordatorios_cobro
     credito_cuotas --> recordatorios_cobro
     clientes --> recordatorios_cobro
-    plantillas_whatsapp --> recordatorios_cobro
     gestiones_cobro --> recordatorios_cobro
     eventos_notificacion --> reglas_notificacion
     usuarios --> preferencias_notificacion

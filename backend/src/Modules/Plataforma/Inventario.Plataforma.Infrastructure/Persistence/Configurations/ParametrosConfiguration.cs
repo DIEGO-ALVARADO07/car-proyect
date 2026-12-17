@@ -78,3 +78,14 @@ internal sealed class ConsecutivoConfiguration : IEntityTypeConfiguration<Consec
         builder.HasIndex(c => new { c.TenantId, c.SucursalId, c.TipoDocumento }).IsUnique().AreNullsDistinct(false);
     }
 }
+
+internal sealed class FestivoConfiguration : IEntityTypeConfiguration<Festivo>
+{
+    public void Configure(EntityTypeBuilder<Festivo> builder)
+    {
+        builder.ToTable("festivos");
+        builder.HasKey(f => new { f.Fecha, f.Pais });
+        builder.Property(f => f.Pais).HasMaxLength(2).IsFixedLength();
+        builder.Property(f => f.Nombre).HasMaxLength(Festivo.MaxNombre);
+    }
+}

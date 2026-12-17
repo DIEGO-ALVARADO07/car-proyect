@@ -23,6 +23,7 @@ public interface IPlataformaDbContext
     DbSet<ValorUvt> ValoresUvt { get; }
     DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; }
     DbSet<TasaUsura> TasasUsura { get; }
+    DbSet<Festivo> Festivos { get; }
 
     /// <summary>Bitácora de auditoría, solo para consultar (la escribe el interceptor).</summary>
     IQueryable<RegistroAuditoria> Auditoria { get; }

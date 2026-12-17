@@ -424,6 +424,12 @@ namespace Inventario.Cartera.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("NombreComercial")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre_comercial");
+
                     b.Property<string>("ZonaHoraria")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -434,6 +440,27 @@ namespace Inventario.Cartera.Infrastructure.Persistence.Migrations
                         .HasName("pk_tenants");
 
                     b.ToTable("tenants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Cartera.Domain.FestivoRef", b =>
+                {
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Pais")
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("pais")
+                        .IsFixedLength();
+
+                    b.HasKey("Fecha", "Pais")
+                        .HasName("pk_festivos");
+
+                    b.ToTable("festivos", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -612,6 +639,129 @@ namespace Inventario.Cartera.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_politicas_credito_tasa", "tasa_interes_mensual_pct >= 0 AND (tipo_interes <> 'ninguno' OR tasa_interes_mensual_pct = 0)");
 
                             t.HasCheckConstraint("ck_politicas_credito_tipo_interes", "tipo_interes IN ('ninguno','simple_sobre_saldo','fijo_sobre_total')");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Cartera.Domain.RecordatorioCobro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<decimal?>("CostoUsd")
+                        .HasPrecision(10, 5)
+                        .HasColumnType("numeric(10,5)")
+                        .HasColumnName("costo_usd");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("CreditoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credito_id");
+
+                    b.Property<Guid?>("CuotaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cuota_id");
+
+                    b.Property<string>("Destino")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("destino");
+
+                    b.Property<DateTimeOffset?>("EnviadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_en");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid?>("GestionCobroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gestion_cobro_id");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
+
+                    b.Property<string>("Mensaje")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("mensaje");
+
+                    b.Property<string>("MotivoOmision")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo_omision");
+
+                    b.Property<string>("ProveedorMensajeId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("proveedor_mensaje_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recordatorios_cobro");
+
+                    b.HasIndex("ClienteId")
+                        .HasDatabaseName("ix_recordatorios_cobro_cliente_id");
+
+                    b.HasIndex("CuotaId")
+                        .HasDatabaseName("ix_recordatorios_cobro_cuota_id");
+
+                    b.HasIndex("GestionCobroId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recordatorios_cobro_gestion_cobro_id");
+
+                    b.HasIndex("ProveedorMensajeId")
+                        .HasDatabaseName("ix_recordatorios_cobro_proveedor_mensaje_id")
+                        .HasFilter("proveedor_mensaje_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_recordatorios_cobro_tenant_id_fecha");
+
+                    b.HasIndex("CreditoId", "Tipo", "Fecha")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recordatorios_cobro_credito_id_tipo_fecha");
+
+                    b.ToTable("recordatorios_cobro", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recordatorios_cobro_estado", "estado IN ('programado','enviado','entregado','leido','fallido','omitido')");
+
+                            t.HasCheckConstraint("ck_recordatorios_cobro_motivo", "motivo_omision IN ('sin_autorizacion','fuera_horario','festivo','ya_contactado_semana','tope_whatsapp','credito_pagado','sin_configurar')");
+
+                            t.HasCheckConstraint("ck_recordatorios_cobro_tipo", "tipo IN ('preventivo','dia_vencimiento','mora')");
                         });
                 });
 
@@ -814,6 +964,35 @@ namespace Inventario.Cartera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ActualizadoPor")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_politicas_credito_usuarios_actualizado_por");
+                });
+
+            modelBuilder.Entity("Inventario.Cartera.Domain.RecordatorioCobro", b =>
+                {
+                    b.HasOne("Inventario.Cartera.Domain.ClienteRef", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recordatorios_cobro_clientes_cliente_id");
+
+                    b.HasOne("Inventario.Cartera.Domain.Credito", null)
+                        .WithMany()
+                        .HasForeignKey("CreditoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recordatorios_cobro_creditos_credito_id");
+
+                    b.HasOne("Inventario.Cartera.Domain.CuotaCredito", null)
+                        .WithMany()
+                        .HasForeignKey("CuotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_recordatorios_cobro_credito_cuotas_cuota_id");
+
+                    b.HasOne("Inventario.Cartera.Domain.GestionCobro", null)
+                        .WithOne()
+                        .HasForeignKey("Inventario.Cartera.Domain.RecordatorioCobro", "GestionCobroId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_recordatorios_cobro_gestiones_cobro_gestion_cobro_id");
                 });
 
             modelBuilder.Entity("Inventario.Cartera.Domain.Credito", b =>

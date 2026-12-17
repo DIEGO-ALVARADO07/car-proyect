@@ -94,6 +94,65 @@ public interface ITareaProgramada
 public sealed class ContextoTrabajo
 {
     public Guid? TenantId { get; set; }
+
+    /// <summary>Momento de la corrida; null = la hora del servidor (las pruebas lo fijan).</summary>
+    public DateTimeOffset? Ahora { get; set; }
+}
+
+// ---------- WhatsApp al cliente final y respuestas de Twilio ----------
+
+/// <summary>Recordatorio informativo para el cliente final de una empresa (RF-CAR-27, 28).</summary>
+/// <param name="Numero">Celular del cliente en formato E.164.</param>
+/// <param name="Referencia">Para rastrearlo (ej. "recordatorio:&lt;id&gt;").</param>
+public sealed record MensajeWhatsAppCliente(string Numero, string Titulo, string Mensaje, string Referencia);
+
+public enum EstadoRespuestaWhatsApp
+{
+    Enviado,
+    /// <summary>Twilio sin configurar o sin plantilla aprobada para el evento.</summary>
+    SinConfigurar,
+    /// <summary>La empresa llegó al tope mensual de WhatsApp de su plan.</summary>
+    SinCupo,
+    FalloTemporal,
+    FalloDefinitivo,
+}
+
+public sealed record RespuestaWhatsApp(EstadoRespuestaWhatsApp Estado, string? MensajeId, decimal? CostoUsd, string? Detalle);
+
+/// <summary>
+/// Envía WhatsApp al cliente final de la empresa actual con la plantilla RECORDATORIO_PAGO_CLIENTE.
+/// Cuenta para el tope mensual del plan (RN-22) y avisa al 80 % y al 100 % (lo implementa Notificaciones).
+/// </summary>
+public interface IWhatsAppClientes
+{
+    Task<RespuestaWhatsApp> EnviarAsync(MensajeWhatsAppCliente mensaje, CancellationToken ct);
+}
+
+/// <summary>Estado de entrega que informa Twilio por su webhook.</summary>
+public enum EntregaWhatsApp
+{
+    Enviado,
+    Entregado,
+    Leido,
+    Fallido,
+}
+
+/// <summary>
+/// Actualiza el estado de un mensaje enviado por WhatsApp a partir del webhook de Twilio. Lo implementa
+/// cada módulo que envía (avisos a usuarios y recordatorios a clientes); devuelve true si el mensaje era suyo.
+/// </summary>
+public interface IEstadoWhatsApp
+{
+    Task<bool> ActualizarAsync(string mensajeId, EntregaWhatsApp estado, string? detalleError, CancellationToken ct);
+}
+
+/// <summary>
+/// RF-CAR-31: el cliente respondió "NO" o "BAJA": se le quita la autorización de WhatsApp en todas las
+/// empresas (el número remitente es el mismo para todas). Devuelve cuántos clientes se dieron de baja.
+/// </summary>
+public interface IBajaWhatsApp
+{
+    Task<int> DarDeBajaAsync(string numeroE164, CancellationToken ct);
 }
 
 /// <summary>Textos de los avisos.</summary>

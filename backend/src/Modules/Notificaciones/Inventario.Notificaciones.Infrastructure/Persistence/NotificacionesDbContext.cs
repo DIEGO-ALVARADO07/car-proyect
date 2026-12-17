@@ -38,4 +38,9 @@ public sealed class NotificacionesDbContext(DbContextOptions<NotificacionesDbCon
             LIMIT {maximo}
             FOR UPDATE SKIP LOCKED
             """).ToListAsync(ct);
+
+    public Task BloquearUsoWhatsappAsync(Guid tenantId, DateOnly periodo, CancellationToken ct) =>
+        Database.SqlQuery<int>($"""
+            SELECT 1 AS "Value" FROM uso_whatsapp_mensual WHERE tenant_id = {tenantId} AND periodo = {periodo} FOR UPDATE
+            """).ToListAsync(ct);
 }

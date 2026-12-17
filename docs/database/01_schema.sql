@@ -873,6 +873,37 @@ CREATE TABLE gestiones_cobro (
 );
 COMMENT ON TABLE gestiones_cobro IS 'Bitácora de seguimiento del cobro (no se edita ni se borra). automatica = recordatorio enviado por el sistema (sin usuario).';
 
+CREATE TABLE recordatorios_cobro (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    credito_id              uuid            NOT NULL REFERENCES creditos(id),
+    cuota_id                uuid            REFERENCES credito_cuotas(id),
+    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
+    tipo                    varchar(20)     NOT NULL
+                            CHECK (tipo IN ('preventivo','dia_vencimiento','mora')),
+    fecha                   date            NOT NULL,
+    destino                 varchar(20),
+    mensaje                 varchar(600)    NOT NULL,
+    estado                  varchar(15)     NOT NULL DEFAULT 'programado'
+                            CHECK (estado IN ('programado','enviado','entregado','leido','fallido','omitido')),
+    motivo_omision          varchar(30)
+                            CHECK (motivo_omision IN ('sin_autorizacion','fuera_horario','festivo','ya_contactado_semana',
+                                                      'tope_whatsapp','credito_pagado','sin_configurar')),
+    intentos                integer         NOT NULL DEFAULT 0,
+    error                   varchar(500),
+    proveedor_mensaje_id    varchar(200),
+    costo_usd               numeric(10,5),
+    enviado_en              timestamptz,
+    gestion_cobro_id        uuid            UNIQUE REFERENCES gestiones_cobro(id),
+    creado_en               timestamptz     NOT NULL DEFAULT now(),
+    actualizado_en          timestamptz,
+    UNIQUE (credito_id, tipo, fecha)
+);
+COMMENT ON TABLE recordatorios_cobro IS 'Mensaje INFORMATIVO de WhatsApp al cliente final (sin link ni pasarela de pago): N días antes, el día del vencimiento y en mora como máximo uno cada N días. Uno por crédito, tipo y día. Cada envío crea una gestión de cobro automática (Ley 2300). Lo que no sale queda omitido con su motivo.';
+COMMENT ON COLUMN recordatorios_cobro.fecha IS 'Día (en la zona de la empresa) al que corresponde; evita repetirlo aunque la tarea corra varias veces.';
+COMMENT ON COLUMN recordatorios_cobro.destino IS 'Celular en E.164; NULL si el cliente no tiene WhatsApp (queda omitido sin_autorizacion).';
+CREATE INDEX ix_recordatorios_cobro_mensaje ON recordatorios_cobro (proveedor_mensaje_id) WHERE proveedor_mensaje_id IS NOT NULL;
+
 
 -- @modulo: Compras y pedidos
 -- -----------------------------------------------------------------------------
@@ -1056,30 +1087,6 @@ CREATE TABLE plantillas_whatsapp (
 COMMENT ON COLUMN plantillas_whatsapp.content_sid IS 'Identificador de la Content Template aprobada en Twilio (HX...).';
 COMMENT ON TABLE plantillas_whatsapp IS 'Todavía no se crea: por ahora el Content SID de cada evento va en la configuración del servidor (Twilio:Plantillas, D-15).';
 
-CREATE TABLE recordatorios_cobro (
-    id                      uuid            PRIMARY KEY,
-    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
-    credito_id              uuid            NOT NULL REFERENCES creditos(id),
-    cuota_id                uuid            REFERENCES credito_cuotas(id),
-    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
-    tipo                    varchar(20)     NOT NULL
-                            CHECK (tipo IN ('preventivo','dia_vencimiento','mora')),
-    programado_para         timestamptz     NOT NULL,
-    destino                 varchar(20)     NOT NULL,
-    plantilla_id            uuid            REFERENCES plantillas_whatsapp(id),
-    estado                  varchar(15)     NOT NULL DEFAULT 'programado'
-                            CHECK (estado IN ('programado','enviado','entregado','leido','fallido','omitido')),
-    motivo_omision          varchar(30)
-                            CHECK (motivo_omision IN ('sin_autorizacion','fuera_horario','festivo','ya_contactado_semana',
-                                                      'tope_whatsapp','credito_pagado','cliente_dado_de_baja')),
-    proveedor_mensaje_id    varchar(64),
-    costo_usd               numeric(10,5),
-    enviado_en              timestamptz,
-    gestion_cobro_id        uuid            UNIQUE REFERENCES gestiones_cobro(id)
-);
-COMMENT ON TABLE recordatorios_cobro IS 'Mensaje INFORMATIVO de WhatsApp al cliente final (sin link ni pasarela de pago). Cada envío crea una gestión de cobro automática para respetar la Ley 2300.';
-CREATE INDEX ix_recordatorios_programados ON recordatorios_cobro (estado, programado_para);
-
 CREATE TABLE reglas_notificacion (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
@@ -1164,6 +1171,7 @@ CREATE TABLE envios_notificacion (
 );
 CREATE INDEX ix_envios_notificacion_cola ON envios_notificacion (estado, programado_para);
 COMMENT ON COLUMN envios_notificacion.programado_para IS 'Cuándo sale: al crearse, al terminar el horario de silencio o en el siguiente reintento (1, 2, 4, 8 min; máx. 5 intentos).';
+CREATE INDEX ix_envios_notificacion_mensaje ON envios_notificacion (proveedor_mensaje_id) WHERE proveedor_mensaje_id IS NOT NULL;
 COMMENT ON COLUMN envios_notificacion.estado IS 'omitido = no se intentó: canal sin configurar, sin plantilla aprobada o tope de WhatsApp alcanzado (el motivo queda en error).';
 COMMENT ON COLUMN envios_notificacion.proveedor_mensaje_id IS 'SID del mensaje en Twilio o message id de FCM (para webhooks de estado).';
 

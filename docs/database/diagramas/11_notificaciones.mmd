@@ -17,23 +17,6 @@ erDiagram
         text cuerpo_ejemplo
         boolean activa
     }
-    recordatorios_cobro {
-        uuid id PK
-        uuid tenant_id FK
-        uuid credito_id FK
-        uuid cuota_id FK
-        uuid cliente_id FK
-        varchar tipo
-        timestamptz programado_para
-        varchar destino
-        uuid plantilla_id FK
-        varchar estado
-        varchar motivo_omision
-        varchar proveedor_mensaje_id
-        numeric costo_usd
-        timestamptz enviado_en
-        uuid gestion_cobro_id FK, UK
-    }
     reglas_notificacion {
         uuid id PK
         uuid tenant_id FK
@@ -107,27 +90,10 @@ erDiagram
         integer mensajes_enviados
         numeric costo_usd
     }
-    creditos {
-        uuid id PK
-    }
-    credito_cuotas {
-        uuid id PK
-    }
-    clientes {
-        uuid id PK
-    }
-    gestiones_cobro {
-        uuid id PK
-    }
     usuarios {
         uuid id PK
     }
     eventos_notificacion ||--o{ plantillas_whatsapp : "evento_codigo"
-    creditos ||--o{ recordatorios_cobro : "credito_id"
-    credito_cuotas |o--o{ recordatorios_cobro : "cuota_id"
-    clientes ||--o{ recordatorios_cobro : "cliente_id"
-    plantillas_whatsapp |o--o{ recordatorios_cobro : "plantilla_id"
-    gestiones_cobro |o--o| recordatorios_cobro : "gestion_cobro_id"
     eventos_notificacion ||--o{ reglas_notificacion : "evento_codigo"
     usuarios ||--o{ preferencias_notificacion : "usuario_id"
     eventos_notificacion ||--o{ preferencias_notificacion : "evento_codigo"

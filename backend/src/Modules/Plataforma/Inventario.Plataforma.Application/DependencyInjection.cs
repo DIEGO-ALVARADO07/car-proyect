@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<CambiarConfiguracionEmpresaHandler>();
         services.AddScoped<ListarValoresUvtHandler>();
         services.AddScoped<GuardarValorUvtHandler>();
+        services.AddScoped<ListarFestivosHandler>();
+        services.AddScoped<GuardarFestivosHandler>();
         services.AddScoped<ListarTasasUsuraHandler>();
         services.AddScoped<GuardarTasaUsuraHandler>();
         services.AddScoped<ConsultarAuditoriaHandler>();

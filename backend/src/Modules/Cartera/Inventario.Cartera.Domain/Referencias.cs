@@ -56,6 +56,7 @@ public sealed class SucursalRef : ITenantEntity
 public sealed class EmpresaRef
 {
     public Guid Id { get; private set; }
+    public string NombreComercial { get; private set; } = null!;
     public string ZonaHoraria { get; private set; } = null!;
 
     private EmpresaRef() { }
@@ -71,4 +72,13 @@ public sealed class TasaUsuraRef
     public decimal TasaEfectivaAnualPct { get; private set; }
 
     private TasaUsuraRef() { }
+}
+
+/// <summary>Festivo cargado por el Super Admin (global): los recordatorios de cobro no salen ese día.</summary>
+public sealed class FestivoRef
+{
+    public DateOnly Fecha { get; private set; }
+    public string Pais { get; private set; } = null!;
+
+    private FestivoRef() { }
 }

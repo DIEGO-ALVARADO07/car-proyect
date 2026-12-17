@@ -27,6 +27,7 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
     public DbSet<Permiso> Permisos => Set<Permiso>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<ValorUvt> ValoresUvt => Set<ValorUvt>();
+    public DbSet<Festivo> Festivos => Set<Festivo>();
     public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa => Set<ConfiguracionEmpresa>();
     public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
     public DbSet<TasaUsura> TasasUsura => Set<TasaUsura>();

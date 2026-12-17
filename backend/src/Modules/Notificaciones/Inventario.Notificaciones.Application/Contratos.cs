@@ -28,6 +28,9 @@ public interface INotificacionesDbContext
     /// </summary>
     Task<List<Guid>> TomarEnviosAsync(int maximo, DateTimeOffset ahora, CancellationToken ct);
 
+    /// <summary>Bloquea el contador de WhatsApp del mes hasta el final de la transacción (si ya existe).</summary>
+    Task BloquearUsoWhatsappAsync(Guid tenantId, DateOnly periodo, CancellationToken ct);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

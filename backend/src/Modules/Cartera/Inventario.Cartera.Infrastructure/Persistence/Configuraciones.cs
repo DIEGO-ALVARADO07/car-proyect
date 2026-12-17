@@ -179,6 +179,40 @@ internal sealed class GestionCobroConfiguration : IEntityTypeConfiguration<Gesti
     }
 }
 
+internal sealed class RecordatorioCobroConfiguration : IEntityTypeConfiguration<RecordatorioCobro>
+{
+    public void Configure(EntityTypeBuilder<RecordatorioCobro> builder)
+    {
+        builder.ToTable("recordatorios_cobro", t =>
+        {
+            t.HasCheckConstraint("ck_recordatorios_cobro_tipo", "tipo IN ('preventivo','dia_vencimiento','mora')");
+            t.HasCheckConstraint("ck_recordatorios_cobro_estado",
+                "estado IN ('programado','enviado','entregado','leido','fallido','omitido')");
+            t.HasCheckConstraint("ck_recordatorios_cobro_motivo",
+                "motivo_omision IN ('sin_autorizacion','fuera_horario','festivo','ya_contactado_semana','tope_whatsapp','credito_pagado','sin_configurar')");
+        });
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Tipo).ComoTexto(20);
+        builder.Property(r => r.Estado).ComoTexto(15);
+        builder.Property(r => r.MotivoOmision).ComoTexto(30);
+        builder.Property(r => r.Destino).HasMaxLength(20);
+        builder.Property(r => r.Mensaje).HasMaxLength(RecordatorioCobro.MaxMensaje);
+        builder.Property(r => r.Error).HasMaxLength(RecordatorioCobro.MaxError);
+        builder.Property(r => r.ProveedorMensajeId).HasMaxLength(200);
+        builder.Property(r => r.CostoUsd).HasPrecision(10, 5);
+
+        builder.HasOne<Credito>().WithMany().HasForeignKey(r => r.CreditoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CuotaCredito>().WithMany().HasForeignKey(r => r.CuotaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ClienteRef>().WithMany().HasForeignKey(r => r.ClienteId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_recordatorios_cobro_clientes_cliente_id");
+        builder.HasOne<GestionCobro>().WithOne().HasForeignKey<RecordatorioCobro>(r => r.GestionCobroId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => new { r.CreditoId, r.Tipo, r.Fecha }).IsUnique();
+        builder.HasIndex(r => new { r.TenantId, r.Fecha });
+        builder.HasIndex(r => r.ProveedorMensajeId).HasFilter("proveedor_mensaje_id IS NOT NULL");
+    }
+}
+
 // ---------- Tablas de otros módulos, leídas aquí sin crearlas ni migrarlas ----------
 
 internal sealed class ClienteRefConfiguration : IEntityTypeConfiguration<ClienteRef>
@@ -231,7 +265,18 @@ internal sealed class EmpresaRefConfiguration : IEntityTypeConfiguration<Empresa
     {
         builder.ToTable("tenants", t => t.ExcludeFromMigrations());
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.NombreComercial).HasMaxLength(150);
         builder.Property(e => e.ZonaHoraria).HasMaxLength(50);
+    }
+}
+
+internal sealed class FestivoRefConfiguration : IEntityTypeConfiguration<FestivoRef>
+{
+    public void Configure(EntityTypeBuilder<FestivoRef> builder)
+    {
+        builder.ToTable("festivos", t => t.ExcludeFromMigrations());
+        builder.HasKey(f => new { f.Fecha, f.Pais });
+        builder.Property(f => f.Pais).HasMaxLength(2).IsFixedLength();
     }
 }
 

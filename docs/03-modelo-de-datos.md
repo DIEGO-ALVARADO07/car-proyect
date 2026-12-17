@@ -133,7 +133,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `abonos` | Pagos registrados con número consecutivo por sucursal (A-000001); quedan ligados a la sesión de caja de quien los recibe (todos los métodos). |
 | `gestiones_cobro` | Bitácora de seguimiento (no se edita ni se borra): canal, resultado y promesa de pago. `automatica` marca los recordatorios enviados por el sistema. |
 
-La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio informativo al cliente y se enlaza 1 a 1 con su gestión de cobro automática.
+La tabla `recordatorios_cobro` guarda cada recordatorio informativo al cliente por WhatsApp (preventivo, el día del vencimiento o de mora), uno por crédito, tipo y día; el que sale se enlaza 1 a 1 con su gestión de cobro automática y el que no, queda omitido con su motivo: sin autorización, fuera de horario, festivo, tope de WhatsApp o WhatsApp sin configurar (D-16).
 
 ### 3.9 Compras y pedidos
 ![Compras](database/diagramas/09_compras_y_pedidos.png)
@@ -166,7 +166,6 @@ La tabla `recordatorios_cobro` (módulo Notificaciones) guarda cada recordatorio
 | `dispositivos_usuario` | Tokens FCM por celular o navegador. |
 | `notificaciones` | Centro in-app (campanita). `clave` evita repetir un aviso programado al mismo usuario. |
 | `envios_notificacion` | Cada envío push/WhatsApp a usuarios: estado (incluye *omitido* con su motivo), intentos, costo y `programado_para` (silencio y reintentos). Es la cola que atiende el despachador. |
-| `recordatorios_cobro` | Recordatorio informativo de pago al **cliente final** por WhatsApp: programado, enviado u omitido (con motivo: sin autorización, fuera de horario, festivo, ya contactado esa semana, tope de WhatsApp). |
 | `uso_whatsapp_mensual` | Contador para el tope mensual del plan (avisos al empresario + recordatorios a clientes). |
 
 ### 3.12 Auditoría

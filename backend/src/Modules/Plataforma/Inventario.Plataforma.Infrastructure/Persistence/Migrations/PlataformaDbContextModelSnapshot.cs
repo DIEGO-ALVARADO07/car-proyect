@@ -174,6 +174,30 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Festivo", b =>
+                {
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Pais")
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("pais")
+                        .IsFixedLength();
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Fecha", "Pais")
+                        .HasName("pk_festivos");
+
+                    b.ToTable("festivos", (string)null);
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.TasaUsura", b =>
                 {
                     b.Property<Guid>("Id")

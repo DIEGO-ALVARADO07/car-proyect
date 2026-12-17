@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Inventario.Notificaciones.Application;
+using Inventario.SharedKernel.Domain;
 using Microsoft.Extensions.Options;
 
 namespace Inventario.Notificaciones.Infrastructure.Envios;
@@ -24,6 +25,15 @@ public sealed class OpcionesTwilio
     public string? NumeroWhatsapp { get; set; }
 
     public Dictionary<string, string> Plantillas { get; set; } = [];
+
+    /// <summary>
+    /// Dirección pública de la API (https://api.ejemplo.com). Con ella Twilio informa el estado de
+    /// entrega (StatusCallback) y se valida la firma de sus webhooks.
+    /// </summary>
+    public string? UrlPublica { get; set; }
+
+    public const string RutaEstado = "/api/v1/webhooks/twilio/estado";
+    public const string RutaEntrante = "/api/v1/webhooks/twilio/entrante";
 }
 
 /// <summary>WhatsApp por la API REST de Twilio (Messages) con Content Templates.</summary>
@@ -47,13 +57,16 @@ public sealed class EnviadorWhatsAppTwilio(HttpClient http, IOptions<OpcionesTwi
             ? _opciones.NumeroWhatsapp
             : "whatsapp:" + _opciones.NumeroWhatsapp;
         var variables = JsonSerializer.Serialize(new Dictionary<string, string> { ["1"] = mensaje.Titulo, ["2"] = mensaje.Mensaje });
-        using var cuerpo = new FormUrlEncodedContent(new Dictionary<string, string>
+        var campos = new Dictionary<string, string>
         {
             ["To"] = "whatsapp:" + destino,
             ["From"] = remitente,
             ["ContentSid"] = _opciones.Plantillas[mensaje.Evento],
             ["ContentVariables"] = variables,
-        });
+        };
+        if (!string.IsNullOrWhiteSpace(_opciones.UrlPublica))
+            campos["StatusCallback"] = _opciones.UrlPublica.TrimEnd('/') + OpcionesTwilio.RutaEstado;
+        using var cuerpo = new FormUrlEncodedContent(campos);
         using var solicitud = new HttpRequestMessage(HttpMethod.Post,
             new Uri($"https://api.twilio.com/2010-04-01/Accounts/{_opciones.AccountSid}/Messages.json"))
         {
@@ -93,17 +106,6 @@ public sealed class EnviadorWhatsAppTwilio(HttpClient http, IOptions<OpcionesTwi
         }
     }
 
-    /// <summary>
-    /// Formato internacional E.164. Un celular colombiano de 10 dígitos (3xx…) recibe el +57; un número
-    /// que ya trae el indicativo se deja.
-    /// </summary>
-    public static string? NumeroWhatsapp(string? numero)
-    {
-        if (string.IsNullOrWhiteSpace(numero)) return null;
-        var digitos = new string([.. numero.Where(char.IsAsciiDigit)]);
-        if (numero.TrimStart().StartsWith('+')) return digitos.Length is >= 8 and <= 15 ? "+" + digitos : null;
-        if (digitos.Length == 10 && digitos[0] == '3') return "+57" + digitos;
-        if (digitos.Length == 12 && digitos.StartsWith("57", StringComparison.Ordinal)) return "+" + digitos;
-        return null;
-    }
+    /// <summary>Formato internacional E.164 (ver <see cref="Telefonos.E164"/>).</summary>
+    public static string? NumeroWhatsapp(string? numero) => Telefonos.E164(numero);
 }

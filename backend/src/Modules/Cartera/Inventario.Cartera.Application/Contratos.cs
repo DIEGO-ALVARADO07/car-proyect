@@ -12,12 +12,14 @@ public interface ICarteraDbContext
     DbSet<Credito> Creditos { get; }
     DbSet<Abono> Abonos { get; }
     DbSet<GestionCobro> Gestiones { get; }
+    DbSet<RecordatorioCobro> Recordatorios { get; }
 
     IQueryable<ClienteRef> Clientes { get; }
     IQueryable<VentaRef> Ventas { get; }
     IQueryable<UsuarioRef> Usuarios { get; }
     IQueryable<EmpresaRef> Empresas { get; }
     IQueryable<TasaUsuraRef> TasasUsura { get; }
+    IQueryable<FestivoRef> Festivos { get; }
 
     /// <summary>Bloquea la fila del crédito hasta el final de la transacción (abonos y anulación).</summary>
     Task BloquearCreditoAsync(Guid creditoId, CancellationToken ct);
