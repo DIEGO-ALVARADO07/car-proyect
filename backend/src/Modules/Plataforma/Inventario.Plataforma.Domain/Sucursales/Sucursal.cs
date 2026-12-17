@@ -21,19 +21,22 @@ public sealed class Sucursal : AggregateRoot, ITenantEntity, IAuditable
         string? direccion = null, string? ciudad = null, string? telefono = null)
     {
         if (tenantId == Guid.Empty) throw new DomainException("La sucursal debe pertenecer a una empresa.");
-        if (string.IsNullOrWhiteSpace(nombre)) throw new DomainException("El nombre de la sucursal es obligatorio.");
 
-        return new Sucursal
-        {
-            TenantId = tenantId,
-            Nombre = nombre.Trim(),
-            Direccion = direccion?.Trim(),
-            Ciudad = ciudad?.Trim(),
-            Telefono = telefono?.Trim(),
-            EsPrincipal = esPrincipal,
-            Activa = true,
-            CreadoEn = ahora,
-        };
+        var sucursal = new Sucursal { TenantId = tenantId, EsPrincipal = esPrincipal, Activa = true, CreadoEn = ahora };
+        sucursal.Actualizar(nombre, direccion, ciudad, telefono);
+        return sucursal;
+    }
+
+    public const int MaxNombre = 100;
+
+    /// <summary>RF-PLT-06: nombre, dirección, ciudad y teléfono.</summary>
+    public void Actualizar(string? nombre, string? direccion, string? ciudad, string? telefono)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) throw new DomainException("El nombre de la sucursal es obligatorio.");
+        Nombre = Texto.Obligatorio(nombre, MaxNombre, "El nombre de la sucursal");
+        Direccion = Texto.Opcional(direccion, 200, "La dirección");
+        Ciudad = Texto.Opcional(ciudad, 80, "La ciudad");
+        Telefono = Texto.Opcional(telefono, 20, "El teléfono");
     }
 
     /// <summary>La sucursal principal se crea con la empresa y no se puede desactivar.</summary>

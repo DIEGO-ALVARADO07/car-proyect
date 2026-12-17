@@ -135,6 +135,17 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddProblemDetails();
 
+// CORS: la aplicación web (Angular) vive en otro dominio. Solo esos orígenes pueden llamar a la API
+// desde el navegador. La sesión viaja en el encabezado Authorization (no en cookies).
+var origenesWeb = builder.Configuration.GetSection("Web:OrigenesPermitidos").Get<string[]>() ?? [];
+if (origenesWeb.Length == 0 && builder.Environment.IsDevelopment()) origenesWeb = ["http://localhost:4200"];
+builder.Services.AddCors(options => options.AddDefaultPolicy(politica => politica
+    .WithOrigins(origenesWeb)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .WithExposedHeaders("Content-Disposition")
+    .SetPreflightMaxAge(TimeSpan.FromHours(1))));
+
 // Detrás de un proxy (Caddy, Nginx, el balanceador de la nube): la IP real del cliente y el esquema
 // llegan en X-Forwarded-For / X-Forwarded-Proto. Solo se confía en ellos si se activa, porque sin
 // proxy cualquiera podría falsear su IP y saltarse el límite de intentos de login.
@@ -167,6 +178,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

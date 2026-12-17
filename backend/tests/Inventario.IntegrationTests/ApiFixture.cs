@@ -40,6 +40,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public const string SuperAdminPassword = "SuperAdmin123";
     public const string TwilioAuthToken = "token-twilio-de-pruebas";
     public const string TwilioUrlPublica = "https://api.pruebas.test";
+    public const string OrigenWeb = "https://app.pruebas.test";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
     private WebApplicationFactory<Program>? _factory;
@@ -139,6 +140,7 @@ public sealed class ApiFixture : IAsyncLifetime
             // Firma de los webhooks de Twilio (los envíos reales los reemplaza EnviadoresFalsos).
             web.UseSetting("Twilio:AuthToken", TwilioAuthToken);
             web.UseSetting("Twilio:UrlPublica", TwilioUrlPublica);
+            web.UseSetting("Web:OrigenesPermitidos:0", OrigenWeb);
             web.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IEnviadorPush>();
@@ -272,7 +274,7 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     /// <summary>Crea una empresa nueva (con su Dueño) usando el Super Admin. Datos únicos por llamada.</summary>
-    public async Task<EmpresaPrueba> CrearEmpresaAsync(string nombre, CancellationToken ct, string? plantillaCodigo = null)
+    public async Task<EmpresaPrueba> CrearEmpresaAsync(string nombre, CancellationToken ct, string? plantillaCodigo = null, string? planCodigo = null)
     {
         var sa = await LoginAsync(SuperAdminEmail, SuperAdminPassword, ct);
         using var client = CrearCliente(sa.AccessToken);
@@ -287,6 +289,7 @@ public sealed class ApiFixture : IAsyncLifetime
             duenoEmail = email,
             duenoPassword = password,
             plantillaCodigo,
+            planCodigo,
         }, ct);
         response.EnsureSuccessStatusCode();
         var creada = (await response.Content.ReadFromJsonAsync<EmpresaCreadaDto>(ct))!;

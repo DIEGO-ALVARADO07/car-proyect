@@ -12,9 +12,6 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 |---|---|
 | **Interfaz web** (Angular 22 + Angular Material) | Hoy solo existe la API |
 | **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
-| Crear sucursales (RF-PLT-06) | Hoy cada empresa tiene solo su sucursal principal |
-| **CORS** para el dominio de la web | La web en otro dominio (por ejemplo, Cloudflare Pages) no podrá llamar a la API hasta configurarlo |
-| Suspender empresas (RF-PLT-03) | Para clientes que dejan de pagar |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
 | CI/CD (GitHub Actions) y registro centralizado (logs) | Hoy la imagen se construye a mano y los logs salen por la consola del contenedor |
 | Almacenamiento de archivos en la nube (Cloudflare R2) | Hoy las facturas PDF van a un disco/volumen del servidor |
@@ -131,6 +128,7 @@ Twilio__Plantillas__RECORDATORIO_PAGO_CLIENTE=HX...
 Email__SmtpUser=no-responder@gmail.com
 Email__SmtpPassword=<contraseña de aplicación>
 Web__UrlBase=https://app.midominio.com
+Web__OrigenesPermitidos__0=https://app.midominio.com
 
 # Push (Firebase): ruta del JSON de la cuenta de servicio dentro del contenedor
 Firebase__CuentaServicioRuta=/secretos/firebase.json
@@ -143,6 +141,7 @@ Firebase__CuentaServicioRuta=/secretos/firebase.json
 | `Proxy__ConfiarEncabezados` | `true` solo si hay un proxy delante (Caddy, Nginx, balanceador). Sin proxy, dejarlo en `false`: cualquiera podría falsear su IP |
 | `Twilio__*`, `Firebase__*` | Opcionales. Sin ellos, los WhatsApp y los push quedan "omitidos" y todo lo demás funciona |
 | `Email__*` | Con Gmail: `smtp.gmail.com:587` por defecto; cambiar `Email__SmtpHost`/`Email__SmtpPort` para otro proveedor |
+| `Web__OrigenesPermitidos__0` (`__1`, `__2`…) | Orígenes que pueden llamar a la API desde el navegador (CORS): el dominio de la aplicación web, con `https` y sin barra al final. Sin él, la web no puede usar la API |
 | `Web__UrlBase` | Dirección de la aplicación web; los enlaces de los correos llevan a sus pantallas `/activar-cuenta` y `/restablecer-contrasena` |
 | `Seguridad__LoginIntentosPorMinuto` | Opcional (10 por defecto) |
 | `Notificaciones__Trabajos__Activo` | `true` por defecto. Con varias instancias, se puede dejar encendido solo en una (ver la sección 5) |

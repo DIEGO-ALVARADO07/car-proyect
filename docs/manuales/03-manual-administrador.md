@@ -67,9 +67,16 @@ Valen para **todas** las empresas. Sin ellos algunas funciones no operan bien, a
 | Tope de WhatsApp | Al 80 % y al 100 % del tope mensual de una empresa, el Super Admin y el Dueño reciben un aviso en la campanita. Al llegar al tope el WhatsApp se detiene hasta el mes siguiente; la campanita y el push siguen |
 | Credenciales de Twilio y Firebase | Son del servidor (no de cada empresa): ver el manual de despliegue |
 
-### 2.5 Pendiente para el Super Admin
+### 2.5 Empresas: ver, suspender y reactivar
 
-- Suspender y reactivar una empresa (RF-PLT-03).
+| Tarea | Cómo |
+|---|---|
+| Ver las empresas con su plan, estado, usuarios y sucursales activas frente al tope | `GET /api/v1/admin/empresas?buscar=&estado=` (busca por nombre, sin importar tildes ni mayúsculas, o por NIT; estado `activo`, `suspendido` o `cancelado`) |
+| **Suspender** (por ejemplo, por falta de pago) | `POST /api/v1/admin/empresas/{id}/suspender`: nadie de la empresa puede entrar, se cierran sus sesiones (quien estaba usando el sistema lo pierde en máximo 15 minutos) y se detienen sus avisos programados. Los datos se conservan |
+| **Reactivar** | `POST /api/v1/admin/empresas/{id}/reactivar`: todo vuelve a funcionar |
+
+### 2.6 Pendiente para el Super Admin
+
 - Entrar a una empresa en modo soporte con auditoría (RF-PLT-04).
 - Ver por empresa usuarios, productos, ventas del mes y consumo de WhatsApp en un solo lugar (RF-PLT-13).
 - Cambiar el plan de una empresa.
@@ -114,7 +121,7 @@ Hay dos roles base. El Dueño tiene todos los permisos; el Vendedor solo los ope
 | Reenviar la invitación | `POST /api/v1/usuarios/{id}/invitacion` |
 | Fijar el **% máximo de descuento** de un vendedor | `PUT /api/v1/usuarios/{id}/descuento-maximo` |
 | Ver las sucursales | `GET /api/v1/sucursales` |
-| Crear sucursales (RF-PLT-06) | **Pendiente** |
+| Crear, editar, inactivar y reactivar sucursales | `POST` · `PUT /api/v1/sucursales[/{id}]` · `POST /api/v1/sucursales/{id}/inactivar` · `/activar` (permiso `sucursales.gestionar`). El plan limita las sucursales **activas** (Básico 1, Pro 3); el nombre no se repite; la principal no se inactiva |
 
 Cómo funciona:
 

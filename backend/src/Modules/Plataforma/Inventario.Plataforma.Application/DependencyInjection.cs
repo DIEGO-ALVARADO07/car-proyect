@@ -20,6 +20,11 @@ public static class DependencyInjection
         services.AddScoped<CrearSuperAdminInicialHandler>();
         services.AddScoped<CrearEmpresaHandler>();
         services.AddScoped<ListarSucursalesHandler>();
+        services.AddScoped<CrearSucursalHandler>();
+        services.AddScoped<ActualizarSucursalHandler>();
+        services.AddScoped<CambiarEstadoSucursalHandler>();
+        services.AddScoped<ListarEmpresasHandler>();
+        services.AddScoped<CambiarEstadoEmpresaHandler>();
         services.AddScoped<ObtenerConfiguracionEmpresaHandler>();
         services.AddScoped<CambiarConfiguracionEmpresaHandler>();
         services.AddScoped<ListarValoresUvtHandler>();

@@ -151,6 +151,7 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `Email:SmtpUser` / `Email:SmtpPassword` | Para correo | — | Cuenta SMTP (Gmail con contraseña de aplicación) (**secretos**) |
 | `Email:SmtpHost` / `Email:SmtpPort` | No | `smtp.gmail.com` / 587 | 587 = STARTTLS; 465 = SSL |
 | `Email:Remitente` / `Email:NombreRemitente` | No | la cuenta SMTP / `Inventario` | Remitente que ve el destinatario |
+| `Web:OrigenesPermitidos` | Producción | `http://localhost:4200` en desarrollo | Lista de orígenes con permiso CORS (la web en otro dominio) |
 | `Web:UrlBase` | Producción | `http://localhost:4200` | Aplicación web: los enlaces de invitación y recuperación llevan a `/activar-cuenta` y `/restablecer-contrasena` |
 | `Almacenamiento:Ruta` | Producción | `<ContentRoot>/almacen` | Carpeta de archivos subidos (volumen persistente) |
 | `Proxy:ConfiarEncabezados` | Detrás de proxy | `false` | Usa `X-Forwarded-For/Proto` para la IP real; activarlo **solo** si hay un proxy delante |

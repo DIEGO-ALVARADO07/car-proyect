@@ -631,3 +631,18 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "passwordActual": "ClaveDueno123", "passwordNueva": "ClaveDueno456" }
+
+### Empresas de la plataforma (Super Admin): buscar por nombre o NIT, estado
+GET {{Api}}/api/v1/admin/empresas?estado=activo
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Suspender una empresa (reactivar: /reactivar); reemplace el id
+POST {{Api}}/api/v1/admin/empresas/00000000-0000-0000-0000-000000000000/suspender
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Crear una sucursal (plan Pro: hasta 3 activas)
+POST {{Api}}/api/v1/sucursales
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Sede Norte", "direccion": "Calle 100 # 15-20", "ciudad": "Bogotá", "telefono": "6011234567" }
