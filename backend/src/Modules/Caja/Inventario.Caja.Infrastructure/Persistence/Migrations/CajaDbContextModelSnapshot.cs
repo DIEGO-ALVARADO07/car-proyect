@@ -442,6 +442,25 @@ namespace Inventario.Caja.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Caja.Domain.UsuarioSucursalRef", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.HasKey("UsuarioId", "SucursalId")
+                        .HasName("pk_usuario_sucursales");
+
+                    b.ToTable("usuario_sucursales", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Caja.Domain.CajaRegistradora", b =>
                 {
                     b.HasOne("Inventario.Caja.Domain.SucursalRef", null)

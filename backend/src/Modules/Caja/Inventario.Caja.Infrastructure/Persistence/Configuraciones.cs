@@ -104,6 +104,15 @@ internal sealed class UsuarioRefConfiguration : IEntityTypeConfiguration<Usuario
 }
 
 /// <summary>Tabla sucursales de Plataforma, leída aquí sin crearla ni migrarla.</summary>
+internal sealed class UsuarioSucursalRefConfiguration : IEntityTypeConfiguration<UsuarioSucursalRef>
+{
+    public void Configure(EntityTypeBuilder<UsuarioSucursalRef> builder)
+    {
+        builder.ToTable("usuario_sucursales", t => t.ExcludeFromMigrations());
+        builder.HasKey(s => new { s.UsuarioId, s.SucursalId });
+    }
+}
+
 internal sealed class SucursalRefConfiguration : IEntityTypeConfiguration<SucursalRef>
 {
     public void Configure(EntityTypeBuilder<SucursalRef> builder)

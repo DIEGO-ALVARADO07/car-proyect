@@ -233,3 +233,12 @@ public sealed class SucursalRef : ITenantEntity
 
     private SucursalRef() { }
 }
+
+/// <summary>Sucursal asignada a un usuario (tabla de Plataforma). Sin filas = puede trabajar en todas.</summary>
+public sealed class UsuarioSucursalRef
+{
+    public Guid UsuarioId { get; private set; }
+    public Guid SucursalId { get; private set; }
+
+    private UsuarioSucursalRef() { }
+}

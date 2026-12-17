@@ -52,6 +52,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `roles`, `permisos`, `rol_permisos`, `usuario_roles` | Autorización por permisos. Roles base (DUEÑO, VENDEDOR) con `tenant_id` nulo. |
 | `usuario_sucursales` | En qué sucursales opera cada usuario. |
 | `refresh_tokens` | Sesiones renovables y revocables. |
+| `tokens_cuenta` | Enlaces de un solo uso que llegan por correo: invitación (72 h, crear la contraseña) y recuperación (1 h). Solo se guarda el hash (D-17). |
 | `consecutivos` | Numeración legible por empresa y sucursal (V-000123, OC-000045), sin saltos: el número se toma dentro de la transacción del documento. |
 | `configuraciones_empresa` | Reglas que decide el Dueño (permitir stock negativo). Tabla aparte porque `tenants` solo la modifica el Super Admin. |
 | `valores_uvt` | UVT de cada año; marca las ventas de 5 UVT o más como "requiere factura electrónica". |

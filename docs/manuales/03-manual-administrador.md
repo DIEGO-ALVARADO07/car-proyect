@@ -40,7 +40,7 @@ No se crea desde la aplicación: al arrancar, la API lo crea con los secretos `S
 | `planCodigo` | No | `BASICO` (por defecto) o `PRO` |
 | `plantillaCodigo` | No | `REPUESTOS_AUTO` (atributos de repuestos y compatibilidad vehicular) o `GENERICO` |
 | `nombreSucursal` | No | Por defecto, "Principal" |
-| `duenoNombre`, `duenoEmail`, `duenoPassword` | Sí | Entregar la contraseña al Dueño por un canal seguro y pedirle que la cambie cuando exista esa opción |
+| `duenoNombre`, `duenoEmail`, `duenoPassword` | Sí | Entregar la contraseña al Dueño por un canal seguro y pedirle que la cambie al entrar (`POST /api/v1/auth/cambiar-password`) |
 
 Planes actuales:
 
@@ -104,15 +104,29 @@ Hay dos roles base. El Dueño tiene todos los permisos; el Vendedor solo los ope
 
 ### 3.2 Usuarios
 
-| Tarea | Estado |
+| Tarea | Cómo |
 |---|---|
+| Ver los usuarios con su estado, rol y sucursales | `GET /api/v1/usuarios` · `GET /api/v1/usuarios/{id}` |
+| Roles disponibles y sus permisos | `GET /api/v1/roles` |
+| **Crear un usuario** | `POST /api/v1/usuarios` con nombre, correo, teléfono, `rol` (`DUENO` o `VENDEDOR`), `sucursales` (vacío = todas) y, si se quiere, `descuentoMaximoPct` |
+| Editar nombre, teléfono, rol y sucursales | `PUT /api/v1/usuarios/{id}` |
+| **Bloquear** / desbloquear | `POST /api/v1/usuarios/{id}/bloquear` · `/desbloquear` |
+| Reenviar la invitación | `POST /api/v1/usuarios/{id}/invitacion` |
 | Fijar el **% máximo de descuento** de un vendedor | `PUT /api/v1/usuarios/{id}/descuento-maximo` |
 | Ver las sucursales | `GET /api/v1/sucursales` |
-| Crear, editar, bloquear y desbloquear usuarios; asignar rol y sucursal (RF-PLT-05) | **Pendiente** |
-| Invitar por correo con enlace para crear la contraseña (RF-PLT-17) y recuperar la contraseña (RF-PLT-08) | **Pendiente** (necesita el correo de la plataforma, P-07) |
 | Crear sucursales (RF-PLT-06) | **Pendiente** |
 
-> Mientras se construye la gestión de usuarios, los vendedores los crea el equipo técnico directamente en la base de datos. Es la **prioridad siguiente** antes de salir a producción.
+Cómo funciona:
+
+1. Al crear el usuario queda **invitado** y le llega un correo con un enlace para crear su contraseña. El enlace sirve **una sola vez** y vence en **72 horas**; al usarlo queda con la sesión iniciada.
+2. Si el correo no está configurado o no salió, la respuesta trae `enlaceInvitacion`: entréguelo al usuario por un canal privado (por ejemplo, en persona o por WhatsApp directo). Reenviar la invitación genera un enlace nuevo y anula el anterior.
+3. **El correo es único en toda la plataforma**: no se puede usar uno que ya tenga otra cuenta, aunque sea de otra empresa.
+4. El plan limita los usuarios (Básico: 3, Pro: 10). Cuentan los invitados, activos y bloqueados.
+5. **Bloquear** quita el acceso de inmediato para iniciar sesión y renovar la sesión; si estaba usando el sistema, lo pierde en máximo 15 minutos.
+6. Nadie puede bloquearse ni cambiarse el rol a sí mismo, y la empresa conserva siempre **al menos un Dueño activo**.
+7. Con sucursales asignadas, el usuario solo abre caja en ellas.
+
+Contraseñas olvidadas: el propio usuario las recupera (ver el [manual de usuario](04-manual-usuario.md#2-iniciar-y-cerrar-sesión)). El Dueño no ve ni fija contraseñas de otros.
 
 ### 3.3 Reglas del negocio
 

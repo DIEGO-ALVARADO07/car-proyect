@@ -134,7 +134,7 @@ Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los
 | Autenticación | Verificación en dos pasos activa en la cuenta + **contraseña de aplicación** de 16 caracteres (Google ya no acepta la contraseña normal) |
 | Límite | ~500 destinatarios por día en cuentas personales (dato de fuentes secundarias); suficiente para invitaciones y recuperación de contraseña |
 | Secretos | `Email__SmtpUser` y `Email__SmtpPassword` en *user-secrets* (desarrollo) y variables de entorno (producción). **Nunca** en el repositorio ni en el chat |
-| Código | Interfaz `IEmailSender` + plantillas HTML (invitación, recuperar contraseña, bienvenida, verificación) |
+| Código | Interfaz `IEnviadorCorreo` (SharedKernel) implementada con **MailKit** (MIT); plantillas HTML y texto de invitación y recuperación de contraseña (D-17). Configuración: `Email:SmtpHost` (smtp.gmail.com), `Email:SmtpPort` (587), `Email:Remitente`, `Email:NombreRemitente`; enlaces hacia `Web:UrlBase` |
 | Futuro | Cuando exista la empresa y su dominio: proveedor transaccional (Resend, Amazon SES, etc.) con SPF/DKIM/DMARC, sin cambiar el resto del código |
 
 Correos del sistema: invitación de usuario (RF-PLT-17), recuperación de contraseña (RF-PLT-08), bienvenida de empresa nueva (RF-PLT-01) y, opcionalmente, copia del resumen periódico.

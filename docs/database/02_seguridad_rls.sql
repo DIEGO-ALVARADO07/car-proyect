@@ -136,5 +136,5 @@ REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
 -- valores_uvt y tasas_usura: el Super Admin las registra desde la API (INSERT/UPDATE), pero nunca
 -- se borran (son la historia de los topes legales que se aplicaron).
 
--- Nota: rol_permisos, usuario_roles, usuario_sucursales y refresh_tokens no
+-- Nota: rol_permisos, usuario_roles, usuario_sucursales, refresh_tokens y tokens_cuenta no
 -- tienen tenant_id; se acceden siempre a través de usuarios/roles (ya filtrados).

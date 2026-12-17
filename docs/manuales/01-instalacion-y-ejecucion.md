@@ -139,6 +139,8 @@ Secretos opcionales (sin ellos la API funciona; los avisos por push y WhatsApp q
 | `Twilio:AccountSid`, `Twilio:AuthToken`, `Twilio:NumeroWhatsapp` | WhatsApp |
 | `Twilio:Plantillas:<EVENTO>` | Content SID (HX…) aprobado de cada evento, por ejemplo `Twilio:Plantillas:PAGO_PROXIMO` |
 | `Twilio:UrlPublica` | URL pública de la API (estado de entrega y firma de los webhooks) |
+| `Email:SmtpUser`, `Email:SmtpPassword` | Correo del sistema (Gmail con contraseña de aplicación): invitaciones y recuperación de contraseña. Sin esto, al crear un usuario la API devuelve el enlace de invitación |
+| `Web:UrlBase` | Dirección de la aplicación web a la que llevan los enlaces de los correos (por defecto `http://localhost:4200`) |
 
 Para ver lo guardado:
 
@@ -191,6 +193,7 @@ El archivo [`backend/src/Api/Inventario.Api.http`](../../backend/src/Api/Inventa
 1. **Iniciar sesión** con el correo y la contraseña del Super Admin.
 2. **Crear empresa** (`POST /api/v1/admin/empresas`): crea la empresa, su sucursal principal y el usuario Dueño.
 3. **Iniciar sesión como Dueño** y usar el resto de ejemplos (productos, caja, ventas, cartera…).
+4. **Crear un vendedor** (`POST /api/v1/usuarios`). Queda invitado: con el correo configurado le llega el enlace; sin correo, la respuesta trae `enlaceInvitacion`. El `token` de ese enlace se usa en `POST /api/v1/auth/activar` con la contraseña nueva.
 
 Las peticiones llevan `Authorization: Bearer <accessToken>`. El token dura 15 minutos; se renueva con `POST /api/v1/auth/refresh`.
 
@@ -204,13 +207,13 @@ Necesitan Docker encendido: cada corrida levanta un PostgreSQL 18 temporal, apli
 dotnet test --solution Inventario.slnx
 ```
 
-Al final muestra `total`, `correcto` y `error` (hoy: 142 pruebas). Para correr una sola clase y ver el detalle de los errores:
+Al final muestra `total`, `correcto` y `error` (hoy: 147 pruebas). Para correr una sola clase y ver el detalle de los errores:
 
 ```powershell
 dotnet test --solution Inventario.slnx -- --filter-class "Inventario.IntegrationTests.CarteraTests" --output Detailed
 ```
 
-Las pruebas usan enviadores de push y WhatsApp falsos: nunca envían mensajes reales.
+Las pruebas usan enviadores de push, WhatsApp y correo falsos: nunca envían mensajes reales.
 
 ### Validar el modelo de datos documentado
 

@@ -36,10 +36,16 @@ public sealed class AbrirCajaHandler(ICajaDbContext db, ITenantContext tenant, I
             .Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
         if (abierta is { } abiertaId) return Result.Failure<SesionCajaDto>(CajaErrores.YaAbierta(abiertaId));
 
+        // RF-PLT-05: si el usuario tiene sucursales asignadas, solo abre caja en ellas (sin elegir: la
+        // principal si la tiene asignada, si no la primera de las suyas).
+        var asignadas = await db.SucursalesDeUsuario.Where(s => s.UsuarioId == usuarioId).Select(s => s.SucursalId).ToListAsync(ct);
         var sucursalId = await db.Sucursales
-            .Where(s => s.Activa && (command.SucursalId == null ? s.EsPrincipal : s.Id == command.SucursalId))
+            .Where(s => s.Activa && (command.SucursalId != null ? s.Id == command.SucursalId
+                : asignadas.Count == 0 ? s.EsPrincipal : asignadas.Contains(s.Id)))
+            .OrderByDescending(s => s.EsPrincipal).ThenBy(s => s.Nombre)
             .Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
         if (sucursalId is null) return Result.Failure<SesionCajaDto>(CajaErrores.SucursalNoEncontrada);
+        if (asignadas.Count > 0 && !asignadas.Contains(sucursalId.Value)) return Result.Failure<SesionCajaDto>(CajaErrores.SucursalNoAsignada);
 
         var ahora = clock.GetUtcNow();
         var caja = await db.Cajas.FirstOrDefaultAsync(c => c.SucursalId == sucursalId && c.UsuarioId == usuarioId, ct);

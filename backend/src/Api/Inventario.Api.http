@@ -586,3 +586,48 @@ Content-Type: application/json
 ### Recordatorios por WhatsApp de un crédito (reemplace el id)
 GET {{Api}}/api/v1/cartera/creditos/00000000-0000-0000-0000-000000000000/recordatorios
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Roles que el Dueño puede asignar
+GET {{Api}}/api/v1/roles
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Crear un vendedor (queda invitado; sin correo configurado, la respuesta trae enlaceInvitacion)
+# @name nuevoUsuario
+POST {{Api}}/api/v1/usuarios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Vendedor Uno", "email": "vendedor.uno@inventario.test", "telefono": "3001234567", "rol": "VENDEDOR", "sucursales": [], "descuentoMaximoPct": 5 }
+
+### Usuarios de la empresa
+GET {{Api}}/api/v1/usuarios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Activar la cuenta con el token del enlace (queda con la sesión iniciada)
+POST {{Api}}/api/v1/auth/activar
+Content-Type: application/json
+
+{ "token": "<token del enlace>", "password": "ClaveVendedor123" }
+
+### Bloquear un usuario (cierra sus sesiones); /desbloquear lo devuelve
+POST {{Api}}/api/v1/usuarios/{{nuevoUsuario.response.body.$.usuario.id}}/bloquear
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Olvidé mi contraseña (siempre responde 204)
+POST {{Api}}/api/v1/auth/recuperar
+Content-Type: application/json
+
+{ "email": "vendedor.uno@inventario.test" }
+
+### Restablecer con el token del correo
+POST {{Api}}/api/v1/auth/restablecer
+Content-Type: application/json
+
+{ "token": "<token del enlace>", "password": "ClaveNueva456" }
+
+### Cambiar mi contraseña
+POST {{Api}}/api/v1/auth/cambiar-password
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "passwordActual": "ClaveDueno123", "passwordNueva": "ClaveDueno456" }

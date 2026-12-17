@@ -734,6 +734,56 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.TokenCuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usado_en");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tokens_cuenta");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tokens_cuenta_token_hash");
+
+                    b.HasIndex("UsuarioId", "Tipo")
+                        .HasDatabaseName("ix_tokens_cuenta_usuario_id_tipo");
+
+                    b.ToTable("tokens_cuenta", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tokens_cuenta_tipo", "tipo IN ('invitacion','recuperacion')");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1313,6 +1363,16 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                     b.Navigation("Permisos");
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.TokenCuenta", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tokens_cuenta_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Usuario", b =>
                 {
                     b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
@@ -1351,7 +1411,39 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_usuario_roles_usuarios_usuario_id");
                         });
 
+                    b.OwnsMany("Inventario.Plataforma.Domain.Seguridad.UsuarioSucursal", "Sucursales", b1 =>
+                        {
+                            b1.Property<Guid>("UsuarioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("usuario_id");
+
+                            b1.Property<Guid>("SucursalId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("sucursal_id");
+
+                            b1.HasKey("UsuarioId", "SucursalId")
+                                .HasName("pk_usuario_sucursales");
+
+                            b1.HasIndex("SucursalId")
+                                .HasDatabaseName("ix_usuario_sucursales_sucursal_id");
+
+                            b1.ToTable("usuario_sucursales", (string)null);
+
+                            b1.HasOne("Inventario.Plataforma.Domain.Sucursales.Sucursal", null)
+                                .WithMany()
+                                .HasForeignKey("SucursalId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_usuario_sucursales_sucursales_sucursal_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UsuarioId")
+                                .HasConstraintName("fk_usuario_sucursales_usuarios_usuario_id");
+                        });
+
                     b.Navigation("Roles");
+
+                    b.Navigation("Sucursales");
                 });
 
             modelBuilder.Entity("Inventario.Plataforma.Domain.Sucursales.Sucursal", b =>

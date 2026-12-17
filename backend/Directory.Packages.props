@@ -33,5 +33,6 @@
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <!-- Leer el texto de las facturas PDF de los proveedores (licencia Apache 2.0, 100 % .NET) -->
     <PackageVersion Include="PdfPig" Version="0.1.16" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
   </ItemGroup>
 </Project>

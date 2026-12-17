@@ -145,6 +145,19 @@ CREATE TABLE usuario_sucursales (
     sucursal_id             uuid            NOT NULL REFERENCES sucursales(id),
     PRIMARY KEY (usuario_id, sucursal_id)
 );
+COMMENT ON TABLE usuario_sucursales IS 'Sucursales donde trabaja el usuario; sin filas = todas. La caja solo se abre en ellas.';
+
+CREATE TABLE tokens_cuenta (
+    id                      uuid            PRIMARY KEY,
+    usuario_id              uuid            NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    tipo                    varchar(20)     NOT NULL CHECK (tipo IN ('invitacion','recuperacion')),
+    token_hash              varchar(128)    NOT NULL UNIQUE,
+    expira_en               timestamptz     NOT NULL,
+    usado_en                timestamptz,
+    creado_en               timestamptz     NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE tokens_cuenta IS 'Enlaces de un solo uso que se envían por correo: invitación (72 h, crear la contraseña) y recuperación (1 h). Solo se guarda el hash SHA-256; uno nuevo del mismo tipo anula los anteriores.';
+CREATE INDEX ix_tokens_cuenta_usuario ON tokens_cuenta (usuario_id, tipo);
 
 CREATE TABLE refresh_tokens (
     id                      uuid            PRIMARY KEY,

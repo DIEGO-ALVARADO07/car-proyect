@@ -20,6 +20,7 @@ public interface IPlataformaDbContext
     DbSet<Rol> Roles { get; }
     DbSet<Permiso> Permisos { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<TokenCuenta> TokensCuenta { get; }
     DbSet<ValorUvt> ValoresUvt { get; }
     DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; }
     DbSet<TasaUsura> TasasUsura { get; }

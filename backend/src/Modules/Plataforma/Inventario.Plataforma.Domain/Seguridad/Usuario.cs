@@ -21,6 +21,7 @@ public sealed class Usuario : AggregateRoot, ITenantOptionalEntity, IAuditable
     public static readonly TimeSpan DuracionBloqueo = TimeSpan.FromMinutes(15);
 
     private readonly List<UsuarioRol> _roles = [];
+    private readonly List<UsuarioSucursal> _sucursales = [];
 
     public Guid? TenantId { get; private set; }
     public string Nombre { get; private set; } = null!;
@@ -37,6 +38,9 @@ public sealed class Usuario : AggregateRoot, ITenantOptionalEntity, IAuditable
     public DateTimeOffset? ActualizadoEn { get; private set; }
 
     public IReadOnlyCollection<UsuarioRol> Roles => _roles.AsReadOnly();
+
+    /// <summary>RF-PLT-05: sucursales donde puede trabajar. Vacío = todas las de la empresa.</summary>
+    public IReadOnlyCollection<UsuarioSucursal> Sucursales => _sucursales.AsReadOnly();
 
     private Usuario() { }
 
@@ -56,20 +60,103 @@ public sealed class Usuario : AggregateRoot, ITenantOptionalEntity, IAuditable
         return usuario;
     }
 
-    private static Usuario Nuevo(Guid? tenantId, string nombre, string email, string passwordHash, DateTimeOffset ahora)
+    /// <summary>
+    /// RF-PLT-05 y 17: usuario creado por el Dueño. Queda invitado (sin contraseña) hasta que abra el
+    /// enlace de un solo uso y la cree.
+    /// </summary>
+    public static Usuario CrearInvitado(Guid tenantId, string nombre, string email, string? telefono, Guid rolId, DateTimeOffset ahora)
+    {
+        if (tenantId == Guid.Empty) throw new DomainException("El usuario debe pertenecer a una empresa.");
+        var usuario = Nuevo(tenantId, nombre, email, null, ahora);
+        usuario.Telefono = Texto.Opcional(telefono, MaxTelefono, "El teléfono");
+        usuario.AsignarRol(rolId);
+        return usuario;
+    }
+
+    public const int MaxNombre = 120;
+    public const int MaxTelefono = 20;
+
+    private static Usuario Nuevo(Guid? tenantId, string nombre, string email, string? passwordHash, DateTimeOffset ahora)
     {
         if (string.IsNullOrWhiteSpace(nombre)) throw new DomainException("El nombre del usuario es obligatorio.");
-        if (string.IsNullOrWhiteSpace(passwordHash)) throw new DomainException("Falta la contraseña del usuario.");
+        if (passwordHash is not null && string.IsNullOrWhiteSpace(passwordHash)) throw new DomainException("Falta la contraseña del usuario.");
 
         return new Usuario
         {
             TenantId = tenantId,
-            Nombre = nombre.Trim(),
+            Nombre = Texto.Obligatorio(nombre, MaxNombre, "El nombre del usuario"),
             Email = NormalizarEmail(email),
             PasswordHash = passwordHash,
-            Estado = EstadoUsuario.Activo,
+            Estado = passwordHash is null ? EstadoUsuario.Invitado : EstadoUsuario.Activo,
             CreadoEn = ahora,
         };
+    }
+
+    public void ActualizarDatos(string nombre, string? telefono, DateTimeOffset ahora)
+    {
+        Nombre = Texto.Obligatorio(nombre, MaxNombre, "El nombre del usuario");
+        Telefono = Texto.Opcional(telefono, MaxTelefono, "El teléfono");
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>Un solo rol por usuario: reemplaza el que tenía.</summary>
+    public void CambiarRol(Guid rolId, DateTimeOffset ahora)
+    {
+        if (rolId == Guid.Empty) throw new DomainException("El rol no es válido.");
+        if (_roles.Count == 1 && _roles[0].RolId == rolId) return;
+        _roles.Clear();
+        _roles.Add(new UsuarioRol(rolId));
+        ActualizadoEn = ahora;
+    }
+
+    public bool TieneRol(Guid rolId) => _roles.Exists(r => r.RolId == rolId);
+
+    /// <summary>Vacío = puede trabajar en todas las sucursales.</summary>
+    public void AsignarSucursales(IEnumerable<Guid> sucursales, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(sucursales);
+        var nuevas = sucursales.Distinct().ToList();
+        if (nuevas.Contains(Guid.Empty)) throw new DomainException("La sucursal no es válida.");
+        if (nuevas.Count == _sucursales.Count && nuevas.All(id => _sucursales.Exists(s => s.SucursalId == id))) return;
+        _sucursales.Clear();
+        _sucursales.AddRange(nuevas.Select(id => new UsuarioSucursal(id)));
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>RF-PLT-05: el Dueño le quita el acceso (no inicia sesión ni renueva la sesión).</summary>
+    public void Bloquear(DateTimeOffset ahora)
+    {
+        if (EsSuperAdmin) throw new DomainException("El Super Admin no se bloquea desde una empresa.");
+        if (Estado == EstadoUsuario.Bloqueado) return;
+        Estado = EstadoUsuario.Bloqueado;
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>Vuelve a activo; si nunca creó su contraseña, a invitado.</summary>
+    public void Desbloquear(DateTimeOffset ahora)
+    {
+        if (Estado != EstadoUsuario.Bloqueado) return;
+        Estado = PasswordHash is null ? EstadoUsuario.Invitado : EstadoUsuario.Activo;
+        IntentosFallidos = 0;
+        BloqueadoHasta = null;
+        ActualizadoEn = ahora;
+    }
+
+    /// <summary>RF-PLT-17: el invitado crea su contraseña con el enlace.</summary>
+    public void Activar(string passwordHash, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoUsuario.Invitado) throw new DomainException("La cuenta ya fue activada.");
+        CambiarPasswordHash(passwordHash, ahora);
+        Estado = EstadoUsuario.Activo;
+    }
+
+    /// <summary>RF-PLT-08: contraseña nueva con el enlace de recuperación; también levanta el bloqueo por intentos.</summary>
+    public void RestablecerPassword(string passwordHash, DateTimeOffset ahora)
+    {
+        if (Estado != EstadoUsuario.Activo) throw new DomainException("La cuenta no está activa.");
+        CambiarPasswordHash(passwordHash, ahora);
+        IntentosFallidos = 0;
+        BloqueadoHasta = null;
     }
 
     public static string NormalizarEmail(string email)
@@ -134,4 +221,14 @@ public sealed class UsuarioRol : IAuditable
     private UsuarioRol() { }
 
     public UsuarioRol(Guid rolId) => RolId = rolId;
+}
+
+/// <summary>Sucursal donde puede trabajar un usuario (tabla usuario_sucursales).</summary>
+public sealed class UsuarioSucursal : IAuditable
+{
+    public Guid SucursalId { get; private set; }
+
+    private UsuarioSucursal() { }
+
+    public UsuarioSucursal(Guid sucursalId) => SucursalId = sucursalId;
 }

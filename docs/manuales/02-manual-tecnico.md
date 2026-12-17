@@ -43,7 +43,7 @@ backend/
 
 | Módulo | Responsabilidad | Tablas principales |
 |---|---|---|
-| Plataforma | Empresas (tenants), planes, plantillas de industria, sucursales, usuarios, roles y permisos, sesión, UVT, tasa de usura, festivos, configuración, auditoría | `tenants`, `usuarios`, `roles`, `permisos`, `refresh_tokens`, `festivos`, `auditoria`… |
+| Plataforma | Empresas (tenants), planes, plantillas de industria, sucursales, usuarios (invitación, bloqueo, recuperación de contraseña), roles y permisos, sesión, UVT, tasa de usura, festivos, configuración, auditoría | `tenants`, `usuarios`, `usuario_sucursales`, `roles`, `permisos`, `refresh_tokens`, `tokens_cuenta`, `festivos`, `auditoria`… |
 | Proveedores | Proveedores, alias y marcas que manejan | `proveedores`, `proveedor_marcas` |
 | Catálogo | Productos, categorías, marcas, atributos de la plantilla, compatibilidades, precios y su historial | `productos`, `categorias`, `marcas`, `historial_precios`… |
 | Existencias | Kardex inmutable y stock por sucursal | `movimientos_inventario`, `existencias` |
@@ -85,7 +85,9 @@ Piezas:
 - JWT HMAC-SHA256 de 15 minutos con claims `sub`, `tenant_id`, `role` y `permiso`. Token de renovación de 7 días, **rotativo**: reusar uno ya usado revoca todas las sesiones del usuario.
 - 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; login y renovación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`).
 - Los endpoints piden **permisos**, no roles: `.RequirePermiso(Permisos.X)`; el Super Admin usa `.RequireSuperAdmin()`. El catálogo de permisos está en `Plataforma.Domain/Seguridad/Permisos.cs` y los roles base son DUEÑO (todos) y VENDEDOR (`Permisos.DeVendedor`).
-- Contraseñas con `PasswordHasher` de ASP.NET Core Identity.
+- Contraseñas con `PasswordHasher` de ASP.NET Core Identity (mínimo 8 caracteres con letras y números).
+- Cuentas: el Dueño crea usuarios **invitados**; el enlace de invitación (72 h) y el de recuperación (1 h) son de un solo uso y solo se guarda su hash (`tokens_cuenta`, `EmisorTokensCuenta`). Bloquear, restablecer o cambiar la contraseña revoca los tokens de renovación. Ver D-17.
+- Correo: `IEnviadorCorreo` (SharedKernel) con MailKit (`EnviadorCorreoSmtp`). Nunca tumba la operación: devuelve `false` si no salió.
 
 ### Auditoría
 
@@ -145,7 +147,11 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `Jwt:Issuer` / `Jwt:Audience` | No | `inventario-api` / `inventario-app` | |
 | `Jwt:AccessTokenMinutes` / `Jwt:RefreshTokenDays` | No | 15 / 7 | |
 | `SuperAdmin:Email` / `SuperAdmin:Password` / `SuperAdmin:Nombre` | Primera vez | — | Crea el primer Super Admin al arrancar si no hay ninguno |
-| `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login y renovación |
+| `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login, renovación, activación y recuperación de contraseña |
+| `Email:SmtpUser` / `Email:SmtpPassword` | Para correo | — | Cuenta SMTP (Gmail con contraseña de aplicación) (**secretos**) |
+| `Email:SmtpHost` / `Email:SmtpPort` | No | `smtp.gmail.com` / 587 | 587 = STARTTLS; 465 = SSL |
+| `Email:Remitente` / `Email:NombreRemitente` | No | la cuenta SMTP / `Inventario` | Remitente que ve el destinatario |
+| `Web:UrlBase` | Producción | `http://localhost:4200` | Aplicación web: los enlaces de invitación y recuperación llevan a `/activar-cuenta` y `/restablecer-contrasena` |
 | `Almacenamiento:Ruta` | Producción | `<ContentRoot>/almacen` | Carpeta de archivos subidos (volumen persistente) |
 | `Proxy:ConfiarEncabezados` | Detrás de proxy | `false` | Usa `X-Forwarded-For/Proto` para la IP real; activarlo **solo** si hay un proxy delante |
 | `Notificaciones:Trabajos:Activo` | No | `true` | Enciende el despachador y las tareas programadas |
@@ -193,7 +199,7 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 
 - `ApiFixture` (compartido por todo el ensamblado) levanta PostgreSQL 18 con Testcontainers, aplica todas las migraciones como administrador, le da contraseña a `inventario_app` y arranca la API con `WebApplicationFactory`.
 - Los trabajos en segundo plano están apagados en pruebas; se ejecutan a mano con `DespachadorEnvios` y `PlanificadorTareas.EjecutarEmpresaAsync(tenantId, hoy, ct, ahora)` (con fecha y hora fijas).
-- `EnviadoresFalsos` reemplaza Firebase y Twilio: guarda lo "enviado"; un destino que empieza por `falla` simula un error temporal.
+- `EnviadoresFalsos` reemplaza Firebase y Twilio y `CorreosFalsos` el correo: guardan lo "enviado"; un destino que empieza por `falla` simula un error.
 - Cada prueba crea su propia empresa (`fixture.CrearEmpresaAsync`), así corren en paralelo sin chocar.
 
 ---

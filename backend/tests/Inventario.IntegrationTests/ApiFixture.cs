@@ -50,6 +50,9 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>Registra lo que la API habría enviado por push y WhatsApp.</summary>
     public EnviadoresFalsos Enviadores { get; } = new();
 
+    /// <summary>Registra los correos que la API habría enviado (invitaciones, recuperación).</summary>
+    public CorreosFalsos Correos { get; } = new();
+
     /// <summary>Servicios de la API (para despachar envíos y correr tareas programadas en las pruebas).</summary>
     public IServiceProvider Servicios => _factory!.Services;
 
@@ -142,6 +145,8 @@ public sealed class ApiFixture : IAsyncLifetime
                 services.RemoveAll<IEnviadorWhatsApp>();
                 services.AddSingleton<IEnviadorPush>(Enviadores);
                 services.AddSingleton<IEnviadorWhatsApp>(Enviadores);
+                services.RemoveAll<IEnviadorCorreo>();
+                services.AddSingleton<IEnviadorCorreo>(Correos);
             });
         });
         _ = _factory.Server; // arranca la API (crea el Super Admin inicial)

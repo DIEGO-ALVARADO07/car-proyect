@@ -91,6 +91,15 @@ erDiagram
         uuid usuario_id PK, FK
         uuid sucursal_id PK, FK
     }
+    tokens_cuenta {
+        uuid id PK
+        uuid usuario_id FK
+        varchar tipo
+        varchar token_hash UK
+        timestamptz expira_en
+        timestamptz usado_en
+        timestamptz creado_en
+    }
     refresh_tokens {
         uuid id PK
         uuid usuario_id FK
@@ -152,3 +161,4 @@ erDiagram
     sucursales |o--o{ consecutivos : "sucursal_id"
     tenants ||--o| configuraciones_empresa : "tenant_id"
     usuarios |o--o{ configuraciones_empresa : "actualizado_por"
+    usuarios ||--o{ tokens_cuenta : "usuario_id"

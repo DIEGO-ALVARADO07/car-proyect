@@ -12,6 +12,7 @@ flowchart LR
         usuario_roles["usuario_roles"]
         usuario_sucursales["usuario_sucursales"]
         refresh_tokens["refresh_tokens"]
+        tokens_cuenta["tokens_cuenta"]
         consecutivos["consecutivos"]
         configuraciones_empresa["configuraciones_empresa"]
         festivos["festivos"]
@@ -121,6 +122,7 @@ flowchart LR
     roles --> usuario_roles
     sucursales --> usuario_sucursales
     usuarios --> refresh_tokens
+    usuarios --> tokens_cuenta
     categorias --> productos
     marcas --> productos
     productos --> compatibilidades_producto

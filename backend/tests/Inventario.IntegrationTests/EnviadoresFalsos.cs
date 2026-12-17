@@ -29,3 +29,21 @@ public sealed class EnviadoresFalsos : IEnviadorPush, IEnviadorWhatsApp
         return ResultadoEnvio.Ok($"SM{Guid.NewGuid():N}", canal == "whatsapp" ? 0.01m : null);
     }
 }
+
+/// <summary>Correo de mentira: guarda lo enviado. Un destinatario que empieza por "falla" simula que el correo no salió.</summary>
+public sealed class CorreosFalsos : Inventario.SharedKernel.Application.IEnviadorCorreo
+{
+    public ConcurrentQueue<Inventario.SharedKernel.Application.CorreoSaliente> Enviados { get; } = new();
+
+    public bool Configurado => true;
+
+    public Task<bool> EnviarAsync(Inventario.SharedKernel.Application.CorreoSaliente correo, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(correo);
+        if (correo.Para.StartsWith("falla", StringComparison.Ordinal)) return Task.FromResult(false);
+        Enviados.Enqueue(correo);
+        return Task.FromResult(true);
+    }
+
+    public IReadOnlyList<Inventario.SharedKernel.Application.CorreoSaliente> A(string para) => Enviados.Where(c => c.Para == para).ToList();
+}

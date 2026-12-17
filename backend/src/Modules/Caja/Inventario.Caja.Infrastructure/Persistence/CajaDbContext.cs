@@ -23,6 +23,7 @@ public sealed class CajaDbContext(DbContextOptions<CajaDbContext> options, ITena
     public IQueryable<EmpresaRef> Empresas => Set<EmpresaRef>().AsNoTracking();
     public IQueryable<UsuarioRef> Usuarios => Set<UsuarioRef>().AsNoTracking();
     public IQueryable<SucursalRef> Sucursales => Set<SucursalRef>().AsNoTracking();
+    public IQueryable<UsuarioSucursalRef> SucursalesDeUsuario => Set<UsuarioSucursalRef>().AsNoTracking();
 
     public Task BloquearSesionAsync(Guid sesionId, CancellationToken ct) =>
         Database.ExecuteSqlAsync($"SELECT 1 FROM sesiones_caja WHERE id = {sesionId} FOR UPDATE", ct);

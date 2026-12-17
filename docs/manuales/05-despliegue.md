@@ -11,7 +11,8 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 | Pendiente | Por qué importa |
 |---|---|
 | **Interfaz web** (Angular 22 + Angular Material) | Hoy solo existe la API |
-| **Gestión de usuarios** del Dueño, invitación y recuperación de contraseña por correo (RF-PLT-05, 08, 17) y el correo de la plataforma (P-07) | Sin esto, los vendedores se crean a mano en la base de datos |
+| **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
+| Crear sucursales (RF-PLT-06) | Hoy cada empresa tiene solo su sucursal principal |
 | **CORS** para el dominio de la web | La web en otro dominio (por ejemplo, Cloudflare Pages) no podrá llamar a la API hasta configurarlo |
 | Suspender empresas (RF-PLT-03) | Para clientes que dejan de pagar |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
@@ -126,6 +127,11 @@ Twilio__Plantillas__DIA_SIN_GANANCIA=HX...
 Twilio__Plantillas__RESUMEN_PERIODICO=HX...
 Twilio__Plantillas__RECORDATORIO_PAGO_CLIENTE=HX...
 
+# Correo (invitaciones y recuperación de contraseña) y dirección de la web
+Email__SmtpUser=no-responder@gmail.com
+Email__SmtpPassword=<contraseña de aplicación>
+Web__UrlBase=https://app.midominio.com
+
 # Push (Firebase): ruta del JSON de la cuenta de servicio dentro del contenedor
 Firebase__CuentaServicioRuta=/secretos/firebase.json
 ```
@@ -136,6 +142,8 @@ Firebase__CuentaServicioRuta=/secretos/firebase.json
 | `SuperAdmin__*` | Solo para el primer arranque: crea el Super Admin si no hay ninguno. Después se pueden quitar |
 | `Proxy__ConfiarEncabezados` | `true` solo si hay un proxy delante (Caddy, Nginx, balanceador). Sin proxy, dejarlo en `false`: cualquiera podría falsear su IP |
 | `Twilio__*`, `Firebase__*` | Opcionales. Sin ellos, los WhatsApp y los push quedan "omitidos" y todo lo demás funciona |
+| `Email__*` | Con Gmail: `smtp.gmail.com:587` por defecto; cambiar `Email__SmtpHost`/`Email__SmtpPort` para otro proveedor |
+| `Web__UrlBase` | Dirección de la aplicación web; los enlaces de los correos llevan a sus pantallas `/activar-cuenta` y `/restablecer-contrasena` |
 | `Seguridad__LoginIntentosPorMinuto` | Opcional (10 por defecto) |
 | `Notificaciones__Trabajos__Activo` | `true` por defecto. Con varias instancias, se puede dejar encendido solo en una (ver la sección 5) |
 
@@ -262,6 +270,7 @@ Probar la restauración en un servidor aparte al menos una vez al mes.
 - [ ] Copias de seguridad diarias y una restauración probada.
 - [ ] El Super Admin con contraseña larga; los secretos `SuperAdmin__*` retirados después del primer arranque.
 - [ ] Twilio con la URL de mensajes entrantes y `Twilio__UrlPublica` correctos.
+- [ ] La cuenta de correo con verificación en dos pasos; `Web__UrlBase` con `https`.
 
 ---
 

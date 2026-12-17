@@ -22,6 +22,7 @@ public interface ICajaDbContext
 
     /// <summary>Sucursales de Plataforma, solo para leer.</summary>
     IQueryable<SucursalRef> Sucursales { get; }
+    IQueryable<UsuarioSucursalRef> SucursalesDeUsuario { get; }
 
     /// <summary>
     /// Bloquea la fila de la sesión hasta el final de la transacción: así una venta no entra en
@@ -133,6 +134,9 @@ public static class CajaErrores
 
     public static readonly AppError SucursalNoEncontrada =
         AppError.NotFound("sucursal.no_encontrada", "La sucursal no existe o está inactiva.");
+
+    public static readonly AppError SucursalNoAsignada =
+        AppError.Forbidden("caja.sucursal_no_asignada", "No tienes asignada esa sucursal. Pídele al Dueño que te la asigne.");
 
     public static readonly AppError CajaInactiva =
         AppError.Conflict("caja.inactiva", "Tu caja en esta sucursal está inactiva.");

@@ -29,9 +29,29 @@ Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Exp
 
 ## 2. Iniciar y cerrar sesión
 
+### Primera vez: crear la contraseña
+
+El Dueño crea su usuario y a usted le llega un correo "te invitó: crea tu contraseña".
+
+1. Abrir el enlace del correo (sirve una sola vez y vence en 72 horas).
+2. Escribir la contraseña: al menos 8 caracteres, con letras y números (`POST /api/v1/auth/activar`).
+3. Queda con la sesión iniciada. Si el enlace venció, pedirle al Dueño que reenvíe la invitación.
+
+### Entrar y salir
+
 1. Ingresar correo y contraseña (`POST /api/v1/auth/login`).
 2. La sesión se mantiene sola mientras se use (hasta 7 días). Al terminar, **cerrar sesión** (`POST /api/v1/auth/logout`), sobre todo en equipos compartidos.
 3. Tras 5 contraseñas erradas la cuenta se bloquea 15 minutos.
+
+### Olvidé mi contraseña
+
+1. Escribir el correo en "Olvidé mi contraseña" (`POST /api/v1/auth/recuperar`). Por seguridad, la respuesta es la misma aunque el correo no exista.
+2. Abrir el enlace del correo "Restablece tu contraseña" (vence en 1 hora y sirve una sola vez) y escribir la nueva (`POST /api/v1/auth/restablecer`).
+3. Se cierran todas las sesiones abiertas: volver a entrar con la contraseña nueva.
+
+### Cambiar la contraseña
+
+Con la sesión iniciada, escribir la actual y la nueva (`POST /api/v1/auth/cambiar-password`). Se cierran las sesiones: volver a entrar.
 
 ---
 

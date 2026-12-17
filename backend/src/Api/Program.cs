@@ -1,3 +1,5 @@
+using Inventario.Plataforma.Application.Usuarios;
+using Inventario.SharedKernel.Infrastructure.Correo;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -63,6 +65,13 @@ builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 // debe apuntar a un volumen persistente con copia de seguridad.
 builder.Services.AddSingleton<IAlmacenArchivos>(new AlmacenArchivosLocal(
     builder.Configuration["Almacenamiento:Ruta"] ?? Path.Combine(builder.Environment.ContentRootPath, "almacen")));
+
+// Correo del sistema (invitaciones y recuperación de contraseña). Sin credenciales SMTP no se envía
+// y la invitación devuelve el enlace para entregarlo por otro medio.
+builder.Services.AddSingleton(builder.Configuration.GetSection(OpcionesCorreo.Seccion).Get<OpcionesCorreo>() ?? new OpcionesCorreo());
+builder.Services.AddSingleton<IEnviadorCorreo, EnviadorCorreoSmtp>();
+// Dirección de la aplicación web: los enlaces de los correos llevan a sus pantallas.
+builder.Services.AddSingleton(new EnlacesCuenta(builder.Configuration["Web:UrlBase"] ?? "http://localhost:4200"));
 
 // ---------- Módulos ----------
 // Una conexión por petición compartida por todos los módulos (transacciones entre módulos).
@@ -165,6 +174,7 @@ app.UseRateLimiter();
 app.MapHealthChecks("/salud");
 app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
+app.MapUsuariosEndpoints();
 app.MapProveedoresEndpoints();
 app.MapCatalogoEndpoints();
 app.MapInventarioEndpoints();
