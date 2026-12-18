@@ -137,6 +137,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddProblemDetails();
+// Un cuerpo mal formado (JSON inválido, texto que no es UTF-8) es error del cliente: 400, no 500.
+builder.Services.Configure<ExceptionHandlerOptions>(options =>
+    options.StatusCodeSelector = ex => ex is BadHttpRequestException malo ? malo.StatusCode : StatusCodes.Status500InternalServerError);
 
 // CORS: la aplicación web (Angular) vive en otro dominio. Solo esos orígenes pueden llamar a la API
 // desde el navegador. La sesión viaja en el encabezado Authorization (no en cookies).

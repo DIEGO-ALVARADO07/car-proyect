@@ -2,14 +2,14 @@
 
 Aplicación multiempresa (multitenant) para controlar inventario, ventas de contado y a crédito, cartera, caja, proveedores, pedidos, calendario de pagos y notificaciones. Primer cliente: almacén de repuestos de carro (Colombia).
 
-> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes; Caja por vendedor con arqueo; Ventas de contado y a crédito con clientes, anulación y facturación manual; Cartera con aprobación del primer crédito, plan de cuotas con intereses y tope de usura, abonos y gestiones de cobro; Compras con faltantes, órdenes de compra y recepción de mercancía con revisión del precio; Gastos y Calendario de pagos con obligaciones recurrentes y pago que registra el gasto; Auditoría con bitácora en la misma transacción de cada cambio; panel de Finanzas con flujo de caja en Excel; lectura de la factura PDF digital del proveedor; Notificaciones en la campanita, push y WhatsApp con reglas, preferencias, horario de silencio y tope del plan; recordatorios de pago al cliente por WhatsApp con la Ley 2300 y festivos, y webhooks de Twilio; gestión de usuarios con invitación y recuperación de contraseña por correo. Sucursales y suspensión de empresas; exportaciones a Excel de cada listado; recargos por mora con condonación, agenda de cobro y comprobante del abono; conteo físico de inventario; devoluciones parciales o totales; reporte de inventario quieto. Siguen: el frontend, el texto de las plantillas de WhatsApp, y el OCR y el ajuste por proveedor de la factura PDF).
+> Nombre comercial pendiente. Estado: Fase 0 (base técnica) completa; **Fase 1 — MVP operativo** en construcción (listos: Proveedores; Catálogo con marcas por proveedor, atributos por industria, compatibilidades y búsqueda; Inventario con kardex, existencias por sucursal y ajustes; Importación desde Excel con vista previa y bandeja de pendientes; Caja por vendedor con arqueo; Ventas de contado y a crédito con clientes, anulación y facturación manual; Cartera con aprobación del primer crédito, plan de cuotas con intereses y tope de usura, abonos y gestiones de cobro; Compras con faltantes, órdenes de compra y recepción de mercancía con revisión del precio; Gastos y Calendario de pagos con obligaciones recurrentes y pago que registra el gasto; Auditoría con bitácora en la misma transacción de cada cambio; panel de Finanzas con flujo de caja en Excel; lectura de la factura PDF digital del proveedor; Notificaciones en la campanita, push y WhatsApp con reglas, preferencias, horario de silencio y tope del plan; recordatorios de pago al cliente por WhatsApp con la Ley 2300 y festivos, y webhooks de Twilio; gestión de usuarios con invitación y recuperación de contraseña por correo. Sucursales y suspensión de empresas; exportaciones a Excel de cada listado; recargos por mora con condonación, agenda de cobro y comprobante del abono; conteo físico de inventario; devoluciones parciales o totales; reporte de inventario quieto. Web: entrar, recuperar la contraseña, panel e inventario de productos. Siguen: las demás pantallas de la web, el texto de las plantillas de WhatsApp, y el OCR y el ajuste por proveedor de la factura PDF).
 
 ## Estructura del repositorio
 
 ```
 car-proyect/
 ├── backend/     API .NET 10 (monolito modular) — Inventario.slnx
-├── frontend/    Angular + Ionic/Capacitor (web y Android) ← más adelante
+├── frontend/    Web Angular 22 + Angular Material (Android con Capacitor, más adelante)
 ├── infra/       docker-compose de desarrollo, Dockerfile de la API y scripts
 └── docs/        Requisitos, arquitectura, modelo de datos, vigilancia tecnológica y manuales
 ```
@@ -32,7 +32,7 @@ La documentación completa está en [docs/README.md](docs/README.md).
 |---|---|---|
 | .NET SDK | 10 (LTS) | API |
 | Docker Desktop | reciente | PostgreSQL local |
-| Node.js | 24 LTS | Frontend (más adelante) |
+| Node.js | 24 LTS | Frontend |
 | Git | reciente | Control de versiones |
 
 ## Backend
@@ -203,6 +203,20 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET` · `PUT /api/v1/notificaciones/reglas` · `GET /envios` · `GET /whatsapp/uso` | Permiso `notificaciones.configurar` | Eventos activos, canales y parámetros de la empresa; registro de envíos; WhatsApp del mes contra el tope del plan |
 
 Ejemplos listos en `backend/src/Api/Inventario.Api.http`.
+
+### Web (frontend)
+
+Requiere Node.js 24 LTS y la API corriendo en `http://localhost:5089`.
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+La web queda en `http://localhost:4200`; `ng serve` reenvía `/api` a la API (`proxy.conf.json`), así que en desarrollo no hace falta CORS. Para producción: `npm run build` (sale en `frontend/dist/frontend/browser`); la dirección de la API va en `src/environments/environment.production.ts`. Ver el [manual de despliegue](docs/manuales/05-despliegue.md).
+
+Hoy tiene: entrar, recuperar y crear la contraseña con el enlace del correo, el marco con el menú según los permisos, el panel de inicio (finanzas) y la lista de productos.
 
 ### Pruebas automáticas
 

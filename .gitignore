@@ -49,3 +49,6 @@ desktop.ini
 # ---------- Datos locales ----------
 infra/data/
 *.log
+
+# ---------- Configuración local de Claude Code (rutas de este equipo) ----------
+.claude/launch.json

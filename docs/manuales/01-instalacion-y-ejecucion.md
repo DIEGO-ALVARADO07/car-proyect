@@ -2,7 +2,7 @@
 
 Este manual deja el proyecto corriendo en un computador de desarrollo: base de datos, API y pruebas automáticas. Para instalarlo en un servidor, ver el [manual de despliegue](05-despliegue.md).
 
-> **Estado del proyecto (diciembre de 2026):** el backend (API) está construido; la interfaz web (Angular 22 + Angular Material) todavía no existe. Por ahora la API se usa con el archivo de ejemplos `.http` o con cualquier cliente HTTP.
+> **Estado del proyecto (diciembre de 2026):** el backend (API) está construido y la web (Angular 22 + Angular Material) tiene sus primeras pantallas (sección 7). Lo que la web aún no tiene se usa con el archivo de ejemplos `.http`.
 
 ---
 
@@ -12,6 +12,7 @@ Este manual deja el proyecto corriendo en un computador de desarrollo: base de d
 |---|---|---|
 | Git | cualquiera reciente | Descargar el código |
 | .NET SDK | **10.0** | Compilar y correr la API y las pruebas |
+| Node.js | **24 LTS** | La web (Angular). En Windows, el instalador de nodejs.org; sin permisos de administrador sirve el .zip oficial descomprimido en una carpeta del usuario y agregado al PATH |
 | Docker Desktop | 4.x o superior | PostgreSQL 18 de desarrollo y las pruebas automáticas (Testcontainers) |
 | PowerShell | 5.1 (Windows) o 7+ | Los comandos de este manual y el script de validación |
 | Editor | Visual Studio 2026, Rider o VS Code con C# Dev Kit | Opcional; VS Code con la extensión *REST Client* ejecuta el archivo `.http` |
@@ -199,7 +200,31 @@ Las peticiones llevan `Authorization: Bearer <accessToken>`. El token dura 15 mi
 
 ---
 
-## 7. Pruebas automáticas
+## 7. Ejecutar la web
+
+Con la API corriendo (sección 6), en otra terminal:
+
+```powershell
+cd frontend
+```
+
+```powershell
+npm install
+```
+
+```powershell
+npm start
+```
+
+Abrir `http://localhost:4200` y entrar con un usuario (por ejemplo, el Dueño de la empresa creada en el primer uso). `ng serve` reenvía las llamadas `/api` a `http://localhost:5089` (`frontend/proxy.conf.json`), así que en desarrollo no hace falta CORS. Al guardar un archivo la página se recarga sola.
+
+Compilar para producción (revisa los tipos y los tamaños):
+
+```powershell
+npm run build
+```
+
+## 8. Pruebas automáticas
 
 Necesitan Docker encendido: cada corrida levanta un PostgreSQL 18 temporal, aplica todas las migraciones y arranca la API real conectada con el usuario sin privilegios.
 
@@ -227,7 +252,7 @@ Ejecuta `docs/database/01_schema.sql`, `02_seguridad_rls.sql` y `03_datos_inicia
 
 ---
 
-## 8. Problemas frecuentes
+## 9. Problemas frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
@@ -238,4 +263,6 @@ Ejecuta `docs/database/01_schema.sql`, `02_seguridad_rls.sql` y `03_datos_inicia
 | `Bind for 0.0.0.0:5432 failed: port is already allocated` | Hay otro PostgreSQL en el puerto. Cambiar `POSTGRES_PORT` en `infra/.env` y el puerto en las dos cadenas de conexión. |
 | Las pruebas fallan con `Docker is either not running…` | Encender Docker Desktop y esperar a que `docker info` responda. |
 | `429 Too Many Requests` al iniciar sesión | Más de 10 intentos por minuto desde la misma IP; esperar un minuto. Tras 5 contraseñas erradas la cuenta se bloquea 15 minutos. |
+| `npm` o `node` no se reconoce | Node.js no está instalado o la terminal se abrió antes de instalarlo: abrir una terminal nueva |
+| La web muestra "No hay conexión con el servidor" | La API no está corriendo en el puerto 5089 |
 | Empezar de cero con la base de datos | `docker compose -f infra/docker-compose.yml down -v` (**borra todos los datos**), luego encenderla y migrar otra vez. |

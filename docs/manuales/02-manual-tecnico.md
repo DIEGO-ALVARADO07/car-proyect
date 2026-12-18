@@ -208,7 +208,25 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 
 ---
 
-## 11. Documentación del repositorio
+## 11. Web (frontend)
+
+```
+frontend/src/
+├── environments/        # apiUrl de desarrollo (vacío: mismo origen con el proxy) y de producción
+└── app/
+    ├── core/            # api() y mensajes de error, modelos (tipos de la API), Sesion, interceptor, guardas, paginador en español
+    ├── layout/          # Estructura (barra, menú lateral según permisos) y la lista del menú (menu.ts)
+    └── paginas/         # Una carpeta por pantalla; cada una se carga solo cuando se abre
+```
+
+- Angular 22 sin zone.js: el estado de las pantallas va en **señales**; las consultas con `rxResource` (se recargan solas al cambiar un filtro).
+- **Sesión** (`core/sesion.ts`): token de acceso en memoria, el de renovación en `localStorage`; `provideAppInitializer` retoma la sesión al abrir. El **interceptor** agrega el token y renueva una sola vez ante un 401.
+- **Permisos**: `sesion.tiene('productos.ver')` decide qué se muestra y `conPermiso(...)` protege la ruta; la API siempre vuelve a validar.
+- **Errores**: `mensajeError(e)` muestra el `title` del ProblemDetails de la API; `codigoError(e)` da el código (`caja.sin_sesion`…).
+- **Estilo**: Angular Material 3 (tema en `styles.scss`), formularios `outline`, íconos Material Symbols, español es-CO y pesos con `currency: 'COP' : 'symbol-narrow' : '1.0-0'`.
+- Agregar una pantalla: componente en `paginas/`, ruta perezosa en `app.routes.ts` con su guarda y la opción en `layout/menu.ts` con su permiso.
+
+## 12. Documentación del repositorio
 
 | Archivo | Contenido |
 |---|---|

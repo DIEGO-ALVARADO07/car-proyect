@@ -10,7 +10,7 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 
 | Pendiente | Por qué importa |
 |---|---|
-| **Interfaz web** (Angular 22 + Angular Material) | Hoy solo existe la API |
+| **Pantallas de la web** | La web tiene entrar, panel y productos; el resto (ventas, caja, cartera…) se usa por ahora con la API |
 | **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
 | CI/CD (GitHub Actions) y registro centralizado (logs) | Hoy la imagen se construye a mano y los logs salen por la consola del contenedor |
@@ -202,6 +202,20 @@ docker logs --tail 50 inventario-api
 Al primer arranque el registro dice `Se creó el Super Admin inicial.`
 
 ---
+
+## 3.10 La web (Cloudflare Pages u otro sitio estático)
+
+1. En `frontend/src/environments/environment.production.ts`, poner la dirección pública de la API: `apiUrl: 'https://api.midominio.com'`.
+2. Compilar:
+
+   ```powershell
+   cd frontend
+   npm ci
+   npm run build
+   ```
+
+3. Publicar la carpeta `frontend/dist/frontend/browser`. En Cloudflare Pages: comando de compilación `npm run build`, directorio raíz `frontend`, carpeta de salida `dist/frontend/browser`. El archivo `_redirects` ya hace que rutas como `/productos` funcionen al recargar.
+4. En la API, permitir ese dominio: `Web__OrigenesPermitidos__0=https://app.midominio.com`, y `Web__UrlBase` con la misma dirección (para los enlaces de los correos).
 
 ## 4. Actualizar a una versión nueva
 
