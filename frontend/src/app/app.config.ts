@@ -9,6 +9,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatPaginatorIntl } from '@angular/material/paginator';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -26,6 +27,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([interceptorSesion])),
     // Retoma la sesión guardada antes de mostrar la primera pantalla.
     provideAppInitializer(() => inject(Sesion).iniciar()),
+    provideNativeDateAdapter(),
+    { provide: MAT_DATE_LOCALE, useValue: 'es-CO' },
     { provide: LOCALE_ID, useValue: 'es-CO' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'COP' },
     { provide: MatPaginatorIntl, useClass: PaginadorEnEspanol },

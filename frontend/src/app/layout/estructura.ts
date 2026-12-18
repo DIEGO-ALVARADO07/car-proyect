@@ -27,7 +27,7 @@ import { MENU } from './menu';
         <div class="marca">Inventario</div>
         <mat-nav-list>
           @for (opcion of opciones(); track opcion.ruta) {
-            <a mat-list-item [routerLink]="opcion.ruta" routerLinkActive="activa" (click)="movil() && menu.close()">
+            <a mat-list-item [routerLink]="opcion.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!opcion.exacto }" (click)="movil() && menu.close()">
               <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
               <span matListItemTitle>{{ opcion.texto }}</span>
             </a>

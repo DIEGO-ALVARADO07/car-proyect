@@ -5,9 +5,14 @@ export interface OpcionMenu {
   icono: string;
   /** null = todos los usuarios con sesión. */
   permiso: string | null;
+  /** Marcar activa solo en la ruta exacta (por ejemplo, /ventas y no /ventas/nueva). */
+  exacto?: boolean;
 }
 
 export const MENU: OpcionMenu[] = [
   { ruta: '/inicio', texto: 'Inicio', icono: 'home', permiso: null },
+  { ruta: '/ventas/nueva', texto: 'Nueva venta', icono: 'point_of_sale', permiso: 'ventas.registrar' },
+  { ruta: '/ventas', texto: 'Ventas', icono: 'receipt_long', permiso: 'ventas.registrar', exacto: true },
+  { ruta: '/caja', texto: 'Mi caja', icono: 'payments', permiso: 'caja.operar' },
   { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver' },
 ];

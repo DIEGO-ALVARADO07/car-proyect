@@ -9,8 +9,10 @@ export function api(ruta: string): string {
 
 /** Mensaje para el usuario a partir de un error de la API (ProblemDetails) o de red. */
 export function mensajeError(error: unknown): string {
+  error = original(error);
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) return 'No hay conexión con el servidor. Revise su internet e intente de nuevo.';
+    if (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504)
+      return 'No hay conexión con el servidor. Revise su internet e intente de nuevo.';
     const problema = error.error as Problema | null;
     if (problema?.title) return problema.title;
     if (error.status === 403) return 'No tiene permiso para hacer esto.';
@@ -22,5 +24,11 @@ export function mensajeError(error: unknown): string {
 
 /** Código del negocio del error (por ejemplo "caja.sin_sesion"), si la API lo envió. */
 export function codigoError(error: unknown): string | undefined {
+  error = original(error);
   return error instanceof HttpErrorResponse ? (error.error as Problema | null)?.code : undefined;
+}
+
+/** Los recursos (rxResource) envuelven el error HTTP en otro con `cause`. */
+function original(error: unknown): unknown {
+  return error instanceof Error && error.cause instanceof HttpErrorResponse ? error.cause : error;
 }

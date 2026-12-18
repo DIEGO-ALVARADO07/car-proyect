@@ -61,3 +61,13 @@ body {
 .numero,
 .mat-mdc-cell.numero,
 .mat-mdc-header-cell.numero { text-align: right; font-variant-numeric: tabular-nums; }
+
+.aviso-error .mat-mdc-snackbar-surface { background: var(--mat-sys-error-container) !important; }
+.aviso-error .mat-mdc-snack-bar-label { color: var(--mat-sys-on-error-container) !important; }
+.positivo { color: #1b7f3b; }
+.negativo { color: var(--mat-sys-error); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tarjetas .etiqueta { font: var(--mat-sys-label-large); color: var(--mat-sys-on-surface-variant); }
+.tarjetas .valor { font: var(--mat-sys-headline-small); margin-top: 4px; }
+.tabla-ancha { overflow: auto; }
+.tabla-ancha table { width: 100%; }

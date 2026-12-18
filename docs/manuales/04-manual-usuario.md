@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** la interfaz web (Angular 22 + Angular Material) todavía no existe. Las tareas ya funcionan en la API; entre paréntesis va la operación de la API correspondiente, útil para quien construya o pruebe la interfaz. Cuando existan las pantallas, este manual se actualizará con capturas, sin cambiar los pasos.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta** y **Ventas**. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -60,19 +60,19 @@ Con la sesión iniciada, escribir la actual y la nueva (`POST /api/v1/auth/cambi
 ### Abrir la caja (al empezar el día)
 
 1. Contar el efectivo con que se arranca (la base).
-2. Abrir caja con ese monto (`POST /api/v1/caja/sesiones`, `montoApertura`).
+2. En el menú, **Mi caja**: escribir la base inicial y pulsar **Abrir caja** (`POST /api/v1/caja/sesiones`, `montoApertura`).
 3. Sin caja abierta no se puede vender, recibir abonos ni pagar gastos en efectivo.
 
 ### Durante el día
 
-- **Retiro** (por ejemplo, llevar efectivo al banco) o **ingreso** de dinero que no es venta: con su motivo (`POST /api/v1/caja/sesiones/{id}/movimientos`). No se puede retirar más efectivo del que hay.
-- **Consultar la caja**: libro con cada movimiento, totales por método de pago y efectivo esperado (`GET /api/v1/caja/sesiones/actual`).
+- **Retiro** (por ejemplo, llevar efectivo al banco) u **Otro ingreso** de dinero que no es venta: botones de **Mi caja**, con el valor, el método y el motivo (`POST /api/v1/caja/sesiones/{id}/movimientos`). No se puede retirar más efectivo del que hay.
+- **Consultar la caja**: **Mi caja** muestra la base, el efectivo esperado, lo recibido por cada otro método y el libro con cada movimiento; los que restan salen en rojo (`GET /api/v1/caja/sesiones/actual`).
 
 ### Cerrar la caja (arqueo)
 
 1. Contar el efectivo de la caja.
-2. Registrar lo contado (`POST /api/v1/caja/sesiones/{id}/cerrar`, `efectivoContado`).
-3. El sistema calcula la diferencia contra lo esperado. **Si hay sobrante o faltante, hay que escribir la justificación**; al Dueño le llega un aviso.
+2. En **Mi caja**, **Cerrar caja** y escribir lo contado (`POST /api/v1/caja/sesiones/{id}/cerrar`, `efectivoContado`).
+3. La pantalla muestra al instante el faltante o el sobrante contra lo esperado. **Si hay diferencia, hay que escribir la justificación** (el botón no se activa sin ella); al Dueño le llega un aviso.
 
 ---
 
@@ -80,31 +80,39 @@ Con la sesión iniciada, escribir la actual y la nueva (`POST /api/v1/auth/cambi
 
 ### Vender de contado
 
-1. Buscar el producto por referencia, nombre, marca, vehículo o referencia del proveedor; la búsqueda tolera errores de escritura y tildes (`GET /api/v1/productos/buscar?q=`).
-2. Agregar las líneas con la cantidad; aplicar descuento si corresponde (el vendedor tiene un **% máximo** que fija el Dueño).
-3. Registrar los pagos: efectivo, transferencia, Nequi, Daviplata, tarjeta u otro. La suma debe dar el total exacto; se pueden combinar métodos.
+En el menú, **Nueva venta** (o el botón del mismo nombre en **Mi caja**). Si la caja no está abierta, la pantalla lo avisa con un enlace para abrirla.
+
+1. Escribir en el buscador la referencia, el nombre, la marca, el vehículo o la referencia del proveedor; la búsqueda tolera errores de escritura y tildes (`GET /api/v1/productos/buscar?q=`). Elegir el producto de la lista (Enter toma el primero). Si se elige otra vez, suma una unidad. Los productos sin precio o inactivos aparecen pero no se pueden elegir.
+2. En la tabla ajustar la **cantidad** y el **descuento** en pesos de cada línea; hay además un **descuento general**. El vendedor tiene un **% máximo** de descuento que fija el Dueño. Si se pide más de lo que hay en stock, sale un aviso amarillo.
+3. **Pago**: por defecto todo en efectivo. Con **Pagar con otro método** se agrega transferencia, Nequi, Daviplata, tarjeta u otro con su valor y referencia; el primer método toma automáticamente lo que falta para el total. En **Recibido en efectivo** se escribe lo que entrega el cliente y la pantalla muestra el **cambio**.
 4. El cliente es opcional en contado. Si la venta llega a **5 UVT** o más, queda marcada como "requiere factura electrónica".
-5. Confirmar (`POST /api/v1/ventas`). Se descuenta el stock, entra a la caja y se asigna el número consecutivo.
+5. **Registrar venta** (`POST /api/v1/ventas`). Se descuenta el stock, entra a la caja, se asigna el número consecutivo y se abre el detalle de la venta, que se puede **imprimir**.
 
 > Si el producto no tiene stock, la venta se rechaza (salvo que el Dueño permita vender sin stock).
 
 ### Vender a crédito
 
-1. Elegir o crear el **cliente** (documento, nombre, teléfono y WhatsApp). Debe **autorizar el tratamiento de sus datos** (Ley 1581); si acepta recordatorios por WhatsApp, marcar esa autorización.
-2. Indicar la cuota inicial (opcional, entra a la caja), el número de cuotas, la frecuencia y la fecha del primer vencimiento. Para ver el plan antes de vender: simulación (`POST /api/v1/cartera/simulacion`).
-3. Confirmar (`POST /api/v1/ventas` con `tipo = credito`).
+En **Nueva venta**, agregar los productos y elegir **Crédito** arriba del resumen.
+
+1. Buscar el **cliente** por nombre o documento, o crearlo con el botón de persona nueva (documento, nombre, teléfono y WhatsApp). Debe **autorizar el tratamiento de sus datos** (Ley 1581); si acepta recordatorios por WhatsApp, marcar esa autorización.
+2. Indicar la cuota inicial (opcional, entra a la caja), el número de cuotas, la frecuencia y la fecha del primer vencimiento. Debajo aparece solo el **plan de cuotas** con el interés y el total a pagar (`POST /api/v1/cartera/simulacion`).
+3. **Registrar venta** (`POST /api/v1/ventas` con `tipo = credito`).
 4. Si es el **primer crédito** del cliente y el Dueño exige aprobación, queda una **solicitud** pendiente: al Dueño le llega el aviso y al vendedor la respuesta. Al aprobarla se registra la venta. El vendedor puede retirar su solicitud mientras esté pendiente.
 5. No se le da otro crédito a un cliente en mora ni por encima de su cupo (el Dueño sí puede).
 
 ### Anular una venta (Dueño)
 
-`POST /api/v1/ventas/{id}/anular` con el motivo. Devuelve el stock y registra la salida del dinero. Una venta a crédito solo se anula si no tiene abonos.
+En **Ventas** abrir la venta y pulsar **Anular**, con el motivo (`POST /api/v1/ventas/{id}/anular`). Devuelve el stock y registra la salida del dinero. Una venta a crédito solo se anula si no tiene abonos, y una con devoluciones ya no se anula.
+
+### Consultar las ventas
+
+**Ventas** lista las ventas con filtros por número, fechas, tipo, estado y factura (`GET /api/v1/ventas`). El vendedor ve las suyas; el Dueño, todas. Al pulsar una se abre su detalle: cliente, productos, pagos, totales (el margen solo con permiso de ver costos) y sus devoluciones.
 
 ### Devolución de productos (Dueño)
 
-Cuando el cliente devuelve una parte o todo (`POST /api/v1/ventas/{id}/devoluciones`):
+Cuando el cliente devuelve una parte o todo: en el detalle de la venta, **Devolución** (`POST /api/v1/ventas/{id}/devoluciones`):
 
-1. Elegir las líneas y las cantidades que devuelve, y escribir el motivo.
+1. Escribir la cantidad que devuelve de cada producto (no deja poner más de lo que queda por devolver) y el motivo; la pantalla muestra el valor aproximado.
 2. Indicar si el producto **vuelve al stock** (en buen estado) o no (dañado: no vuelve y su costo es pérdida).
 3. El dinero:
    - **Contado**: sale de su caja abierta (efectivo por defecto o el método que se elija; en efectivo, no más de lo que hay en la caja).
@@ -113,7 +121,7 @@ Cuando el cliente devuelve una parte o todo (`POST /api/v1/ventas/{id}/devolucio
 
 ### Factura manual (Dueño)
 
-Mientras no haya facturación electrónica integrada, la factura se emite por fuera y aquí se registra su número (`PUT /api/v1/ventas/{id}/facturacion`). El listado de ventas filtra las que faltan por facturar.
+Mientras no haya facturación electrónica integrada, la factura se emite por fuera y aquí se registra su número: en el detalle de la venta, **Registrar factura** (`PUT /api/v1/ventas/{id}/facturacion`). En **Ventas**, el filtro **Factura → Por facturar** muestra las que faltan.
 
 ---
 
