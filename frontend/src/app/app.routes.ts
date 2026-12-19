@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { conAlgunPermiso, conPermiso, conSesion, sinSesion } from './core/guardas';
+import { conAlgunPermiso, conPermiso, conSesion, conSuperAdmin, sinSesion } from './core/guardas';
 
 export const routes: Routes = [
   // Sin sesión: entrar y crear o recuperar la contraseña con el enlace del correo.
@@ -120,6 +120,25 @@ export const routes: Routes = [
         canActivate: [conPermiso('auditoria.ver')],
         loadComponent: () => import('./paginas/auditoria/auditoria').then(m => m.Auditoria),
         title: 'Auditoría',
+      },
+      {
+        path: 'admin/empresas',
+        canActivate: [conSuperAdmin],
+        loadComponent: () => import('./paginas/admin/empresas').then(m => m.Empresas),
+        title: 'Empresas',
+      },
+      {
+        path: 'admin/datos-legales',
+        canActivate: [conSuperAdmin],
+        loadComponent: () => import('./paginas/admin/datos-legales').then(m => m.DatosLegales),
+        title: 'Datos legales',
+      },
+      {
+        path: 'admin/auditoria',
+        canActivate: [conSuperAdmin],
+        loadComponent: () => import('./paginas/auditoria/auditoria').then(m => m.Auditoria),
+        data: { global: true },
+        title: 'Auditoría global',
       },
       { path: 'mi-cuenta', loadComponent: () => import('./paginas/cuenta/mi-cuenta').then(m => m.MiCuenta), title: 'Mi cuenta' },
       {

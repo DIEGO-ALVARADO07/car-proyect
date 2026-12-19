@@ -9,6 +9,8 @@ export interface OpcionMenu {
   exacto?: boolean;
   /** Sección del menú; sin grupo va arriba. */
   grupo?: string;
+  /** Solo para el Super Admin (la plataforma), sin importar los permisos de empresa. */
+  superAdmin?: boolean;
 }
 
 export const MENU: OpcionMenu[] = [
@@ -29,4 +31,7 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/calendario', texto: 'Calendario', icono: 'calendar_month', permiso: 'calendario.ver', grupo: 'Dinero' },
   { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar', grupo: 'Administración' },
   { ruta: '/auditoria', texto: 'Auditoría', icono: 'history', permiso: 'auditoria.ver', grupo: 'Administración' },
+  { ruta: '/admin/empresas', texto: 'Empresas', icono: 'domain', permiso: null, grupo: 'Plataforma', superAdmin: true },
+  { ruta: '/admin/datos-legales', texto: 'Datos legales', icono: 'gavel', permiso: null, grupo: 'Plataforma', superAdmin: true },
+  { ruta: '/admin/auditoria', texto: 'Auditoría global', icono: 'manage_search', permiso: null, grupo: 'Plataforma', superAdmin: true },
 ];

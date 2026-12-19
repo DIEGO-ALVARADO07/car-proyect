@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,7 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, map, of, startWith } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
-import { Pagina, RegistroAuditoria, Usuario } from '../../core/modelos';
+import { EmpresaAdmin, Pagina, RegistroAuditoria, Usuario } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ENTIDADES_AUDITORIA, accionAuditoria, entidad } from '../../core/textos';
 
@@ -63,7 +63,7 @@ function texto(valor: unknown): string {
     MatPaginatorModule, MatProgressBarModule, MatSelectModule,
   ],
   template: `
-    <h1 class="titulo-pagina">Auditoría</h1>
+    <h1 class="titulo-pagina">{{ global() ? 'Auditoría de todas las empresas' : 'Auditoría' }}</h1>
     <p class="nota">Cada cambio queda registrado en el mismo momento en que se hace y no se puede modificar ni borrar.</p>
     <form class="fila-filtros" [formGroup]="filtros">
       <mat-form-field>
@@ -75,6 +75,15 @@ function texto(valor: unknown): string {
         <mat-datepicker-toggle matIconSuffix [for]="rango" />
         <mat-date-range-picker #rango />
       </mat-form-field>
+      @if (global()) {
+        <mat-form-field>
+          <mat-label>Empresa</mat-label>
+          <mat-select formControlName="tenantId">
+            <mat-option [value]="null">Todas</mat-option>
+            @for (e of empresas.value() ?? []; track e.id) { <mat-option [value]="e.id">{{ e.nombreComercial }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      }
       @if ((usuarios.value() ?? []).length) {
         <mat-form-field>
           <mat-label>Usuario</mat-label>
@@ -108,7 +117,8 @@ function texto(valor: unknown): string {
       <div class="registro">
         <button class="cabeza" type="button" (click)="alternar(r.id)" [attr.aria-expanded]="abierto() === r.id">
           <span class="fecha">{{ r.fecha | date: 'd MMM y, h:mm:ss a' }}</span>
-          <span class="quien">{{ r.usuarioNombre ?? 'Sistema' }} @if (r.impersonadoPor) { <small>(soporte)</small> }</span>
+          <span class="quien">{{ r.usuarioNombre ?? 'Sistema' }} @if (r.impersonadoPor) { <small>(soporte)</small> }
+            @if (global() && r.tenantId) { <br /><small>{{ nombreEmpresa(r.tenantId) }}</small> }</span>
           <span class="que"><strong>{{ accion(r.accion) }}</strong> {{ nombreEntidad(r.entidad).toLowerCase() }}</span>
           <mat-icon>{{ abierto() === r.id ? 'expand_less' : 'expand_more' }}</mat-icon>
         </button>
@@ -116,7 +126,7 @@ function texto(valor: unknown): string {
           <div class="detalle">
             <p>
               @if (r.ip) { Desde la IP {{ r.ip }}. }
-              @if (ruta(r); as destino) { <a [routerLink]="destino">Ver {{ nombreEntidad(r.entidad).toLowerCase() }}</a> }
+              @if (!global() && ruta(r); as destino) { <a [routerLink]="destino">Ver {{ nombreEntidad(r.entidad).toLowerCase() }}</a> }
             </p>
             @if (cambios(r); as cs) {
               @if (cs.length) {
@@ -155,6 +165,9 @@ function texto(valor: unknown): string {
   `,
 })
 export class Auditoria {
+  /** Desde la ruta del Super Admin: todas las empresas, con filtro por empresa. */
+  readonly global = input(false);
+
   private readonly http = inject(HttpClient);
   private readonly sesion = inject(Sesion);
   protected readonly error = mensajeError;
@@ -171,6 +184,7 @@ export class Auditoria {
     usuarioId: new FormControl<string | null>(null),
     entidad: new FormControl<string | null>(null),
     accion: new FormControl<string | null>(null),
+    tenantId: new FormControl<string | null>(null),
   });
   private readonly valores = toSignal(
     this.filtros.valueChanges.pipe(startWith(null), debounceTime(300), map(() => this.filtros.getRawValue())),
@@ -185,8 +199,13 @@ export class Auditoria {
         : of([] as Usuario[]),
   });
 
+  protected readonly empresas = rxResource({
+    params: () => this.global() || undefined,
+    stream: () => this.http.get<EmpresaAdmin[]>(api('/api/v1/admin/empresas')).pipe(catchError(() => of([] as EmpresaAdmin[]))),
+  });
+
   protected readonly registros = rxResource({
-    params: () => ({ ...this.valores(), pagina: this.pagina() }),
+    params: () => ({ ...this.valores(), pagina: this.pagina(), global: this.global() }),
     stream: ({ params: f }) => {
       let p = new HttpParams().set('pagina', f.pagina + 1).set('tamano', 30);
       if (f.desde) p = p.set('desde', new Date(f.desde.getFullYear(), f.desde.getMonth(), f.desde.getDate()).toISOString());
@@ -194,12 +213,17 @@ export class Auditoria {
       if (f.usuarioId) p = p.set('usuarioId', f.usuarioId);
       if (f.entidad) p = p.set('entidad', f.entidad);
       if (f.accion) p = p.set('accion', f.accion);
-      return this.http.get<Pagina<RegistroAuditoria>>(api('/api/v1/auditoria'), { params: p });
+      if (f.global && f.tenantId) p = p.set('tenantId', f.tenantId);
+      return this.http.get<Pagina<RegistroAuditoria>>(api(f.global ? '/api/v1/admin/auditoria' : '/api/v1/auditoria'), { params: p });
     },
   });
 
   constructor() {
     this.filtros.valueChanges.subscribe(() => this.pagina.set(0));
+  }
+
+  protected nombreEmpresa(id: string): string {
+    return this.empresas.value()?.find(e => e.id === id)?.nombreComercial ?? '';
   }
 
   protected alternar(id: string): void {

@@ -85,5 +85,7 @@ export class Estructura {
     inject(BreakpointObserver).observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(r => r.matches)),
     { initialValue: false },
   );
-  protected readonly opciones = computed(() => MENU.filter(o => o.permiso === null || this.sesion.tiene(o.permiso)));
+  protected readonly opciones = computed(() =>
+    MENU.filter(o => (o.superAdmin ? this.sesion.esSuperAdmin() : o.permiso === null || this.sesion.tiene(o.permiso))),
+  );
 }

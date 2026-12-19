@@ -23,3 +23,6 @@ export function conAlgunPermiso(...permisos: string[]): CanActivateFn {
     return permisos.some(p => sesion.tiene(p)) || inject(Router).createUrlTree(['/']);
   };
 }
+
+/** Pantallas de la plataforma: solo el Super Admin. */
+export const conSuperAdmin: CanActivateFn = () => inject(Sesion).esSuperAdmin() || inject(Router).createUrlTree(['/']);

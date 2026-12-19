@@ -54,6 +54,7 @@ const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
         </mat-card-content>
       </mat-card>
 
+      @if (sesion.usuario()?.tenantId) {
       <mat-card appearance="outlined">
         <mat-card-header><mat-card-title>Notificaciones</mat-card-title><mat-card-subtitle>La campanita siempre las muestra; aquí elige si además le llegan al celular.</mat-card-subtitle></mat-card-header>
         <mat-card-content>
@@ -85,6 +86,7 @@ const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
           }
         </mat-card-content>
       </mat-card>
+      }
     </div>
   `,
   styles: `
@@ -114,7 +116,9 @@ export class MiCuenta {
     repetir: ['', Validators.required],
   });
 
+  /** El Super Admin no es de una empresa: no tiene notificaciones. */
   protected readonly preferencias = rxResource({
+    params: () => (this.sesion.usuario()?.tenantId ? true : undefined),
     stream: () => this.http.get<PreferenciasNotificacion>(api('/api/v1/notificaciones/preferencias')),
   });
   protected readonly eventos = signal<PreferenciasNotificacion['eventos']>([]);

@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** todo lo de este manual se hace en la web. El menú lateral se agrupa por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración); **Mi cuenta** y **Ajustes del negocio** están en el menú de la cuenta, arriba a la derecha, junto a la **campanita**. Solo los vehículos compatibles de un producto se manejan todavía con la API. Entre paréntesis va la operación de la API correspondiente, útil para soporte o integraciones.
+> **Estado (diciembre de 2026):** todo lo de este manual se hace en la web. El menú lateral se agrupa por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración); **Mi cuenta** y **Ajustes del negocio** están en el menú de la cuenta, arriba a la derecha, junto a la **campanita**. Solo los vehículos compatibles de un producto se manejan todavía con la API. El Super Admin tiene su propia sección (Plataforma), descrita en el manual de administrador. Entre paréntesis va la operación de la API correspondiente, útil para soporte o integraciones.
 
 ---
 

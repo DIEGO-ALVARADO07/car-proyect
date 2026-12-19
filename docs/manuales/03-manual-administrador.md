@@ -31,6 +31,9 @@ No se crea desde la aplicación: al arrancar, la API lo crea con los secretos `S
 
 ### 2.2 Crear una empresa cliente
 
+En la web, con el Super Admin: menú **Plataforma → Empresas → Empresa nueva**. El formulario trae una contraseña inicial al azar para el Dueño (el dado genera otra); al crear, aparece el acceso (dirección, correo y contraseña) con el botón **Copiar**, para entregarlo por un canal privado. La contraseña no se vuelve a mostrar.
+
+
 `POST /api/v1/admin/empresas` crea en un solo paso la empresa, su sucursal principal y el usuario **Dueño**.
 
 | Dato | Obligatorio | Notas |
@@ -51,6 +54,9 @@ Planes actuales:
 
 ### 2.3 Datos legales que carga el Super Admin
 
+En la web: **Plataforma → Datos legales**, con las pestañas **Tasa de usura** (la vigente se resalta), **UVT** (con el tope de factura electrónica de cada año) y **Festivos** (por año: ver los calculados, **Guardar los calculados**, quitar o agregar uno y **Guardar los cambios**).
+
+
 Valen para **todas** las empresas. Sin ellos algunas funciones no operan bien, así que se cargan con esta frecuencia:
 
 | Dato | Cuándo | Endpoint | Para qué |
@@ -61,6 +67,9 @@ Valen para **todas** las empresas. Sin ellos algunas funciones no operan bien, a
 
 ### 2.4 Soporte y vigilancia
 
+En la web: **Plataforma → Auditoría global**, la bitácora de todas las empresas con filtro por empresa, fechas, qué y acción.
+
+
 | Tarea | Cómo |
 |---|---|
 | Ver qué pasó en una empresa | `GET /api/v1/admin/auditoria?tenantId=<id>&desde=&hasta=&entidad=&accion=`: quién hizo qué, cuándo, desde qué IP y con qué valores antes y después |
@@ -68,6 +77,9 @@ Valen para **todas** las empresas. Sin ellos algunas funciones no operan bien, a
 | Credenciales de Twilio y Firebase | Son del servidor (no de cada empresa): ver el manual de despliegue |
 
 ### 2.5 Empresas: ver, suspender y reactivar
+
+En la web: **Plataforma → Empresas**, con búsqueda por nombre o NIT, filtro por estado, el plan y el uso (usuarios y sucursales frente al tope, en rojo si ya llegó) y los botones **Suspender** (pide confirmación) y **Reactivar**.
+
 
 | Tarea | Cómo |
 |---|---|

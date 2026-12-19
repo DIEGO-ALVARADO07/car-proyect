@@ -908,6 +908,7 @@ export interface UsoWhatsapp {
 export interface RegistroAuditoria {
   id: string;
   fecha: string;
+  tenantId: string | null;
   usuarioId: string | null;
   usuarioNombre: string | null;
   impersonadoPor: string | null;
@@ -917,4 +918,42 @@ export interface RegistroAuditoria {
   valoresAnteriores: Record<string, unknown> | null;
   valoresNuevos: Record<string, unknown> | null;
   ip: string | null;
+}
+
+// ---------- Super Admin ----------
+
+export interface EmpresaAdmin {
+  id: string;
+  nombreComercial: string;
+  nit: string | null;
+  plan: string;
+  estado: 'activo' | 'suspendido' | 'cancelado';
+  emailContacto: string | null;
+  telefonoContacto: string | null;
+  usuarios: number;
+  maxUsuarios: number | null;
+  sucursalesActivas: number;
+  maxSucursales: number | null;
+  creadoEn: string;
+}
+
+export interface ValorUvt {
+  anio: number;
+  valor: number;
+  topeFacturaElectronica: number;
+}
+
+export interface TasaUsura {
+  vigenciaDesde: string;
+  vigenciaHasta: string;
+  tasaEfectivaAnualPct: number;
+  tasaMensualEquivalentePct: number;
+  fuente: string | null;
+  actualizadoEn: string;
+}
+
+export interface FestivosAnio {
+  anio: number;
+  cargados: boolean;
+  festivos: { fecha: string; nombre: string }[];
 }
