@@ -137,6 +137,7 @@ Secretos opcionales (sin ellos la API funciona; los avisos por push y WhatsApp q
 |---|---|
 | `Almacenamiento:Ruta` | Carpeta de las facturas PDF que suben los usuarios (por defecto `src/Api/almacen`, ignorada por Git) |
 | `Firebase:CuentaServicioRuta` | JSON de la cuenta de servicio de Firebase (push) |
+| `Firebase:Web:ApiKey`, `:AuthDomain`, `:ProjectId`, `:MessagingSenderId`, `:AppId`, `:VapidKey` | Push en el navegador: la app web de Firebase y su clave Web Push (cómo obtenerlas en la sección 3.11 del [manual de despliegue](05-despliegue.md)). No son secretos, pero van con los demás para no tocar el repositorio |
 | `Twilio:AccountSid`, `Twilio:AuthToken`, `Twilio:NumeroWhatsapp` | WhatsApp |
 | `Twilio:Plantillas:<EVENTO>` | Content SID (HX…) aprobado de cada evento, por ejemplo `Twilio:Plantillas:PAGO_PROXIMO` |
 | `Twilio:UrlPublica` | URL pública de la API (estado de entrega y firma de los webhooks) |

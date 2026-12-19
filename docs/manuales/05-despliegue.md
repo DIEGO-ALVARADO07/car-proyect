@@ -10,7 +10,7 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 
 | Pendiente | Por qué importa |
 |---|---|
-| **Pantallas de la web** | La web cubre todas las tareas del Dueño, el vendedor y el Super Admin. Las notificaciones push en el navegador necesitan además la configuración web de Firebase (pendiente) |
+| **Pantallas de la web** | La web cubre todas las tareas del Dueño, el vendedor y el Super Admin. Los avisos push (celular y navegador) necesitan el proyecto de Firebase: ver la sección 3.11 |
 | **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
 | CI/CD (GitHub Actions) y registro centralizado (logs) | Hoy la imagen se construye a mano y los logs salen por la consola del contenedor |
@@ -130,8 +130,15 @@ Email__SmtpPassword=<contraseña de aplicación>
 Web__UrlBase=https://app.midominio.com
 Web__OrigenesPermitidos__0=https://app.midominio.com
 
-# Push (Firebase): ruta del JSON de la cuenta de servicio dentro del contenedor
+# Push (Firebase): ruta del JSON de la cuenta de servicio dentro del contenedor (secreto)
 Firebase__CuentaServicioRuta=/secretos/firebase.json
+# Push en el navegador: configuración de la app web de Firebase (pública, ver la sección 3.11)
+Firebase__Web__ApiKey=AIza...
+Firebase__Web__AuthDomain=mi-proyecto.firebaseapp.com
+Firebase__Web__ProjectId=mi-proyecto
+Firebase__Web__MessagingSenderId=123456789012
+Firebase__Web__AppId=1:123456789012:web:abc123
+Firebase__Web__VapidKey=B...
 ```
 
 | Variable | Notas |
@@ -139,7 +146,7 @@ Firebase__CuentaServicioRuta=/secretos/firebase.json
 | `Jwt__SigningKey` | Generar una nueva para producción; cambiarla cierra todas las sesiones |
 | `SuperAdmin__*` | Solo para el primer arranque: crea el Super Admin si no hay ninguno. Después se pueden quitar |
 | `Proxy__ConfiarEncabezados` | `true` solo si hay un proxy delante (Caddy, Nginx, balanceador). Sin proxy, dejarlo en `false`: cualquiera podría falsear su IP |
-| `Twilio__*`, `Firebase__*` | Opcionales. Sin ellos, los WhatsApp y los push quedan "omitidos" y todo lo demás funciona |
+| `Twilio__*`, `Firebase__*` | Opcionales. Sin ellos, los WhatsApp y los push quedan "omitidos" y todo lo demás funciona. Los `Firebase__Web__*` no son secretos (los recibe el navegador); sin ellos, o sin la cuenta de servicio, Mi cuenta no ofrece los avisos en el navegador |
 | `Email__*` | Con Gmail: `smtp.gmail.com:587` por defecto; cambiar `Email__SmtpHost`/`Email__SmtpPort` para otro proveedor |
 | `Web__OrigenesPermitidos__0` (`__1`, `__2`…) | Orígenes que pueden llamar a la API desde el navegador (CORS): el dominio de la aplicación web, con `https` y sin barra al final. Sin él, la web no puede usar la API |
 | `Web__UrlBase` | Dirección de la aplicación web; los enlaces de los correos llevan a sus pantallas `/activar-cuenta` y `/restablecer-contrasena` |
@@ -201,6 +208,29 @@ docker logs --tail 50 inventario-api
 ```
 
 Al primer arranque el registro dice `Se creó el Super Admin inicial.`
+
+### 3.11 Push en el navegador y el celular (Firebase)
+
+Una sola vez, en [console.firebase.google.com](https://console.firebase.google.com) con la cuenta de la plataforma:
+
+1. **Crear el proyecto** (Google Analytics no hace falta).
+2. **Agregar una app web** (ícono `</>`), con cualquier apodo y sin Hosting. Firebase muestra un `firebaseConfig`: sus valores `apiKey`, `authDomain`, `projectId`, `messagingSenderId` y `appId` van en `Firebase__Web__ApiKey`, `__AuthDomain`, `__ProjectId`, `__MessagingSenderId` y `__AppId`.
+3. **Clave Web Push**: *Configuración del proyecto → Cloud Messaging → Certificados push web → Generar par de claves*. La clave pública va en `Firebase__Web__VapidKey`.
+4. **Cuenta de servicio**: *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*. Ese JSON es **secreto**: va al servidor (`/secretos/firebase.json`, con `Firebase__CuentaServicioRuta`), nunca al repositorio ni a la web.
+5. Reiniciar la API. `GET /api/v1/notificaciones/push/configuracion` (con sesión) debe responder `"activo": true`.
+
+Requisitos y límites:
+
+- La web debe estar en **https** (en desarrollo, `localhost` también sirve). El archivo `sw-avisos.js` debe quedar en la raíz del sitio; la compilación ya lo deja ahí.
+- En **iPhone y iPad** (iOS 16.4 o posterior) el push solo funciona con la web agregada a la pantalla de inicio.
+- Cada usuario lo enciende en **Mi cuenta → Avisos en este navegador**; el navegador pide el permiso en ese momento.
+
+Comprobarlo:
+
+1. Con el Dueño, encender el interruptor en Mi cuenta y aceptar el permiso.
+2. Cerrar la pestaña y, con un vendedor (en otro navegador), registrar una venta.
+3. Al Dueño le debe llegar el aviso del sistema; al pulsarlo se abre la venta.
+4. En **Ajustes → Envíos** el envío push aparece como enviado; si dice fallido, el detalle muestra el error de Firebase.
 
 ---
 

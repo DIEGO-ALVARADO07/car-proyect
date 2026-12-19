@@ -10,6 +10,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { PushNavegador } from '../core/push';
 import { Sesion } from '../core/sesion';
 import { Campanita } from './campanita';
 import { MENU } from './menu';
@@ -57,7 +58,7 @@ import { MENU } from './menu';
             @if (sesion.tiene('empresa.configurar') || sesion.tiene('sucursales.gestionar') || sesion.tiene('cartera.politicas') || sesion.tiene('notificaciones.configurar')) {
               <a mat-menu-item routerLink="/ajustes"><mat-icon>settings</mat-icon>Ajustes del negocio</a>
             }
-            <button mat-menu-item (click)="sesion.salir()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
+            <button mat-menu-item (click)="salir()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
           </mat-menu>
         </mat-toolbar>
         <main class="contenido"><router-outlet /></main>
@@ -81,6 +82,7 @@ import { MENU } from './menu';
 })
 export class Estructura {
   protected readonly sesion = inject(Sesion);
+  private readonly push = inject(PushNavegador);
   protected readonly movil = toSignal(
     inject(BreakpointObserver).observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(r => r.matches)),
     { initialValue: false },
@@ -88,4 +90,14 @@ export class Estructura {
   protected readonly opciones = computed(() =>
     MENU.filter(o => (o.superAdmin ? this.sesion.esSuperAdmin() : o.permiso === null || this.sesion.tiene(o.permiso))),
   );
+
+  constructor() {
+    // RF-NOT-02: si este usuario tenía el push encendido aquí, el navegador se vuelve a registrar.
+    void this.push.alEntrar();
+  }
+
+  protected async salir(): Promise<void> {
+    await this.push.alSalir();
+    await this.sesion.salir();
+  }
 }

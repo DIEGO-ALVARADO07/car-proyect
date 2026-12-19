@@ -257,6 +257,7 @@ Cada listado se descarga en Excel con **los mismos filtros** que tenga puestos (
 
 | Tarea | Cómo |
 |---|---|
+| Recibirlas en el navegador | En **Mi cuenta → Notificaciones**, encender **Avisos en este navegador** y aceptar el permiso que pide el navegador. Llegan aunque la pestaña esté cerrada, según lo marcado en la columna **Push**; al pulsar una se abre lo que avisa. Al cerrar sesión dejan de llegar y al volver a entrar se reactivan solas. Si el interruptor está apagado y gris, el servidor no tiene configurado el push o el navegador lo bloqueó (se permite en el candado junto a la dirección) |
 | Ver todas | En la campanita, **Ver todas**: la lista completa con el filtro **Sin leer**, páginas y **Marcar todas como leídas** |
 | Ver la campanita | El ícono de campana arriba a la derecha muestra un punto rojo si hay sin leer (se revisa cada minuto); al abrirla se ven las últimas 15. Pulsar una la marca como leída y abre lo que avisa (la venta, el crédito, la solicitud, el producto…) (`GET /api/v1/notificaciones`, `/no-leidas`) |
 | Marcar como leída | Al pulsarla, o **Marcar todas como leídas** (`POST /{id}/leida`, `POST /leidas`) |

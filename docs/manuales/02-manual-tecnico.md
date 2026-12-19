@@ -162,6 +162,7 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `Notificaciones:Trabajos:Activo` | No | `true` | Enciende el despachador y las tareas programadas |
 | `Notificaciones:Trabajos:SegundosDespacho` / `MinutosTareas` | No | 20 / 30 | |
 | `Firebase:CuentaServicioRuta` o `Firebase:CuentaServicioJson` | Para push | — | Cuenta de servicio de Firebase (**secreto**) |
+| `Firebase:Web:ApiKey`, `AuthDomain`, `ProjectId`, `MessagingSenderId`, `AppId`, `VapidKey` | Para push en el navegador | — | App web de Firebase y clave Web Push (públicas). Las entrega `GET /api/v1/notificaciones/push/configuracion`, con `activo` solo si están completas y hay cuenta de servicio |
 | `Twilio:AccountSid` / `Twilio:AuthToken` / `Twilio:NumeroWhatsapp` | Para WhatsApp | — | **Secretos**; el número con `whatsapp:+57…` o `+57…` |
 | `Twilio:Plantillas:<EVENTO>` | Para WhatsApp | — | Content SID aprobado por evento: `PAGO_PROXIMO`, `PAGO_VENCIDO`, `DIA_SIN_GANANCIA`, `RESUMEN_PERIODICO`, `RECORDATORIO_PAGO_CLIENTE` |
 | `Twilio:UrlPublica` | Para webhooks | — | `https://api.ejemplo.com`; Twilio informa el estado ahí y con ella se valida la firma |
@@ -225,6 +226,7 @@ frontend/src/
 - **Permisos**: `sesion.tiene('productos.ver')` decide qué se muestra y `conPermiso(...)` protege la ruta; la API siempre vuelve a validar.
 - **Errores**: `mensajeError(e)` muestra el `title` del ProblemDetails de la API; `codigoError(e)` da el código (`caja.sin_sesion`…).
 - **Estilo**: Angular Material 3 (tema en `styles.scss`), formularios `outline`, íconos Material Symbols, español es-CO y pesos con `currency: 'COP' : 'symbol-narrow' : '1.0-0'`.
+- **Push en el navegador** (`core/push.ts`, `PushNavegador`): pide la configuración a la API, registra el service worker propio `public/sw-avisos.js` y obtiene el token con el SDK de Firebase (cargado con `import()` solo al usarlo); lo registra con `POST /notificaciones/dispositivos` (plataforma `web`). En `localStorage` (`inventario.push`) guarda el usuario y el token: al entrar se vuelve a registrar (el token puede cambiar), al cerrar sesión se da de baja pero se recuerda el usuario, y si entra otro usuario se borra el token del anterior. El service worker no usa Firebase: muestra el mensaje Web Push (o, con la aplicación al frente, solo avisa a la campanita con `postMessage`) y al pulsarlo pide a la pestaña abierta navegar sin recargar. Su tabla de rutas repite `rutaNotificacion()` de `layout/campanita.ts`: si cambia una, cambiar la otra.
 - Agregar una pantalla: componente en `paginas/`, ruta perezosa en `app.routes.ts` con su guarda y la opción en `layout/menu.ts` con su permiso.
 
 ## 12. Documentación del repositorio

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -10,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api } from '../core/api';
 import { Notificacion, Pagina } from '../core/modelos';
+import { PushNavegador } from '../core/push';
 
 /** Adónde lleva cada notificación según lo que la originó. */
 export function rutaNotificacion(n: Notificacion): unknown[] | null {
@@ -79,6 +80,11 @@ export class Campanita {
     void this.contar();
     const cada = setInterval(() => void this.contar(), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(cada));
+    // Un push que llega con la aplicación abierta (o una notificación abierta desde el sistema) actualiza el número.
+    const push = inject(PushNavegador);
+    effect(() => {
+      if (push.llegadas()) void this.contar();
+    });
   }
 
   private async contar(): Promise<void> {

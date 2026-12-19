@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,9 +14,19 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { PreferenciasNotificacion } from '../../core/modelos';
+import { EstadoPush, PushNavegador } from '../../core/push';
 import { Sesion } from '../../core/sesion';
 
 const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
+const TEXTO_PUSH: Record<EstadoPush, string> = {
+  revisando: 'Revisando…',
+  no_soportado: 'Este navegador no permite avisos push (en iPhone o iPad, instale primero la aplicación en la pantalla de inicio).',
+  sin_configurar: 'El servidor todavía no tiene configurados los avisos push; pídaselo al administrador de la plataforma.',
+  bloqueado: 'Los avisos están bloqueados para este sitio. Permítalos en el candado junto a la dirección y vuelva a cargar la página.',
+  inactivo: 'Al encenderlo, el navegador le pedirá permiso. Los avisos llegan aunque la pestaña esté cerrada, según lo que marque abajo en Push.',
+  activo: 'Los avisos le llegan a este navegador según lo que marque abajo en Push. Al cerrar sesión dejan de llegar.',
+};
 
 /** Mis datos, cambiar mi contraseña y cómo quiero recibir las notificaciones (RF-NOT-05). */
 @Component({
@@ -56,8 +66,14 @@ const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
       @if (sesion.usuario()?.tenantId) {
       <mat-card appearance="outlined">
-        <mat-card-header><mat-card-title>Notificaciones</mat-card-title><mat-card-subtitle>La campanita siempre las muestra; aquí elige si además le llegan al celular.</mat-card-subtitle></mat-card-header>
+        <mat-card-header><mat-card-title>Notificaciones</mat-card-title><mat-card-subtitle>La campanita siempre las muestra; aquí elige si además le llegan al celular o a este navegador.</mat-card-subtitle></mat-card-header>
         <mat-card-content>
+          <div class="push">
+            <mat-slide-toggle [checked]="push.estado() === 'activo'" [disabled]="!puedeCambiarPush() || cambiandoPush()" (change)="cambiarPush($event.checked)">
+              Avisos en este navegador
+            </mat-slide-toggle>
+            <p class="nota">{{ textoPush() }}</p>
+          </div>
           @if (preferencias.value(); as p) {
             <table class="tabla">
               <thead><tr><th>Aviso</th><th class="centro">Push</th><th class="centro">WhatsApp</th></tr></thead>
@@ -100,6 +116,7 @@ const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
     .centro { text-align: center !important; }
     .silencio { display: block; margin-bottom: 12px; }
     .fila { display: flex; gap: 12px; }
+    .push { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
   `,
 })
 export class MiCuenta {
@@ -107,6 +124,10 @@ export class MiCuenta {
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
   protected readonly sesion = inject(Sesion);
+  protected readonly push = inject(PushNavegador);
+  protected readonly cambiandoPush = signal(false);
+  protected readonly puedeCambiarPush = computed(() => ['inactivo', 'activo'].includes(this.push.estado()));
+  protected readonly textoPush = computed(() => TEXTO_PUSH[this.push.estado()]);
   protected readonly error = mensajeError;
   protected readonly ocupado = signal(false);
   protected readonly errorClave = signal<string | null>(null);
@@ -127,6 +148,7 @@ export class MiCuenta {
   protected readonly hasta = new FormControl('07:00', { nonNullable: true });
 
   constructor() {
+    if (this.sesion.usuario()?.tenantId) void this.push.revisar().catch(() => this.push.estado.set('sin_configurar'));
     effect(() => {
       const p = this.preferencias.value();
       if (!p) return;
@@ -137,6 +159,24 @@ export class MiCuenta {
         this.hasta.setValue(p.silencio.hasta.slice(0, 5));
       }
     });
+  }
+
+  /** RF-NOT-02: el navegador pide el permiso solo cuando el usuario lo enciende aquí. */
+  protected async cambiarPush(activar: boolean): Promise<void> {
+    this.cambiandoPush.set(true);
+    try {
+      if (activar) {
+        await this.push.activar();
+        if (this.push.estado() === 'activo') this.avisos.ok('Listo: los avisos le llegarán a este navegador.');
+      } else {
+        await this.push.desactivar();
+      }
+    } catch (e) {
+      await this.push.revisar().catch(() => undefined);
+      this.avisos.error(e);
+    } finally {
+      this.cambiandoPush.set(false);
+    }
   }
 
   protected marcar(i: number, campo: 'recibirPush' | 'recibirWhatsapp', valor: boolean): void {
