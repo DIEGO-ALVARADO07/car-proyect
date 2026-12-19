@@ -221,6 +221,18 @@ export const routes: Routes = [
         title: 'Mi caja',
       },
       {
+        path: 'caja/historial',
+        canActivate: [conPermiso('caja.operar')],
+        loadComponent: () => import('./paginas/caja/historial').then(m => m.HistorialCaja),
+        title: 'Historial de cajas',
+      },
+      {
+        path: 'caja/sesiones/:id',
+        canActivate: [conPermiso('caja.operar')],
+        loadComponent: () => import('./paginas/caja/historial').then(m => m.DetalleSesionCaja),
+        title: 'Caja',
+      },
+      {
         path: 'ventas',
         canActivate: [conPermiso('ventas.registrar')],
         loadComponent: () => import('./paginas/ventas/ventas').then(m => m.Ventas),

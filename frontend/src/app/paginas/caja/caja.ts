@@ -15,6 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { api, codigoError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { SesionCaja } from '../../core/modelos';
+import { Sesion } from '../../core/sesion';
 import { metodoPago, tipoMovimiento } from '../../core/textos';
 import { DialogoCierre, DialogoMovimiento, ResultadoCierre, ResultadoMovimiento } from './dialogos';
 
@@ -27,7 +28,10 @@ import { DialogoCierre, DialogoMovimiento, ResultadoCierre, ResultadoMovimiento 
     MatInputModule, MatTableModule, MatProgressBarModule,
   ],
   template: `
-    <h1 class="titulo-pagina">Mi caja</h1>
+    <div class="titulo">
+      <h1 class="titulo-pagina">Mi caja</h1>
+      <a mat-stroked-button routerLink="/caja/historial"><mat-icon>history</mat-icon> {{ supervisa ? 'Historial de cajas' : 'Mis cajas anteriores' }}</a>
+    </div>
     @if (cargando()) { <mat-progress-bar mode="indeterminate" /> }
 
     @if (cerrada(); as c) {
@@ -123,6 +127,7 @@ import { DialogoCierre, DialogoMovimiento, ResultadoCierre, ResultadoMovimiento 
   `,
   styles: `
     .abrir, .aviso { margin-bottom: 16px; }
+    .titulo { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
     .acciones .espacio { flex: 1; }
     .mat-column-hora, .mat-column-valor { white-space: nowrap; }
     .subtitulo { font: var(--mat-sys-title-medium); margin: 8px 0; }
@@ -133,6 +138,7 @@ export class Caja {
   private readonly http = inject(HttpClient);
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
+  protected readonly supervisa = inject(Sesion).tiene('caja.supervisar');
 
   protected readonly sesion = signal<SesionCaja | null>(null);
   protected readonly cerrada = signal<SesionCaja | null>(null);
