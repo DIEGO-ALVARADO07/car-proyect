@@ -150,6 +150,72 @@ export class DialogoGasto {
   }
 }
 
+/** RF-CAJ-06: categorías de gasto: renombrar y desactivar (las desactivadas ya no se ofrecen). */
+@Component({
+  selector: 'app-dialogo-categorias-gasto',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatTooltipModule],
+  template: `
+    <h2 mat-dialog-title>Categorías de gasto</h2>
+    <mat-dialog-content>
+      <button mat-stroked-button (click)="nueva()"><mat-icon>add</mat-icon> Categoría</button>
+      @for (c of categorias.value() ?? []; track c.id) {
+        <div class="fila" [class.inactiva]="!c.activa">
+          <span class="crece">{{ c.nombre }} @if (!c.activa) { <small>· desactivada</small> }</span>
+          <button mat-icon-button (click)="renombrar(c)" aria-label="Renombrar"><mat-icon>edit</mat-icon></button>
+          <button mat-icon-button (click)="cambiar(c, c.nombre, !c.activa)" [matTooltip]="c.activa ? 'Desactivar' : 'Activar'" [attr.aria-label]="c.activa ? 'Desactivar' : 'Activar'">
+            <mat-icon>{{ c.activa ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+        </div>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end"><button mat-flat-button mat-dialog-close>Listo</button></mat-dialog-actions>
+  `,
+  styles: `
+    .fila { display: flex; align-items: center; border-bottom: 1px solid var(--mat-sys-outline-variant); min-height: 44px; width: min(380px, 76vw); }
+    .fila.inactiva { opacity: 0.55; }
+    .crece { flex: 1; }
+    small { color: var(--mat-sys-on-surface-variant); }
+  `,
+})
+export class DialogoCategoriasGasto {
+  private readonly http = inject(HttpClient);
+  private readonly dialogo = inject(MatDialog);
+  private readonly avisos = inject(Avisos);
+  protected readonly categorias = rxResource({ stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')) });
+
+  private pedir(titulo: string): Promise<string | undefined> {
+    return firstValueFrom(
+      this.dialogo.open<DialogoTexto, DatosTexto, string>(DialogoTexto, { data: { titulo, mensaje: '', etiqueta: 'Nombre', boton: 'Guardar' } }).afterClosed(),
+    );
+  }
+
+  protected async nueva(): Promise<void> {
+    const nombre = await this.pedir('Categoría de gasto nueva');
+    if (!nombre) return;
+    try {
+      await firstValueFrom(this.http.post(api('/api/v1/gastos/categorias'), { nombre }));
+      this.categorias.reload();
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
+
+  protected async renombrar(c: CategoriaGasto): Promise<void> {
+    const nombre = await this.pedir(`Renombrar «${c.nombre}»`);
+    if (nombre) await this.cambiar(c, nombre, c.activa);
+  }
+
+  protected async cambiar(c: CategoriaGasto, nombre: string, activa: boolean): Promise<void> {
+    try {
+      await firstValueFrom(this.http.put(api(`/api/v1/gastos/categorias/${c.id}`), { nombre, activa }));
+      this.categorias.reload();
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
+}
+
 /** RF-CAJ-05, 06: gastos con filtros, su total y Excel. El vendedor ve los suyos; el Dueño, todos. */
 @Component({
   selector: 'app-gastos',
@@ -163,6 +229,9 @@ export class DialogoGasto {
       <h1 class="titulo-pagina">Gastos</h1>
       <div class="botones">
         <button mat-stroked-button (click)="excel()"><mat-icon>download</mat-icon> Excel</button>
+        @if (puedeConfigurar) {
+          <button mat-stroked-button (click)="categoriasGasto()"><mat-icon>category</mat-icon> Categorías</button>
+        }
         <button mat-flat-button (click)="nuevo()" [disabled]="!categorias.value()"><mat-icon>add</mat-icon> Registrar gasto</button>
       </div>
     </div>
@@ -236,6 +305,7 @@ export class Gastos {
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(Sesion);
+  protected readonly puedeConfigurar = this.sesion.tiene('empresa.configurar');
   protected readonly error = mensajeError;
   protected readonly metodo = metodoPago;
   protected readonly columnas = ['fecha', 'categoria', 'descripcion', 'metodo', 'quien', 'valor'];
@@ -289,6 +359,11 @@ export class Gastos {
     if (!ok) return;
     this.avisos.ok('Gasto registrado.');
     this.gastos.reload();
+    this.categorias.reload();
+  }
+
+  protected async categoriasGasto(): Promise<void> {
+    await firstValueFrom(this.dialogo.open(DialogoCategoriasGasto).afterClosed());
     this.categorias.reload();
   }
 

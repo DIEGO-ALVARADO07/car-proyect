@@ -1,7 +1,8 @@
 import { CurrencyPipe, DecimalPipe, PercentPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +11,8 @@ import { MatTableModule } from '@angular/material/table';
 import { api, mensajeError } from '../../core/api';
 import { PanelFinanzas, Periodo } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
+import { Avisos } from '../../core/avisos';
+import { descargar } from '../../core/descargas';
 
 interface Indicador {
   titulo: string;
@@ -23,7 +26,7 @@ interface Indicador {
 @Component({
   selector: 'app-inicio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DecimalPipe, PercentPipe, MatCardModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule, MatTableModule],
+  imports: [CurrencyPipe, DecimalPipe, PercentPipe, MatButtonModule, MatCardModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule, MatTableModule],
   template: `
     <h1 class="titulo-pagina">Hola, {{ sesion.usuario()?.nombre }}</h1>
 
@@ -34,6 +37,8 @@ interface Indicador {
           <mat-button-toggle value="semana">Esta semana</mat-button-toggle>
           <mat-button-toggle value="mes">Este mes</mat-button-toggle>
         </mat-button-toggle-group>
+        <span class="espacio"></span>
+        <button mat-stroked-button (click)="flujoCaja()"><mat-icon>download</mat-icon> Flujo de caja (Excel)</button>
       </div>
       @if (panel.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
       @if (panel.error(); as e) { <p class="error">{{ mensaje(e) }}</p> }
@@ -95,15 +100,26 @@ interface Indicador {
     .mal { color: var(--mat-sys-error); }
     .tabla table { width: 100%; }
     .error { color: var(--mat-sys-error); }
+    .espacio { flex: 1; }
   `,
 })
 export class Inicio {
   private readonly http = inject(HttpClient);
+  private readonly avisos = inject(Avisos);
   protected readonly sesion = inject(Sesion);
   protected readonly verFinanzas = this.sesion.tiene('finanzas.ver');
   protected readonly periodo = signal<Periodo>('dia');
   protected readonly columnas = ['producto', 'cantidad', 'total'];
   protected readonly mensaje = mensajeError;
+
+  /** RF-FIN-04: entradas y salidas del periodo elegido, día por día, en Excel. */
+  protected async flujoCaja(): Promise<void> {
+    try {
+      await descargar(this.http, '/api/v1/finanzas/flujo-caja/excel', new HttpParams().set('periodo', this.periodo()), 'flujo-de-caja.xlsx');
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
 
   protected readonly panel = rxResource({
     params: () => (this.verFinanzas ? this.periodo() : undefined),
