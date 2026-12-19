@@ -6,13 +6,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api } from '../core/api';
 import { Notificacion, Pagina } from '../core/modelos';
 
 /** Adónde lleva cada notificación según lo que la originó. */
-function ruta(n: Notificacion): unknown[] | null {
+export function rutaNotificacion(n: Notificacion): unknown[] | null {
   switch (n.entidadTipo) {
     case 'venta': return n.entidadId ? ['/ventas', n.entidadId] : ['/ventas'];
     case 'credito': return n.entidadId ? ['/cartera', n.entidadId] : ['/cartera'];
@@ -31,7 +31,7 @@ function ruta(n: Notificacion): unknown[] | null {
 @Component({
   selector: 'app-campanita',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule],
+  imports: [DatePipe, RouterLink, MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule],
   template: `
     <button mat-icon-button [matMenuTriggerFor]="menu" (menuOpened)="abrir()" aria-label="Notificaciones">
       <mat-icon [matBadge]="noLeidas() || null" matBadgeColor="warn" matBadgeSize="small" [matBadgeHidden]="!noLeidas()">notifications</mat-icon>
@@ -53,6 +53,8 @@ function ruta(n: Notificacion): unknown[] | null {
       } @empty {
         <div class="vacio">{{ cargando() ? 'Cargando…' : 'No tiene notificaciones.' }}</div>
       }
+      <mat-divider />
+      <button mat-menu-item routerLink="/notificaciones"><mat-icon>list</mat-icon> Ver todas</button>
     </mat-menu>
   `,
   styles: `
@@ -111,7 +113,7 @@ export class Campanita {
         // No impide abrir lo que avisa.
       }
     }
-    const destino = ruta(n);
+    const destino = rutaNotificacion(n);
     if (destino) await this.router.navigate(destino);
   }
 

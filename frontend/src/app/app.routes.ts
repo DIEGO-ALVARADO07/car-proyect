@@ -152,6 +152,7 @@ export const routes: Routes = [
         data: { global: true },
         title: 'Auditoría global',
       },
+      { path: 'notificaciones', loadComponent: () => import('./paginas/notificaciones/notificaciones').then(m => m.Notificaciones), title: 'Notificaciones' },
       { path: 'mi-cuenta', loadComponent: () => import('./paginas/cuenta/mi-cuenta').then(m => m.MiCuenta), title: 'Mi cuenta' },
       {
         path: 'usuarios',
