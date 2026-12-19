@@ -201,6 +201,24 @@ public sealed class CalendarioTests(ApiFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task Gastos_LasCategoriasComunesAparecenAunqueAntesSeHayaCreadoOtra()
+    {
+        // Una compra a crédito o el Dueño pueden crear una categoría antes de abrir Gastos por primera vez.
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        using var dueno = await ClienteDuenoAsync(empresa);
+        var creada = await dueno.PostAsJsonAsync("/api/v1/gastos/categorias", new { nombre = "Publicidad" }, Ct);
+        Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
+
+        var categorias = await CategoriasAsync(dueno);
+
+        Assert.Contains(categorias, c => c.Nombre == "Publicidad");
+        Assert.Contains(categorias, c => c.Nombre == "Arriendo");
+        Assert.Contains(categorias, c => c.Nombre == "Compras a proveedores");
+        // Una segunda consulta no las vuelve a crear.
+        Assert.Equal(categorias.Count, (await CategoriasAsync(dueno)).Count);
+    }
+
     // ---------- Ayudas ----------
 
     private static object Gasto(Guid categoriaGastoId, decimal valor, string metodoPago) =>

@@ -21,6 +21,7 @@ function ruta(n: Notificacion): unknown[] | null {
     case 'faltantes': return ['/compras/faltantes'];
     case 'sesion_caja': return ['/caja'];
     case 'finanzas': return ['/inicio'];
+    case 'obligacion': return ['/calendario'];
     default: return null;
   }
 }

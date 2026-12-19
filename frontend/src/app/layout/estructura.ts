@@ -27,7 +27,10 @@ import { MENU } from './menu';
       <mat-sidenav #menu [mode]="movil() ? 'over' : 'side'" [opened]="!movil()" class="menu">
         <div class="marca">Inventario</div>
         <mat-nav-list>
-          @for (opcion of opciones(); track opcion.ruta) {
+          @for (opcion of opciones(); track opcion.ruta; let i = $index) {
+            @if (opcion.grupo && opcion.grupo !== opciones()[i - 1]?.grupo) {
+              <div class="grupo">{{ opcion.grupo }}</div>
+            }
             <a mat-list-item [routerLink]="opcion.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!opcion.exacto }" (click)="movil() && menu.close()">
               <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
               <span matListItemTitle>{{ opcion.texto }}</span>
@@ -65,6 +68,8 @@ import { MENU } from './menu';
     .contenedor { height: 100vh; }
     .menu { width: 240px; }
     .marca { font: var(--mat-sys-title-large); padding: 20px 16px 12px; color: var(--mat-sys-primary); }
+    .grupo { font: var(--mat-sys-label-small); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mat-sys-on-surface-variant); padding: 12px 16px 2px; }
+    mat-nav-list a { height: 40px; }
     .activa { background: var(--mat-sys-secondary-container); }
     .barra { position: sticky; top: 0; z-index: 2; background: var(--mat-sys-surface-container); }
     .espacio { flex: 1; }

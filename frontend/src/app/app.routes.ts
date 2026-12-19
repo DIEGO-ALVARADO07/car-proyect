@@ -79,6 +79,24 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/proveedores/proveedores').then(m => m.Proveedores),
         title: 'Proveedores',
       },
+      {
+        path: 'gastos',
+        canActivate: [conPermiso('gastos.registrar')],
+        loadComponent: () => import('./paginas/gastos/gastos').then(m => m.Gastos),
+        title: 'Gastos',
+      },
+      {
+        path: 'calendario',
+        canActivate: [conPermiso('calendario.ver')],
+        loadComponent: () => import('./paginas/calendario/calendario').then(m => m.Calendario),
+        title: 'Calendario de pagos',
+      },
+      {
+        path: 'calendario/obligaciones',
+        canActivate: [conPermiso('calendario.ver')],
+        loadComponent: () => import('./paginas/calendario/obligaciones').then(m => m.Obligaciones),
+        title: 'Pagos del negocio',
+      },
       { path: 'mi-cuenta', loadComponent: () => import('./paginas/cuenta/mi-cuenta').then(m => m.MiCuenta), title: 'Mi cuenta' },
       {
         path: 'usuarios',

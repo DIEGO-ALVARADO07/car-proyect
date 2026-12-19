@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. Faltan en la web los gastos y el calendario de pagos, la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. En el menú, las opciones se agrupan por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración). También están **Gastos** y **Calendario**. Faltan en la web la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -211,10 +211,10 @@ En el menú, **Compras**, con tres pestañas:
 
 ## 8. Gastos y calendario de pagos
 
-- **Gasto**: categoría, valor y método (`POST /api/v1/gastos`). En efectivo sale de la caja abierta (no más de lo que hay).
-- **Obligaciones** (Dueño): pagos únicos o recurrentes del negocio (arriendo, servicios, nómina…) con su frecuencia y días de aviso (`/api/v1/calendario/obligaciones`). Las facturas de proveedores recibidas se agendan solas.
-- **Calendario**: vencimientos del mes con lo pendiente, vencido y pagado (`GET /api/v1/calendario?mes=`), y lo próximo a vencer (`/proximos`).
-- **Pagar** una ocurrencia registra el gasto; también se puede **ajustar** el monto o la fecha de una sola, u **omitirla**.
+- **Gastos** (menú): la lista del mes en curso con su total; se filtra por fechas y categoría y se descarga en **Excel**. **Registrar gasto**: categoría, descripción, valor, método y fecha (`POST /api/v1/gastos`). En efectivo, **Sale de mi caja abierta** viene marcado: sale de la caja (no más de lo que hay). El Dueño crea categorías nuevas con el **+**. El vendedor ve solo sus gastos.
+- **Pagos del negocio** (botón en Calendario, Dueño): pagos únicos o recurrentes (arriendo, servicios, nómina…) con categoría, monto, **Se paga** (una vez, cada semana, quince días, mes, dos o tres meses, año), primer vencimiento, fecha final opcional, proveedor, días de aviso y aviso por WhatsApp (`/api/v1/calendario/obligaciones`). Se pueden editar y desactivar (deja de generar vencimientos; lo pagado se conserva). Las facturas de proveedores recibidas a crédito aparecen solas.
+- **Calendario** (menú): **Próximos 30 días** (lo vencido y lo pendiente) o **Por mes** con flechas para cambiar de mes; arriba, lo vencido, lo por pagar y lo pagado; abajo, cada pago agrupado por día, con los vencidos en rojo (`GET /api/v1/calendario?mes=`, `/proximos`).
+- **Pagar** abre el valor, el método y la fecha del pago, y queda como gasto. En los tres puntos: **Cambiar monto o fecha** de ese vencimiento solamente, o **Esta vez no se paga** (queda omitido).
 - Avisos: pago próximo (N días antes) y pago vencido, en la campanita y, si se configuró, por WhatsApp.
 
 ---

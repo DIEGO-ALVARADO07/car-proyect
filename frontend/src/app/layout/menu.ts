@@ -7,20 +7,24 @@ export interface OpcionMenu {
   permiso: string | null;
   /** Marcar activa solo en la ruta exacta (por ejemplo, /ventas y no /ventas/nueva). */
   exacto?: boolean;
+  /** Sección del menú; sin grupo va arriba. */
+  grupo?: string;
 }
 
 export const MENU: OpcionMenu[] = [
   { ruta: '/inicio', texto: 'Inicio', icono: 'home', permiso: null },
-  { ruta: '/ventas/nueva', texto: 'Nueva venta', icono: 'point_of_sale', permiso: 'ventas.registrar' },
-  { ruta: '/ventas', texto: 'Ventas', icono: 'receipt_long', permiso: 'ventas.registrar', exacto: true },
-  { ruta: '/caja', texto: 'Mi caja', icono: 'payments', permiso: 'caja.operar' },
-  { ruta: '/clientes', texto: 'Clientes', icono: 'group', permiso: 'ventas.registrar' },
-  { ruta: '/cartera', texto: 'Cartera', icono: 'account_balance_wallet', permiso: 'cartera.ver' },
-  { ruta: '/solicitudes-credito', texto: 'Solicitudes de crédito', icono: 'approval', permiso: 'ventas.registrar' },
-  { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver' },
-  { ruta: '/inventario/conteos', texto: 'Conteos físicos', icono: 'fact_check', permiso: 'inventario.contar' },
-  { ruta: '/inventario/sin-movimiento', texto: 'Inventario quieto', icono: 'hourglass_bottom', permiso: 'reportes.ver' },
-  { ruta: '/compras', texto: 'Compras', icono: 'shopping_cart', permiso: 'compras.gestionar' },
-  { ruta: '/proveedores', texto: 'Proveedores', icono: 'local_shipping', permiso: 'proveedores.gestionar' },
-  { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar' },
+  { ruta: '/ventas/nueva', texto: 'Nueva venta', icono: 'point_of_sale', permiso: 'ventas.registrar', grupo: 'Ventas' },
+  { ruta: '/ventas', texto: 'Ventas', icono: 'receipt_long', permiso: 'ventas.registrar', exacto: true, grupo: 'Ventas' },
+  { ruta: '/caja', texto: 'Mi caja', icono: 'payments', permiso: 'caja.operar', grupo: 'Ventas' },
+  { ruta: '/clientes', texto: 'Clientes', icono: 'group', permiso: 'ventas.registrar', grupo: 'Ventas' },
+  { ruta: '/cartera', texto: 'Cartera', icono: 'account_balance_wallet', permiso: 'cartera.ver', grupo: 'Crédito' },
+  { ruta: '/solicitudes-credito', texto: 'Solicitudes', icono: 'approval', permiso: 'ventas.registrar', grupo: 'Crédito' },
+  { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver', grupo: 'Inventario' },
+  { ruta: '/inventario/conteos', texto: 'Conteos físicos', icono: 'fact_check', permiso: 'inventario.contar', grupo: 'Inventario' },
+  { ruta: '/inventario/sin-movimiento', texto: 'Inventario quieto', icono: 'hourglass_bottom', permiso: 'reportes.ver', grupo: 'Inventario' },
+  { ruta: '/compras', texto: 'Compras', icono: 'shopping_cart', permiso: 'compras.gestionar', grupo: 'Compras' },
+  { ruta: '/proveedores', texto: 'Proveedores', icono: 'local_shipping', permiso: 'proveedores.gestionar', grupo: 'Compras' },
+  { ruta: '/gastos', texto: 'Gastos', icono: 'receipt', permiso: 'gastos.registrar', grupo: 'Dinero' },
+  { ruta: '/calendario', texto: 'Calendario', icono: 'calendar_month', permiso: 'calendario.ver', grupo: 'Dinero' },
+  { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar', grupo: 'Administración' },
 ];

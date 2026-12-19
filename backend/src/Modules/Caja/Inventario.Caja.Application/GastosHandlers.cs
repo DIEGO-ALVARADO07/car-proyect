@@ -149,9 +149,14 @@ public sealed class ListarCategoriasGastoHandler(ICajaDbContext db, ITenantConte
     {
         if (tenant.TenantId is not { } tenantId) return Result.Failure<List<CategoriaGastoDto>>(CajaErrores.SinEmpresa);
 
-        if (!await db.CategoriasGasto.AnyAsync(ct))
+        // Las de uso común se crean la primera vez. No basta con "no hay ninguna": una compra a crédito o
+        // el Dueño pueden haber creado otra antes (por ejemplo "Compras a proveedores").
+        var existentes = await db.CategoriasGasto.Select(c => c.Nombre).ToListAsync(ct);
+        var comunes = CategoriaGasto.PorDefecto.Where(n => n != CategoriaGasto.ComprasProveedores).ToList();
+        if (!existentes.Any(comunes.Contains))
         {
-            foreach (var nombre in CategoriaGasto.PorDefecto) db.CategoriasGasto.Add(CategoriaGasto.Crear(tenantId, nombre));
+            foreach (var nombre in CategoriaGasto.PorDefecto.Where(n => !existentes.Contains(n)))
+                db.CategoriasGasto.Add(CategoriaGasto.Crear(tenantId, nombre));
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { /* Otra petición las creó al mismo tiempo: basta con leerlas. */ }
         }

@@ -10,7 +10,7 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 
 | Pendiente | Por qué importa |
 |---|---|
-| **Pantallas de la web** | La web tiene entrar, panel, productos e inventario, caja, ventas, clientes, cartera, compras y proveedores; el resto (importación desde Excel, gastos y calendario, reglas de notificación de la empresa, auditoría, Super Admin…) se usa por ahora con la API |
+| **Pantallas de la web** | La web tiene entrar, panel, productos e inventario, caja, ventas, clientes, cartera, compras y proveedores; el resto (importación desde Excel, reglas de notificación de la empresa, auditoría, Super Admin…) se usa por ahora con la API |
 | **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
 | CI/CD (GitHub Actions) y registro centralizado (logs) | Hoy la imagen se construye a mano y los logs salen por la consola del contenedor |

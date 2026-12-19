@@ -739,3 +739,80 @@ export interface PreferenciasNotificacion {
   eventos: { evento: string; nombre: string; recibirPush: boolean; recibirWhatsapp: boolean; admiteWhatsapp: boolean }[];
   silencio: { desde: string; hasta: string } | null;
 }
+
+// ---------- Gastos y calendario ----------
+
+export interface CategoriaGasto {
+  id: string;
+  nombre: string;
+  activa: boolean;
+}
+
+export interface Gasto {
+  id: string;
+  categoriaGastoId: string;
+  categoriaNombre: string;
+  sesionCajaId: string | null;
+  descripcion: string;
+  valor: number;
+  metodoPago: MetodoPago;
+  fecha: string;
+  registradoPorNombre: string;
+  estado: 'registrado' | 'anulado';
+  creadoEn: string;
+}
+
+export interface GastosPagina {
+  items: Gasto[];
+  numero: number;
+  tamano: number;
+  totalItems: number;
+  total: number;
+}
+
+export type FrecuenciaObligacion = 'semanal' | 'quincenal' | 'mensual' | 'bimestral' | 'trimestral' | 'anual';
+
+export interface Obligacion {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  categoriaGastoId: string;
+  categoriaNombre: string;
+  proveedorId: string | null;
+  proveedorNombre: string | null;
+  recepcionId: string | null;
+  montoEstimado: number;
+  tipo: 'unica' | 'recurrente';
+  frecuencia: FrecuenciaObligacion | null;
+  fechaInicio: string;
+  fechaFin: string | null;
+  diasAviso: number;
+  notificarWhatsapp: boolean;
+  activa: boolean;
+  proximoVencimiento: string | null;
+}
+
+export interface Ocurrencia {
+  obligacionId: string;
+  nombre: string;
+  categoriaNombre: string;
+  proveedorNombre: string | null;
+  fechaOriginal: string;
+  fechaVencimiento: string;
+  monto: number;
+  estado: 'pendiente' | 'pagado' | 'vencido' | 'omitido';
+  ajustada: boolean;
+  pagadoEn: string | null;
+  montoPagado: number | null;
+  gastoId: string | null;
+  diasParaVencer: number;
+}
+
+export interface Calendario {
+  desde: string;
+  hasta: string;
+  totalPendiente: number;
+  totalVencido: number;
+  totalPagado: number;
+  ocurrencias: Ocurrencia[];
+}

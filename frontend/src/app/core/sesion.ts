@@ -36,9 +36,9 @@ export class Sesion {
   /** Al abrir la aplicación: si hay sesión guardada, la retoma sin pedir la contraseña. */
   /** Retoma la sesión guardada. Si el servidor no responde (arrancando, sin red), reintenta un par de veces. */
   async iniciar(): Promise<void> {
-    for (let intento = 0; intento < 3 && localStorage.getItem(CLAVE_RENOVACION); intento++) {
+    for (let intento = 0; intento < 6 && localStorage.getItem(CLAVE_RENOVACION); intento++) {
       if (await this.renovar()) return;
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, 2000));
     }
   }
 

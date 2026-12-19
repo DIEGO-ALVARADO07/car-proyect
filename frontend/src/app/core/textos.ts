@@ -115,3 +115,19 @@ export const ESTADOS_RECEPCION: Record<string, string> = {
   confirmada: 'Confirmada',
   descartada: 'Descartada',
 };
+
+export const FRECUENCIAS_OBLIGACION: Record<string, string> = {
+  semanal: 'Cada semana',
+  quincenal: 'Cada quince días',
+  mensual: 'Cada mes',
+  bimestral: 'Cada dos meses',
+  trimestral: 'Cada tres meses',
+  anual: 'Cada año',
+};
+
+export const ESTADOS_OCURRENCIA: Record<string, string> = {
+  pendiente: 'Pendiente',
+  pagado: 'Pagado',
+  vencido: 'Vencido',
+  omitido: 'Omitido',
+};
