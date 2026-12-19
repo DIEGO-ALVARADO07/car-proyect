@@ -47,6 +47,15 @@ Content-Type: application/json
   "password": "CambiarClave123"
 }
 
+### Vendedor de prueba (solo desarrollo): el Dueño lo invita en la web (Usuarios) y crea la contraseña con el enlace
+POST {{Api}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "vendedor@ejemplo.test",
+  "password": "VendedorPrueba1"
+}
+
 ### Crear proveedor (código/alias opcional, único por empresa; se guarda en mayúsculas)
 # @name proveedor
 POST {{Api}}/api/v1/proveedores

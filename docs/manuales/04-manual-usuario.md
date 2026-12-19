@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras** y **Proveedores**. Faltan en la web la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. Faltan en la web los gastos y el calendario de pagos, la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -51,7 +51,7 @@ El Dueño crea su usuario y a usted le llega un correo "te invitó: crea tu cont
 
 ### Cambiar la contraseña
 
-Con la sesión iniciada, escribir la actual y la nueva (`POST /api/v1/auth/cambiar-password`). Se cierran las sesiones: volver a entrar.
+En el menú de la cuenta (arriba a la derecha) → **Mi cuenta** → **Cambiar la contraseña**: la actual, la nueva y repetirla (`POST /api/v1/auth/cambiar-password`). Se cierran las sesiones: volver a entrar con la nueva.
 
 ---
 
@@ -246,10 +246,10 @@ Cada listado se descarga en Excel con **los mismos filtros** que tenga puestos (
 
 | Tarea | Cómo |
 |---|---|
-| Ver la campanita | `GET /api/v1/notificaciones` (solo las no leídas con `soloNoLeidas=true`) y el contador (`/no-leidas`) |
-| Marcar como leída | Una (`POST /{id}/leida`) o todas (`POST /leidas`) |
+| Ver la campanita | El ícono de campana arriba a la derecha muestra un punto rojo si hay sin leer (se revisa cada minuto); al abrirla se ven las últimas 15. Pulsar una la marca como leída y abre lo que avisa (la venta, el crédito, la solicitud, el producto…) (`GET /api/v1/notificaciones`, `/no-leidas`) |
+| Marcar como leída | Al pulsarla, o **Marcar todas como leídas** (`POST /{id}/leida`, `POST /leidas`) |
 | Recibir push en el celular o el navegador | Al iniciar sesión la aplicación registra el dispositivo; al cerrar sesión lo da de baja |
-| Elegir qué recibir | Push y WhatsApp por evento, y un **horario de silencio** (por ejemplo, de 10 p. m. a 6 a. m.): lo que llegue en ese horario se envía al terminar (`PUT /api/v1/notificaciones/preferencias`) |
+| Elegir qué recibir | En **Mi cuenta → Notificaciones**: push y WhatsApp por evento, y **No molestar en un horario** (por ejemplo, de 10 p. m. a 6 a. m.): lo que llegue en ese horario se envía al terminar (`PUT /api/v1/notificaciones/preferencias`) |
 
 Quien hace un cambio no recibe aviso de su propio cambio.
 

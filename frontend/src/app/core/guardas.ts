@@ -15,3 +15,11 @@ export const sinSesion: CanActivateFn = () => !inject(Sesion).autenticado() || i
 export function conPermiso(permiso: string): CanActivateFn {
   return () => inject(Sesion).tiene(permiso) || inject(Router).createUrlTree(['/']);
 }
+
+/** Pantallas que sirven con cualquiera de varios permisos (por ejemplo, Ajustes del negocio). */
+export function conAlgunPermiso(...permisos: string[]): CanActivateFn {
+  return () => {
+    const sesion = inject(Sesion);
+    return permisos.some(p => sesion.tiene(p)) || inject(Router).createUrlTree(['/']);
+  };
+}

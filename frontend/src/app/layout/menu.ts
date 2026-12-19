@@ -22,4 +22,5 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/inventario/sin-movimiento', texto: 'Inventario quieto', icono: 'hourglass_bottom', permiso: 'reportes.ver' },
   { ruta: '/compras', texto: 'Compras', icono: 'shopping_cart', permiso: 'compras.gestionar' },
   { ruta: '/proveedores', texto: 'Proveedores', icono: 'local_shipping', permiso: 'proveedores.gestionar' },
+  { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar' },
 ];

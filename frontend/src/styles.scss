@@ -71,3 +71,7 @@ body {
 .tarjetas .valor { font: var(--mat-sys-headline-small); margin-top: 4px; }
 .tabla-ancha { overflow: auto; }
 .tabla-ancha table { width: 100%; }
+/* Panel de la campanita: el menú vive en el overlay, fuera del componente. */
+.mat-mdc-menu-panel.menu-notificaciones { max-width: min(400px, 92vw); width: min(400px, 92vw); }
+/* El contenido de las pestañas no debe desplazarse de lado por un borde o una sombra. */
+.mat-mdc-tab-body-content { overflow-x: hidden; }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { conPermiso, conSesion, sinSesion } from './core/guardas';
+import { conAlgunPermiso, conPermiso, conSesion, sinSesion } from './core/guardas';
 
 export const routes: Routes = [
   // Sin sesión: entrar y crear o recuperar la contraseña con el enlace del correo.
@@ -78,6 +78,19 @@ export const routes: Routes = [
         canActivate: [conPermiso('proveedores.gestionar')],
         loadComponent: () => import('./paginas/proveedores/proveedores').then(m => m.Proveedores),
         title: 'Proveedores',
+      },
+      { path: 'mi-cuenta', loadComponent: () => import('./paginas/cuenta/mi-cuenta').then(m => m.MiCuenta), title: 'Mi cuenta' },
+      {
+        path: 'usuarios',
+        canActivate: [conPermiso('usuarios.gestionar')],
+        loadComponent: () => import('./paginas/usuarios/usuarios').then(m => m.Usuarios),
+        title: 'Usuarios',
+      },
+      {
+        path: 'ajustes',
+        canActivate: [conAlgunPermiso('empresa.configurar', 'sucursales.gestionar', 'cartera.politicas')],
+        loadComponent: () => import('./paginas/ajustes/ajustes').then(m => m.Ajustes),
+        title: 'Ajustes del negocio',
       },
       { path: 'compras', pathMatch: 'full', redirectTo: 'compras/faltantes' },
       {

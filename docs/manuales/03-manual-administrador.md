@@ -111,7 +111,9 @@ Hay dos roles base. El Dueño tiene todos los permisos; el Vendedor solo los ope
 
 ### 3.2 Usuarios
 
-| Tarea | Cómo |
+En la web, menú **Usuarios**: la lista con rol, sucursales y estado (y cuándo entró por última vez). **Invitar usuario** pide nombre, correo, teléfono, rol, sucursales (si hay varias; ninguna = todas) y, para vendedores, el descuento máximo. Si el correo no está configurado, aparece el enlace de la invitación con un botón para copiarlo. En los tres puntos de cada usuario: **Editar**, **Reenviar invitación** (solo invitados) y **Quitar el acceso** / **Devolver el acceso**. Las sucursales se manejan en **Ajustes del negocio → Sucursales** (menú de la cuenta, arriba a la derecha).
+
+| Tarea | Cómo (API) |
 |---|---|
 | Ver los usuarios con su estado, rol y sucursales | `GET /api/v1/usuarios` · `GET /api/v1/usuarios/{id}` |
 | Roles disponibles y sus permisos | `GET /api/v1/roles` |
@@ -136,6 +138,8 @@ Cómo funciona:
 Contraseñas olvidadas: el propio usuario las recupera (ver el [manual de usuario](04-manual-usuario.md#2-iniciar-y-cerrar-sesión)). El Dueño no ve ni fija contraseñas de otros.
 
 ### 3.3 Reglas del negocio
+
+En la web, menú de la cuenta (arriba a la derecha) → **Ajustes del negocio**, con las pestañas **Reglas** (vender sin stock), **Sucursales** y **Crédito** (la política completa, agrupada en aprobación, intereses, recargo por mora y recordatorios por WhatsApp; muestra el tope de usura vigente y no deja cobrar interés si no hay uno cargado). El cupo de cada cliente se fija en su ficha (**Clientes**) y los recargos se condonan en el detalle del crédito.
 
 | Configuración | Endpoint | Detalle |
 |---|---|---|

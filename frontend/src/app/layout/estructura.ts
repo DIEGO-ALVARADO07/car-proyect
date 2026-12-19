@@ -11,6 +11,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { Sesion } from '../core/sesion';
+import { Campanita } from './campanita';
 import { MENU } from './menu';
 
 /** Marco de la aplicación con sesión: barra superior, menú lateral según permisos y el contenido. */
@@ -19,7 +20,7 @@ import { MENU } from './menu';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive, MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule,
-    MatButtonModule, MatMenuModule, MatDividerModule,
+    MatButtonModule, MatMenuModule, MatDividerModule, Campanita,
   ],
   template: `
     <mat-sidenav-container class="contenedor">
@@ -41,6 +42,7 @@ import { MENU } from './menu';
             <button mat-icon-button aria-label="Abrir el menú" (click)="menu.toggle()"><mat-icon>menu</mat-icon></button>
           }
           <span class="espacio"></span>
+          @if (sesion.usuario()?.tenantId) { <app-campanita /> }
           <button mat-button [matMenuTriggerFor]="cuenta" aria-label="Mi cuenta">
             <mat-icon>account_circle</mat-icon>
             <span class="nombre">{{ sesion.usuario()?.nombre }}</span>
@@ -48,6 +50,10 @@ import { MENU } from './menu';
           <mat-menu #cuenta="matMenu">
             <div class="correo">{{ sesion.usuario()?.email }}</div>
             <mat-divider />
+            <a mat-menu-item routerLink="/mi-cuenta"><mat-icon>manage_accounts</mat-icon>Mi cuenta</a>
+            @if (sesion.tiene('empresa.configurar') || sesion.tiene('sucursales.gestionar') || sesion.tiene('cartera.politicas')) {
+              <a mat-menu-item routerLink="/ajustes"><mat-icon>settings</mat-icon>Ajustes del negocio</a>
+            }
             <button mat-menu-item (click)="sesion.salir()"><mat-icon>logout</mat-icon>Cerrar sesión</button>
           </mat-menu>
         </mat-toolbar>

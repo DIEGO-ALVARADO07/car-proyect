@@ -663,3 +663,79 @@ export interface RecepcionResumen {
   ordenNumero: string | null;
   origen: 'manual' | 'factura_pdf';
 }
+
+// ---------- Usuarios y ajustes ----------
+
+export interface Usuario {
+  id: string;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  estado: 'invitado' | 'activo' | 'bloqueado';
+  rol: string;
+  rolNombre: string;
+  sucursales: string[];
+  descuentoMaximoPct: number;
+  ultimoAcceso: string | null;
+  creadoEn: string;
+}
+
+export interface Invitacion {
+  usuario: Usuario;
+  correoEnviado: boolean;
+  enlaceInvitacion: string | null;
+}
+
+export interface Rol {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  permisos: string[];
+}
+
+export interface Sucursal {
+  id: string;
+  nombre: string;
+  ciudad: string | null;
+  esPrincipal: boolean;
+  activa: boolean;
+  direccion: string | null;
+  telefono: string | null;
+}
+
+export interface PoliticaCredito {
+  requiereAprobacionPrimerCredito: boolean;
+  bloquearSiMora: boolean;
+  horasValidezSolicitud: number;
+  tipoInteres: 'ninguno' | 'simple_sobre_saldo' | 'fijo_sobre_total';
+  tasaInteresMensualPct: number;
+  tasaEfectivaAnualPct: number;
+  tasaUsuraVigentePct: number | null;
+  recargoMoraTipo: 'ninguno' | 'valor_fijo' | 'porcentaje_cuota';
+  recargoMoraValor: number;
+  recargoMoraPeriodicidad: 'unico' | 'mensual';
+  diasGracia: number;
+  recordatorioWhatsappActivo: boolean;
+  diasRecordatorioPrevio: number;
+  recordarDiaVencimiento: boolean;
+  recordarMoraCadaDias: number;
+  advertencia: string | null;
+  actualizadoEn: string | null;
+}
+
+export interface Notificacion {
+  id: string;
+  evento: string;
+  titulo: string;
+  mensaje: string;
+  entidadTipo: string | null;
+  entidadId: string | null;
+  leida: boolean;
+  creadoEn: string;
+}
+
+export interface PreferenciasNotificacion {
+  eventos: { evento: string; nombre: string; recibirPush: boolean; recibirWhatsapp: boolean; admiteWhatsapp: boolean }[];
+  silencio: { desde: string; hasta: string } | null;
+}
