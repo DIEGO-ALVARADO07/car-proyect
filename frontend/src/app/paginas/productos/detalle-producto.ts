@@ -23,6 +23,7 @@ import { Existencias, MovimientoInventario, Pagina, PlantillaCatalogo, ProductoD
 import { Sesion } from '../../core/sesion';
 import { MOVIMIENTOS_INVENTARIO, campoFaltante } from '../../core/textos';
 import { SelectorProveedor } from '../../compartido/selector-proveedor';
+import { Compatibilidades, HistorialPrecios } from './secciones-producto';
 
 interface ProveedorDelProducto {
   proveedorId: string;
@@ -107,6 +108,8 @@ export class DialogoAjuste {
 interface DatosProveedorProducto {
   actual?: ProveedorDelProducto;
   verCostos: boolean;
+  /** Proveedores que manejan la marca del producto y aún no lo surten. */
+  sugeridos?: { id: string; codigo: string | null; nombre: string }[];
 }
 
 /** Agregar o cambiar un proveedor del producto: su referencia, costo, si es el principal y cuánto tarda en traerlo. */
@@ -117,7 +120,16 @@ interface DatosProveedorProducto {
   template: `
     <h2 mat-dialog-title>{{ datos.actual ? 'Proveedor ' + datos.actual.proveedorNombre : 'Agregar proveedor' }}</h2>
     <mat-dialog-content class="formulario">
-      @if (!datos.actual) { <app-selector-proveedor [(valor)]="proveedorId" /> }
+      @if (!datos.actual) {
+        <app-selector-proveedor [(valor)]="proveedorId" />
+        @if (datos.sugeridos?.length) {
+          <p class="sugeridos">Manejan esta marca:
+            @for (s of datos.sugeridos; track s.id) {
+              <button mat-stroked-button type="button" (click)="proveedorId.set(s.id)">{{ s.nombre }}</button>
+            }
+          </p>
+        }
+      }
       <form [formGroup]="form" id="proveedor-producto" (ngSubmit)="guardar()" class="formulario">
         <mat-form-field>
           <mat-label>Referencia del proveedor</mat-label>
@@ -142,7 +154,10 @@ interface DatosProveedorProducto {
       <button mat-flat-button form="proveedor-producto" type="submit" [disabled]="!proveedorId()">Guardar</button>
     </mat-dialog-actions>
   `,
-  styles: `.formulario { display: flex; flex-direction: column; gap: 12px; min-width: min(400px, 80vw); }`,
+  styles: `
+    .formulario { display: flex; flex-direction: column; gap: 12px; min-width: min(400px, 80vw); }
+    .sugeridos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; color: var(--mat-sys-on-surface-variant); }
+  `,
 })
 export class DialogoProveedorProducto {
   protected readonly datos = inject<DatosProveedorProducto>(MAT_DIALOG_DATA);
@@ -176,7 +191,7 @@ export class DialogoProveedorProducto {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink, CurrencyPipe, DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, MatPaginatorModule,
-    MatProgressBarModule, MatSelectModule,
+    MatProgressBarModule, MatSelectModule, Compatibilidades, HistorialPrecios,
   ],
   template: `
     <div class="encabezado">
@@ -272,6 +287,13 @@ export class DialogoProveedorProducto {
         <p class="vacio-texto">Sin proveedores: no aparecerá en las órdenes de compra.</p>
       }
 
+      @if (plantilla.value()?.usaCompatibilidad) {
+        <app-compatibilidades [productoId]="p.id" [puedeGestionar]="sesion.tiene('productos.gestionar')" />
+      }
+      @if (sesion.tiene('productos.ver_costos')) {
+        <app-historial-precios [productoId]="p.id" />
+      }
+
       <div class="titulo-kardex">
         <h2 class="subtitulo">Kardex</h2>
         <mat-form-field subscriptSizing="dynamic" class="filtro">
@@ -364,7 +386,7 @@ export class DetalleProducto {
     params: () => this.id(),
     stream: ({ params }) => this.http.get<ProveedorDelProducto[]>(api(`/api/v1/productos/${params}/proveedores`)),
   });
-  private readonly plantilla = rxResource({ stream: () => this.http.get<PlantillaCatalogo>(api('/api/v1/catalogo/plantilla')) });
+  protected readonly plantilla = rxResource({ stream: () => this.http.get<PlantillaCatalogo>(api('/api/v1/catalogo/plantilla')) });
 
   /** Atributos con la etiqueta de la plantilla ("Referencia OEM"), no la clave interna. */
   protected readonly atributos = computed(() =>
@@ -399,9 +421,12 @@ export class DetalleProducto {
   }
 
   protected async proveedor(p: ProductoDetalle, actual?: ProveedorDelProducto): Promise<void> {
+    const sugeridos = actual
+      ? []
+      : await firstValueFrom(this.http.get<{ id: string; codigo: string | null; nombre: string }[]>(api(`/api/v1/productos/${p.id}/proveedores/sugeridos`))).catch(() => []);
     const r = await firstValueFrom(
       this.dialogo
-        .open(DialogoProveedorProducto, { data: { actual, verCostos: this.sesion.tiene('productos.ver_costos') } satisfies DatosProveedorProducto })
+        .open(DialogoProveedorProducto, { data: { actual, verCostos: this.sesion.tiene('productos.ver_costos'), sugeridos } satisfies DatosProveedorProducto })
         .afterClosed(),
     );
     if (!r) return;

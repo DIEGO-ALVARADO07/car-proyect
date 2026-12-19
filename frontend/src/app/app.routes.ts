@@ -38,6 +38,12 @@ export const routes: Routes = [
         title: 'Productos',
       },
       {
+        path: 'productos/catalogo',
+        canActivate: [conPermiso('productos.gestionar')],
+        loadComponent: () => import('./paginas/productos/catalogo').then(m => m.Catalogo),
+        title: 'Categorías y marcas',
+      },
+      {
         path: 'productos/pendientes',
         canActivate: [conPermiso('productos.gestionar')],
         loadComponent: () => import('./paginas/productos/pendientes').then(m => m.Pendientes),
