@@ -9,6 +9,9 @@ internal static class AuthEndpoints
 {
     public const string LoginRateLimitPolicy = "login";
 
+    /// <summary>Renovar la sesión: más holgado que el login (no se puede adivinar un token de renovación).</summary>
+    public const string RenovacionRateLimitPolicy = "renovacion";
+
     public sealed record LoginRequest(string Email, string Password);
     public sealed record RefreshRequest(string RefreshToken);
     public sealed record ActivarRequest(string? Token, string? Password);
@@ -38,7 +41,7 @@ internal static class AuthEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
             })
             .AllowAnonymous()
-            .RequireRateLimiting(LoginRateLimitPolicy)
+            .RequireRateLimiting(RenovacionRateLimitPolicy)
             .WithSummary("Renovar la sesión (rota el token de renovación)");
 
         group.MapPost("/logout", async (RefreshRequest request, LogoutHandler handler, CancellationToken ct) =>

@@ -17,6 +17,7 @@ import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { PoliticaCredito, Sucursal } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
+import { AvisosEmpresa, Envios } from './avisos';
 
 /** Crear o editar una sucursal (punto de venta o bodega). */
 @Component({
@@ -74,7 +75,7 @@ export class DialogoSucursal {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, DecimalPipe, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule,
-    MatSlideToggleModule, MatTabsModule,
+    MatSlideToggleModule, MatTabsModule, AvisosEmpresa, Envios,
   ],
   template: `
     <h1 class="titulo-pagina">Ajustes del negocio</h1>
@@ -212,10 +213,19 @@ export class DialogoSucursal {
           </div>
         </mat-tab>
       }
+      @if (sesion.tiene('notificaciones.configurar')) {
+        <mat-tab label="Avisos">
+          <ng-template matTabContent><div class="pestana ancha"><app-avisos-empresa /></div></ng-template>
+        </mat-tab>
+        <mat-tab label="Envíos">
+          <ng-template matTabContent><div class="pestana ancha"><app-envios /></div></ng-template>
+        </mat-tab>
+      }
     </mat-tab-group>
   `,
   styles: `
     .pestana { padding: 16px 0; max-width: 900px; }
+    .pestana.ancha { max-width: 1200px; }
     .nota { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
     .boton { margin: 8px 0 16px; }
     .sucursal { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }

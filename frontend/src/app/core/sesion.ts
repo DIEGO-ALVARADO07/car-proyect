@@ -77,7 +77,17 @@ export class Sesion {
     this.usuario.set(null);
   }
 
-  private async renovarAhora(): Promise<boolean> {
+  /**
+   * El token de renovación cambia en cada uso y lo comparten todas las pestañas. Si dos lo usaran a la vez,
+   * la API tomaría el segundo uso por un token robado y cerraría todas las sesiones del usuario. Por eso las
+   * renovaciones se hacen de a una entre pestañas, y cada una lee el token dentro del turno (ya el nuevo).
+   */
+  private renovarAhora(): Promise<boolean> {
+    const bloqueos = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    return bloqueos ? bloqueos.request(CLAVE_RENOVACION, () => this.renovarConToken()) : this.renovarConToken();
+  }
+
+  private async renovarConToken(): Promise<boolean> {
     const refreshToken = localStorage.getItem(CLAVE_RENOVACION);
     if (!refreshToken) return false;
     try {
@@ -85,8 +95,9 @@ export class Sesion {
       await this.abrir(tokens);
       return true;
     } catch (e) {
-      // Solo se olvida la sesión si el servidor la rechazó; una caída momentánea no debe sacar al usuario.
-      const rechazada = e instanceof HttpErrorResponse && e.status >= 400 && e.status < 500;
+      // Solo se olvida la sesión si el servidor la rechazó. Una caída momentánea o el tope de peticiones (429)
+      // no deben sacar al usuario: el token sigue sirviendo y se reintenta después.
+      const rechazada = e instanceof HttpErrorResponse && [400, 401, 403].includes(e.status);
       if (rechazada) this.cerrarLocal();
       return false;
     }

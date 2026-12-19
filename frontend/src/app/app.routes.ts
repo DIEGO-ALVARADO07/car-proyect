@@ -115,6 +115,12 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/calendario/obligaciones').then(m => m.Obligaciones),
         title: 'Pagos del negocio',
       },
+      {
+        path: 'auditoria',
+        canActivate: [conPermiso('auditoria.ver')],
+        loadComponent: () => import('./paginas/auditoria/auditoria').then(m => m.Auditoria),
+        title: 'Auditoría',
+      },
       { path: 'mi-cuenta', loadComponent: () => import('./paginas/cuenta/mi-cuenta').then(m => m.MiCuenta), title: 'Mi cuenta' },
       {
         path: 'usuarios',
@@ -124,7 +130,7 @@ export const routes: Routes = [
       },
       {
         path: 'ajustes',
-        canActivate: [conAlgunPermiso('empresa.configurar', 'sucursales.gestionar', 'cartera.politicas')],
+        canActivate: [conAlgunPermiso('empresa.configurar', 'sucursales.gestionar', 'cartera.politicas', 'notificaciones.configurar')],
         loadComponent: () => import('./paginas/ajustes/ajustes').then(m => m.Ajustes),
         title: 'Ajustes del negocio',
       },

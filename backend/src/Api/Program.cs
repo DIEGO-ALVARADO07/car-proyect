@@ -126,14 +126,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// RNF-SEG-06: máximo 10 intentos de login/renovación por minuto por IP (configurable).
+// RNF-SEG-06: máximo 10 intentos de login por minuto por IP, y 60 renovaciones de sesión (configurables).
+// La renovación va aparte: todos los empleados de una tienda suelen salir por la misma IP y cada pestaña
+// renueva su sesión; con el tope del login los sacaba. Un token de renovación no se puede adivinar.
 var intentosPorMinuto = builder.Configuration.GetValue("Seguridad:LoginIntentosPorMinuto", 10);
+var renovacionesPorMinuto = builder.Configuration.GetValue("Seguridad:RenovacionesPorMinuto", 60);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = intentosPorMinuto, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(AuthEndpoints.RenovacionRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = renovacionesPorMinuto, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddProblemDetails();

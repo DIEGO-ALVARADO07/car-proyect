@@ -159,3 +159,70 @@ const CAMPOS_FALTANTES: Record<string, string> = {
 export function campoFaltante(campo: string): string {
   return CAMPOS_FALTANTES[campo] ?? campo.replace(/_/g, ' ');
 }
+
+export const DESTINATARIOS: Record<string, string> = {
+  dueno: 'Dueño',
+  vendedores: 'Vendedores',
+  responsable: 'Responsable',
+  solicitante: 'Quien lo pidió',
+  cliente: 'Cliente',
+  todos: 'Todos',
+};
+
+export const ESTADOS_ENVIO: Record<string, string> = {
+  pendiente: 'Pendiente',
+  enviado: 'Enviado',
+  entregado: 'Entregado',
+  leido: 'Leído',
+  fallido: 'Falló',
+  omitido: 'Omitido',
+};
+
+const ENTIDADES: Record<string, string> = {
+  productos: 'Producto',
+  producto_proveedores: 'Proveedor del producto',
+  compatibilidades: 'Vehículo compatible',
+  categorias: 'Categoría',
+  marcas: 'Marca',
+  movimientos_inventario: 'Movimiento de inventario',
+  conteos_inventario: 'Conteo físico',
+  importaciones: 'Importación',
+  proveedores: 'Proveedor',
+  ordenes_compra: 'Orden de compra',
+  recepciones: 'Recepción',
+  ventas: 'Venta',
+  devoluciones: 'Devolución',
+  clientes: 'Cliente',
+  solicitudes_credito: 'Solicitud de crédito',
+  creditos: 'Crédito',
+  abonos: 'Abono',
+  gestiones_cobro: 'Gestión de cobro',
+  cargos_credito: 'Recargo',
+  politicas_credito: 'Política de crédito',
+  sesiones_caja: 'Caja',
+  movimientos_caja: 'Movimiento de caja',
+  gastos: 'Gasto',
+  categorias_gasto: 'Categoría de gasto',
+  obligaciones: 'Pago del negocio',
+  usuarios: 'Usuario',
+  usuario_roles: 'Rol de usuario',
+  sucursales: 'Sucursal',
+  tenants: 'Empresa',
+  configuracion_empresa: 'Reglas del negocio',
+  reglas_notificacion: 'Aviso de la empresa',
+};
+
+export const ENTIDADES_AUDITORIA = Object.entries(ENTIDADES).sort((a, b) => a[1].localeCompare(b[1]));
+
+export function entidad(tabla: string): string {
+  return ENTIDADES[tabla] ?? tabla.replace(/_/g, ' ');
+}
+
+/** "crear" → "Creó", "estado_anulada" → "Pasó a anulada". */
+export function accionAuditoria(accion: string): string {
+  if (accion === 'crear') return 'Creó';
+  if (accion === 'modificar') return 'Modificó';
+  if (accion === 'eliminar') return 'Eliminó';
+  if (accion.startsWith('estado_')) return `Pasó a ${accion.slice(7).replace(/_/g, ' ')}`;
+  return accion.replace(/_/g, ' ');
+}

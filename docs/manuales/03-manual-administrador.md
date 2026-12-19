@@ -151,6 +151,8 @@ En la web, menú de la cuenta (arriba a la derecha) → **Ajustes del negocio**,
 
 ### 3.4 Notificaciones de la empresa
 
+En la web, **Ajustes del negocio → Avisos**: arriba, el consumo de WhatsApp del mes contra el tope del plan; abajo, cada aviso con a quién le llega, si está activo, si sale por push y por WhatsApp (solo donde se admite) y su ajuste (agrupar el stock bajo cada X horas, el margen mínimo del día sin ganancia y la frecuencia del resumen). **Guardar** envía solo lo que cambió. La pestaña **Envíos** muestra cada push y WhatsApp con su estado, intentos, error y costo.
+
 | Tarea | Endpoint |
 |---|---|
 | Ver y cambiar qué eventos avisan y por qué canal | `GET` · `PUT /api/v1/notificaciones/reglas` |
@@ -174,6 +176,8 @@ Si se activan en la política de crédito, el sistema le escribe por WhatsApp al
 Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) si es fuera del horario legal, si ya hubo un contacto por el mismo canal en la semana o si el cliente no autorizó WhatsApp.
 
 ### 3.6 Bitácora de auditoría
+
+En la web, menú **Administración → Auditoría**: filtros por fechas, usuario, qué (producto, venta, crédito…) y acción. Cada registro dice quién, cuándo y qué hizo; al abrirlo se ven la IP, los campos que cambiaron (antes tachado y después) y un enlace al registro cuando tiene pantalla.
 
 `GET /api/v1/auditoria?desde=&hasta=&usuarioId=&entidad=&entidadId=&accion=` muestra quién cambió qué: productos y precios, ajustes de inventario, anulaciones, clientes, cierres de caja, créditos, política, recepciones, usuarios, roles, sucursales y configuración. No se puede editar ni borrar.
 

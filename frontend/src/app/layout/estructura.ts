@@ -54,7 +54,7 @@ import { MENU } from './menu';
             <div class="correo">{{ sesion.usuario()?.email }}</div>
             <mat-divider />
             <a mat-menu-item routerLink="/mi-cuenta"><mat-icon>manage_accounts</mat-icon>Mi cuenta</a>
-            @if (sesion.tiene('empresa.configurar') || sesion.tiene('sucursales.gestionar') || sesion.tiene('cartera.politicas')) {
+            @if (sesion.tiene('empresa.configurar') || sesion.tiene('sucursales.gestionar') || sesion.tiene('cartera.politicas') || sesion.tiene('notificaciones.configurar')) {
               <a mat-menu-item routerLink="/ajustes"><mat-icon>settings</mat-icon>Ajustes del negocio</a>
             }
             <button mat-menu-item (click)="sesion.salir()"><mat-icon>logout</mat-icon>Cerrar sesión</button>

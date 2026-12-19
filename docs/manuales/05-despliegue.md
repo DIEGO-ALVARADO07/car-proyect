@@ -10,7 +10,7 @@ El backend está listo para desplegarse, pero estas piezas faltan para atender c
 
 | Pendiente | Por qué importa |
 |---|---|
-| **Pantallas de la web** | La web tiene entrar, panel, productos e inventario, caja, ventas, clientes, cartera, compras y proveedores; el resto (reglas de notificación de la empresa, auditoría, Super Admin…) se usa por ahora con la API |
+| **Pantallas de la web** | La web tiene entrar, panel, productos e inventario, caja, ventas, clientes, cartera, compras y proveedores; el resto (las tareas del Super Admin) se usa por ahora con la API |
 | **Cuenta de correo** de la plataforma (P-07): Gmail *no-responder* con verificación en dos pasos y contraseña de aplicación | Sin ella, las invitaciones devuelven el enlace para entregarlo a mano y no hay recuperación de contraseña por correo |
 | Plantillas de WhatsApp aprobadas por Meta (P-06) | Sin ellas los WhatsApp quedan "omitidos" (la campanita y el push funcionan) |
 | CI/CD (GitHub Actions) y registro centralizado (logs) | Hoy la imagen se construye a mano y los logs salen por la consola del contenedor |
@@ -144,6 +144,7 @@ Firebase__CuentaServicioRuta=/secretos/firebase.json
 | `Web__OrigenesPermitidos__0` (`__1`, `__2`…) | Orígenes que pueden llamar a la API desde el navegador (CORS): el dominio de la aplicación web, con `https` y sin barra al final. Sin él, la web no puede usar la API |
 | `Web__UrlBase` | Dirección de la aplicación web; los enlaces de los correos llevan a sus pantallas `/activar-cuenta` y `/restablecer-contrasena` |
 | `Seguridad__LoginIntentosPorMinuto` | Opcional (10 por defecto) |
+| `Seguridad__RenovacionesPorMinuto` | Opcional (60 por defecto): renovaciones de sesión por minuto por IP |
 | `Notificaciones__Trabajos__Activo` | `true` por defecto. Con varias instancias, se puede dejar encendido solo en una (ver la sección 5) |
 
 La lista completa está en el [manual técnico](02-manual-tecnico.md#7-configuración).

@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. En el menú, las opciones se agrupan por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración). También están **Gastos** y **Calendario**. También **Importar Excel** y la bandeja de **Pendientes**. Faltan en la web la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** todo lo de este manual se hace en la web. El menú lateral se agrupa por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración); **Mi cuenta** y **Ajustes del negocio** están en el menú de la cuenta, arriba a la derecha, junto a la **campanita**. Solo los vehículos compatibles de un producto se manejan todavía con la API. Entre paréntesis va la operación de la API correspondiente, útil para soporte o integraciones.
 
 ---
 

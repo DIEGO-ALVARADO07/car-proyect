@@ -28,4 +28,5 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/gastos', texto: 'Gastos', icono: 'receipt', permiso: 'gastos.registrar', grupo: 'Dinero' },
   { ruta: '/calendario', texto: 'Calendario', icono: 'calendar_month', permiso: 'calendario.ver', grupo: 'Dinero' },
   { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar', grupo: 'Administración' },
+  { ruta: '/auditoria', texto: 'Auditoría', icono: 'history', permiso: 'auditoria.ver', grupo: 'Administración' },
 ];

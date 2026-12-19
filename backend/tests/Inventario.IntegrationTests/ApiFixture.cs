@@ -134,6 +134,7 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("SuperAdmin:Email", SuperAdminEmail);
             web.UseSetting("SuperAdmin:Password", SuperAdminPassword);
             web.UseSetting("Seguridad:LoginIntentosPorMinuto", "1000");
+            web.UseSetting("Seguridad:RenovacionesPorMinuto", "1000");
             web.UseSetting("Almacenamiento:Ruta", _almacen);
             // Las pruebas despachan y corren las tareas a mano; los envíos van a enviadores falsos.
             web.UseSetting("Notificaciones:Trabajos:Activo", "false");

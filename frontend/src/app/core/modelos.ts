@@ -868,3 +868,53 @@ export interface ResumenPendientes {
   total: number;
   porCampo: Record<string, number>;
 }
+
+// ---------- Avisos de la empresa y auditoría ----------
+
+export interface ReglaNotificacion {
+  evento: string;
+  nombre: string;
+  descripcion: string | null;
+  destinatario: 'dueno' | 'vendedores' | 'responsable' | 'solicitante' | 'cliente' | 'todos';
+  activa: boolean;
+  canalInapp: boolean;
+  canalPush: boolean;
+  canalWhatsapp: boolean;
+  admiteWhatsapp: boolean;
+  parametros: Record<string, string>;
+}
+
+export interface EnvioNotificacion {
+  id: string;
+  evento: string;
+  titulo: string;
+  usuarioNombre: string;
+  canal: 'push' | 'whatsapp';
+  estado: 'pendiente' | 'enviado' | 'entregado' | 'leido' | 'fallido' | 'omitido';
+  intentos: number;
+  error: string | null;
+  costoUsd: number | null;
+  creadoEn: string;
+  enviadoEn: string | null;
+}
+
+export interface UsoWhatsapp {
+  periodo: string;
+  mensajesEnviados: number;
+  tope: number | null;
+  costoUsd: number;
+}
+
+export interface RegistroAuditoria {
+  id: string;
+  fecha: string;
+  usuarioId: string | null;
+  usuarioNombre: string | null;
+  impersonadoPor: string | null;
+  accion: string;
+  entidad: string;
+  entidadId: string | null;
+  valoresAnteriores: Record<string, unknown> | null;
+  valoresNuevos: Record<string, unknown> | null;
+  ip: string | null;
+}

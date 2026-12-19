@@ -83,7 +83,7 @@ Piezas:
 ### Autenticación y autorización
 
 - JWT HMAC-SHA256 de 15 minutos con claims `sub`, `tenant_id`, `role` y `permiso`. Token de renovación de 7 días, **rotativo**: reusar uno ya usado revoca todas las sesiones del usuario.
-- 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; login y renovación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`).
+- 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; el login, la activación y la recuperación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`) y la renovación de la sesión uno propio de 60 (`Seguridad:RenovacionesPorMinuto`), porque todos los empleados de una tienda suelen salir por la misma IP.
 - Los endpoints piden **permisos**, no roles: `.RequirePermiso(Permisos.X)`; el Super Admin usa `.RequireSuperAdmin()`. El catálogo de permisos está en `Plataforma.Domain/Seguridad/Permisos.cs` y los roles base son DUEÑO (todos) y VENDEDOR (`Permisos.DeVendedor`).
 - Contraseñas con `PasswordHasher` de ASP.NET Core Identity (mínimo 8 caracteres con letras y números).
 - Cuentas: el Dueño crea usuarios **invitados**; el enlace de invitación (72 h) y el de recuperación (1 h) son de un solo uso y solo se guarda su hash (`tokens_cuenta`, `EmisorTokensCuenta`). Bloquear, restablecer o cambiar la contraseña revoca los tokens de renovación. Ver D-17.
@@ -150,7 +150,8 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `Jwt:Issuer` / `Jwt:Audience` | No | `inventario-api` / `inventario-app` | |
 | `Jwt:AccessTokenMinutes` / `Jwt:RefreshTokenDays` | No | 15 / 7 | |
 | `SuperAdmin:Email` / `SuperAdmin:Password` / `SuperAdmin:Nombre` | Primera vez | — | Crea el primer Super Admin al arrancar si no hay ninguno |
-| `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login, renovación, activación y recuperación de contraseña |
+| `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login, activación y recuperación de contraseña |
+| `Seguridad:RenovacionesPorMinuto` | No | 60 | Límite por IP para renovar la sesión |
 | `Email:SmtpUser` / `Email:SmtpPassword` | Para correo | — | Cuenta SMTP (Gmail con contraseña de aplicación) (**secretos**) |
 | `Email:SmtpHost` / `Email:SmtpPort` | No | `smtp.gmail.com` / 587 | 587 = STARTTLS; 465 = SSL |
 | `Email:Remitente` / `Email:NombreRemitente` | No | la cuenta SMTP / `Inventario` | Remitente que ve el destinatario |
@@ -220,7 +221,7 @@ frontend/src/
 ```
 
 - Angular 22 sin zone.js: el estado de las pantallas va en **señales**; las consultas con `rxResource` (se recargan solas al cambiar un filtro).
-- **Sesión** (`core/sesion.ts`): token de acceso en memoria, el de renovación en `localStorage`; `provideAppInitializer` retoma la sesión al abrir. El **interceptor** agrega el token y renueva una sola vez ante un 401.
+- **Sesión** (`core/sesion.ts`): token de acceso en memoria, el de renovación en `localStorage`; `provideAppInitializer` retoma la sesión al abrir (reintenta si la API no responde). El **interceptor** agrega el token y renueva una sola vez ante un 401. El token de renovación rota en cada uso y lo comparten las pestañas: las renovaciones se hacen de a una con `navigator.locks` y se lee el token dentro del turno (si dos pestañas usaran el mismo, la API lo tomaría por robado y cerraría todas las sesiones). Solo un 400, 401 o 403 borran la sesión; un 429 o una caída no.
 - **Permisos**: `sesion.tiene('productos.ver')` decide qué se muestra y `conPermiso(...)` protege la ruta; la API siempre vuelve a validar.
 - **Errores**: `mensajeError(e)` muestra el `title` del ProblemDetails de la API; `codigoError(e)` da el código (`caja.sin_sesion`…).
 - **Estilo**: Angular Material 3 (tema en `styles.scss`), formularios `outline`, íconos Material Symbols, español es-CO y pesos con `currency: 'COP' : 'symbol-narrow' : '1.0-0'`.
