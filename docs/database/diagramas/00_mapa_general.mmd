@@ -12,9 +12,12 @@ flowchart LR
         usuario_roles["usuario_roles"]
         usuario_sucursales["usuario_sucursales"]
         refresh_tokens["refresh_tokens"]
+        tokens_cuenta["tokens_cuenta"]
         consecutivos["consecutivos"]
+        configuraciones_empresa["configuraciones_empresa"]
         festivos["festivos"]
         tasas_usura["tasas_usura"]
+        valores_uvt["valores_uvt"]
     end
     style m0 fill:#dbeafe,stroke:#94a3b8,stroke-width:1px
     subgraph m1["Catálogo"]
@@ -31,6 +34,7 @@ flowchart LR
         direction TB
         proveedores["proveedores"]
         producto_proveedores["producto_proveedores"]
+        proveedor_marcas["proveedor_marcas"]
     end
     style m2 fill:#fef3c7,stroke:#94a3b8,stroke-width:1px
     subgraph m3["Importación de inventario"]
@@ -76,6 +80,7 @@ flowchart LR
         cargos_credito["cargos_credito"]
         abonos["abonos"]
         gestiones_cobro["gestiones_cobro"]
+        recordatorios_cobro["recordatorios_cobro"]
     end
     style m7 fill:#f3e8ff,stroke:#94a3b8,stroke-width:1px
     subgraph m8["Compras y pedidos"]
@@ -96,10 +101,10 @@ flowchart LR
         direction TB
         eventos_notificacion["eventos_notificacion"]
         plantillas_whatsapp["plantillas_whatsapp"]
-        recordatorios_cobro["recordatorios_cobro"]
         reglas_notificacion["reglas_notificacion"]
         preferencias_notificacion["preferencias_notificacion"]
         dispositivos_usuario["dispositivos_usuario"]
+        horarios_silencio["horarios_silencio"]
         notificaciones["notificaciones"]
         envios_notificacion["envios_notificacion"]
         uso_whatsapp_mensual["uso_whatsapp_mensual"]
@@ -117,6 +122,7 @@ flowchart LR
     roles --> usuario_roles
     sucursales --> usuario_sucursales
     usuarios --> refresh_tokens
+    usuarios --> tokens_cuenta
     categorias --> productos
     marcas --> productos
     productos --> compatibilidades_producto
@@ -124,6 +130,8 @@ flowchart LR
     productos --> historial_precios
     productos --> producto_proveedores
     proveedores --> producto_proveedores
+    proveedores --> proveedor_marcas
+    marcas --> proveedor_marcas
     importaciones_inventario --> importacion_filas
     productos --> importacion_filas
     productos --> existencias
@@ -178,12 +186,12 @@ flowchart LR
     creditos --> recordatorios_cobro
     credito_cuotas --> recordatorios_cobro
     clientes --> recordatorios_cobro
-    plantillas_whatsapp --> recordatorios_cobro
     gestiones_cobro --> recordatorios_cobro
     eventos_notificacion --> reglas_notificacion
     usuarios --> preferencias_notificacion
     eventos_notificacion --> preferencias_notificacion
     usuarios --> dispositivos_usuario
+    usuarios --> horarios_silencio
     usuarios --> notificaciones
     eventos_notificacion --> notificaciones
     notificaciones --> envios_notificacion

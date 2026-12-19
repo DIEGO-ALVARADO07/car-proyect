@@ -5,13 +5,18 @@ erDiagram
         uuid sucursal_id FK
         uuid usuario_id FK
         varchar nombre_archivo
-        varchar url_archivo
         varchar estado
         integer total_filas
         integer filas_ok
         integer filas_pendientes
         integer filas_duplicadas
         integer filas_error
+        integer productos_creados
+        integer productos_actualizados
+        integer filas_omitidas
+        integer filas_fallidas
+        text_arr columnas_reconocidas
+        text_arr proveedores_no_encontrados
         timestamptz creado_en
         timestamptz procesada_en
     }
@@ -21,10 +26,15 @@ erDiagram
         uuid importacion_id FK
         integer numero_fila
         jsonb datos_originales
+        jsonb datos
         varchar resultado
         jsonb errores
         varchar accion_duplicado
+        uuid producto_existente_id FK
+        boolean procesada
         uuid producto_id FK
+        varchar estado_producto
+        varchar error_proceso
     }
     sucursales {
         uuid id PK
@@ -39,3 +49,4 @@ erDiagram
     usuarios ||--o{ importaciones_inventario : "usuario_id"
     importaciones_inventario ||--o{ importacion_filas : "importacion_id"
     productos |o--o{ importacion_filas : "producto_id"
+    productos |o--o{ importacion_filas : "producto_existente_id"

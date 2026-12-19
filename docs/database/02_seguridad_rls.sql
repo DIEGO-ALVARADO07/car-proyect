@@ -25,11 +25,15 @@ GRANT USAGE ON SCHEMA public TO app_user;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO app_user;
 -- Sin DELETE general: los documentos se anulan. Se concede DELETE solo donde aplica.
 GRANT DELETE ON usuario_roles, usuario_sucursales, rol_permisos, producto_imagenes,
-                compatibilidades_producto, producto_proveedores, dispositivos_usuario,
-                preferencias_notificacion, refresh_tokens TO app_user;
+                compatibilidades_producto, producto_proveedores, proveedor_marcas, dispositivos_usuario,
+                preferencias_notificacion, horarios_silencio, refresh_tokens,
+                orden_compra_detalles, recepcion_detalles TO app_user;
+-- Las líneas de una orden en borrador o de una recepción en revisión se reemplazan al editarlas.
 
--- Kardex, auditoría y libro de caja: solo inserción (inmutables)
-REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja FROM app_user;
+-- Kardex, auditoría, libro de caja, líneas/pagos de la venta y bitácora de cobro: solo inserción (inmutables).
+-- La auditoría la escribe el interceptor de EF Core en la misma transacción de cada cambio.
+REVOKE UPDATE ON movimientos_inventario, auditoria, movimientos_caja, venta_detalles, venta_pagos,
+                 gestiones_cobro FROM app_user;
 
 
 -- Funciones de contexto -------------------------------------------------------
@@ -128,7 +132,9 @@ CREATE POLICY p_tenant ON tenants
 -- propia cadena de conexión, que no se expone en la API pública.
 REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
                          eventos_notificacion, plantillas_whatsapp,
-                         festivos, tasas_usura FROM app_user;
+                         festivos FROM app_user;
+-- valores_uvt y tasas_usura: el Super Admin las registra desde la API (INSERT/UPDATE), pero nunca
+-- se borran (son la historia de los topes legales que se aplicaron).
 
--- Nota: rol_permisos, usuario_roles, usuario_sucursales y refresh_tokens no
+-- Nota: rol_permisos, usuario_roles, usuario_sucursales, refresh_tokens y tokens_cuenta no
 -- tienen tenant_id; se acceden siempre a través de usuarios/roles (ya filtrados).

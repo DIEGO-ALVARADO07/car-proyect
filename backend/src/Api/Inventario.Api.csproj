@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <RootNamespace>Inventario.Api</RootNamespace>
@@ -17,7 +17,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Modules\Caja\Inventario.Caja.Infrastructure\Inventario.Caja.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Calendario\Inventario.Calendario.Infrastructure\Inventario.Calendario.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Cartera\Inventario.Cartera.Infrastructure\Inventario.Cartera.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Compras\Inventario.Compras.Infrastructure\Inventario.Compras.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Finanzas\Inventario.Finanzas.Infrastructure\Inventario.Finanzas.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Notificaciones\Inventario.Notificaciones.Infrastructure\Inventario.Notificaciones.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Catalogo\Inventario.Catalogo.Infrastructure\Inventario.Catalogo.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Existencias\Inventario.Existencias.Infrastructure\Inventario.Existencias.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Importacion\Inventario.Importacion.Infrastructure\Inventario.Importacion.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Plataforma\Inventario.Plataforma.Infrastructure\Inventario.Plataforma.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Proveedores\Inventario.Proveedores.Infrastructure\Inventario.Proveedores.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Ventas\Inventario.Ventas.Infrastructure\Inventario.Ventas.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

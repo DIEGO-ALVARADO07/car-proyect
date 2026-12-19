@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Solo la abstracción de EF Core (DbSet, consultas); el proveedor PostgreSQL vive en Infrastructure -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Ventas.Domain\Inventario.Ventas.Domain.csproj" />
+    <!-- Contratos públicos de los módulos que la venta mueve: kardex, caja y cartera -->
+    <ProjectReference Include="..\..\Existencias\Inventario.Existencias.Application\Inventario.Existencias.Application.csproj" />
+    <ProjectReference Include="..\..\Caja\Inventario.Caja.Application\Inventario.Caja.Application.csproj" />
+    <ProjectReference Include="..\..\Cartera\Inventario.Cartera.Application\Inventario.Cartera.Application.csproj" />
+  </ItemGroup>
+</Project>

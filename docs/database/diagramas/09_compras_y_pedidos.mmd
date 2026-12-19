@@ -7,12 +7,13 @@ erDiagram
         varchar numero
         date fecha
         date fecha_esperada
-        varchar condicion_pago
         varchar estado
         numeric total_estimado
         varchar notas
         uuid creado_por FK
         timestamptz creado_en
+        timestamptz enviada_en
+        timestamptz actualizado_en
     }
     orden_compra_detalles {
         uuid id PK
@@ -30,11 +31,27 @@ erDiagram
         uuid orden_compra_id FK
         uuid proveedor_id FK
         uuid sucursal_id FK
+        varchar origen
+        varchar estado
         date fecha
         varchar numero_factura_proveedor
+        date fecha_factura
         numeric total
+        numeric total_factura
+        integer dias_credito
+        date fecha_vencimiento_pago
+        varchar archivo_clave
+        varchar archivo_nombre
+        integer archivo_tamano
+        char archivo_sha256
+        jsonb advertencias_lectura
         uuid recibido_por FK
+        uuid confirmado_por FK
+        timestamptz confirmado_en
+        timestamptz descartada_en
         varchar notas
+        timestamptz creado_en
+        timestamptz actualizado_en
     }
     recepcion_detalles {
         uuid id PK
@@ -42,8 +59,14 @@ erDiagram
         uuid recepcion_id FK
         uuid orden_compra_detalle_id FK
         uuid producto_id FK
+        integer linea
+        varchar referencia_proveedor
+        varchar descripcion_factura
+        boolean incluida
         numeric cantidad
         numeric costo_unitario
+        numeric precio_venta_anterior
+        numeric precio_venta_nuevo
     }
     sucursales {
         uuid id PK
@@ -66,6 +89,7 @@ erDiagram
     proveedores ||--o{ recepciones : "proveedor_id"
     sucursales ||--o{ recepciones : "sucursal_id"
     usuarios ||--o{ recepciones : "recibido_por"
+    usuarios |o--o{ recepciones : "confirmado_por"
     recepciones ||--o{ recepcion_detalles : "recepcion_id"
     orden_compra_detalles |o--o{ recepcion_detalles : "orden_compra_detalle_id"
-    productos ||--o{ recepcion_detalles : "producto_id"
+    productos |o--o{ recepcion_detalles : "producto_id"

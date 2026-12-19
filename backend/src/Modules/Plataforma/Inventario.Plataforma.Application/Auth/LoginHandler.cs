@@ -10,7 +10,7 @@ public sealed record LoginCommand(string Email, string Password, string? Ip, str
 
 /// <summary>Inicio de sesión con correo y contraseña (RF-PLT-07, RF-PLT-09).</summary>
 public sealed class LoginHandler(
-    IPlataformaDbContext db, IPasswordHasher hasher, SesionService sesiones, TimeProvider clock)
+    IPlataformaDbContext db, IPasswordHasher hasher, SesionService sesiones, ITenantContext tenantContext, TimeProvider clock)
 {
     // Mismo mensaje para correo inexistente o contraseña errada: no revela qué correos existen.
     private static readonly AppError CredencialesInvalidas =
@@ -27,8 +27,9 @@ public sealed class LoginHandler(
         catch (DomainException) { return Result.Failure<AuthTokens>(CredencialesInvalidas); }
 
         // Antes del login no hay empresa en contexto: se busca en todas (solo por correo).
-        var usuario = await db.Usuarios.IgnoreQueryFilters([QueryFilters.Tenant])
-            .FirstOrDefaultAsync(u => u.Email == email, ct);
+        // La elevación termina al salir del método.
+        using var acceso = tenantContext.ElevarAccesoSistema();
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Email == email, ct);
         if (usuario is null) return Result.Failure<AuthTokens>(CredencialesInvalidas);
 
         var ahora = clock.GetUtcNow();

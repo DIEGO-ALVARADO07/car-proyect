@@ -19,6 +19,8 @@ obj/
 *.userprefs
 .vs/
 TestResults/
+# Archivos que suben los usuarios en desarrollo (facturas PDF)
+backend/src/Api/almacen/
 coverage/
 *.coverage
 *.trx
@@ -47,3 +49,6 @@ desktop.ini
 # ---------- Datos locales ----------
 infra/data/
 *.log
+
+# ---------- Configuración local de Claude Code (rutas de este equipo) ----------
+.claude/launch.json

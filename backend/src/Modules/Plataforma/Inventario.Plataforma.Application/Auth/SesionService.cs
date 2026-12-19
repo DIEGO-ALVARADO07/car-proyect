@@ -12,7 +12,10 @@ public sealed record AuthTokens(
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiraEn);
 
-/// <summary>Arma la sesión de un usuario ya validado: token de acceso con roles/permisos y token de renovación.</summary>
+/// <summary>
+/// Arma la sesión de un usuario ya validado: token de acceso con roles/permisos y token de renovación.
+/// Debe usarse dentro de una operación elevada (<see cref="ITenantContext.ElevarAccesoSistema"/>).
+/// </summary>
 public sealed class SesionService(IPlataformaDbContext db, ITokenService tokens, TimeProvider clock)
 {
     public const string RolSuperAdmin = "SuperAdmin";
@@ -22,7 +25,8 @@ public sealed class SesionService(IPlataformaDbContext db, ITokenService tokens,
     {
         if (usuario.TenantId is null) return null;
 
-        var estado = await db.Tenants.IgnoreQueryFilters([QueryFilters.Tenant])
+        // Se llama dentro de una operación elevada (login / renovar sesión).
+        var estado = await db.Tenants
             .Where(t => t.Id == usuario.TenantId)
             .Select(t => (EstadoTenant?)t.Estado)
             .FirstOrDefaultAsync(ct);
@@ -36,7 +40,7 @@ public sealed class SesionService(IPlataformaDbContext db, ITokenService tokens,
         Usuario usuario, string? ip, string? userAgent, CancellationToken ct)
     {
         var rolIds = usuario.Roles.Select(r => r.RolId).ToList();
-        var roles = await db.Roles.IgnoreQueryFilters([QueryFilters.Tenant])
+        var roles = await db.Roles
             .Where(r => rolIds.Contains(r.Id))
             .ToListAsync(ct);
 

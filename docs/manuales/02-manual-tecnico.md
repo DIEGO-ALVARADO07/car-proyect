@@ -1,0 +1,241 @@
+# Manual técnico
+
+Para desarrolladores que mantienen o amplían el sistema. Complementa la [especificación de requisitos](../01-SRS-especificacion-requisitos.md) (qué hace y por qué; las decisiones D-xx), la [arquitectura](../02-arquitectura-y-src.md) y el [modelo de datos](../03-modelo-de-datos.md). Para dejarlo corriendo, ver el [manual de instalación](01-instalacion-y-ejecucion.md).
+
+---
+
+## 1. Visión general
+
+SaaS multiempresa de inventario, ventas de contado y a crédito, cartera, caja, compras, calendario de pagos, finanzas y notificaciones. El primer cliente es un almacén de repuestos de carro en Colombia, pero nada del núcleo depende de esa industria: lo propio de cada tipo de negocio (atributos del producto, compatibilidades vehiculares) sale de una **plantilla de industria**.
+
+| Pieza | Tecnología |
+|---|---|
+| API | .NET 10, ASP.NET Core Minimal APIs |
+| Datos | PostgreSQL 18 con Row Level Security; EF Core 10 + Npgsql 10, nombres en `snake_case` (EFCore.NamingConventions) |
+| Excel | ClosedXML (importación, plantillas y reportes) |
+| PDF | PdfPig (lectura de facturas digitales de proveedores) |
+| Push / WhatsApp | Firebase Cloud Messaging HTTP v1 / Twilio (Content Templates) |
+| Pruebas | xUnit v3 + Testcontainers (PostgreSQL real) + `WebApplicationFactory` |
+| Web (pendiente) | Angular 22 + Angular Material |
+
+---
+
+## 2. Arquitectura
+
+**Monolito modular** con Clean Architecture por módulo: un solo proceso y una sola base de datos, pero cada módulo es dueño de sus tablas y de sus reglas.
+
+```
+backend/
+├── src/
+│   ├── Api/                          # Endpoints, seguridad (JWT, permisos), Program.cs, fábricas de diseño de EF
+│   ├── SharedKernel/                 # Núcleo compartido sin infraestructura
+│   │   ├── Domain/                   # Entity (UUIDv7), DomainException, FechaEmpresa, Festivos, Telefonos, Texto…
+│   │   └── Application/              # Result/AppError, ITenantContext, IUnidadDeTrabajo, contratos entre módulos
+│   ├── SharedKernel.Infrastructure/  # ModuleDbContext, interceptores (RLS y auditoría), almacén de archivos
+│   └── Modules/<Módulo>/
+│       ├── Inventario.<Módulo>.Domain          # Entidades y reglas (sin EF ni HTTP)
+│       ├── Inventario.<Módulo>.Application     # Casos de uso (handlers), DTOs, contratos públicos del módulo
+│       └── Inventario.<Módulo>.Infrastructure  # DbContext, configuraciones EF, migraciones, integraciones
+└── tests/Inventario.IntegrationTests/  # Pruebas de punta a punta contra la API real
+```
+
+### Módulos
+
+| Módulo | Responsabilidad | Tablas principales |
+|---|---|---|
+| Plataforma | Empresas (tenants), planes, plantillas de industria, sucursales, usuarios (invitación, bloqueo, recuperación de contraseña), roles y permisos, sesión, UVT, tasa de usura, festivos, configuración, auditoría | `tenants`, `usuarios`, `usuario_sucursales`, `roles`, `permisos`, `refresh_tokens`, `tokens_cuenta`, `festivos`, `auditoria`… |
+| Proveedores | Proveedores, alias y marcas que manejan | `proveedores`, `proveedor_marcas` |
+| Catálogo | Productos, categorías, marcas, atributos de la plantilla, compatibilidades, precios y su historial | `productos`, `categorias`, `marcas`, `historial_precios`… |
+| Existencias | Kardex inmutable y stock por sucursal | `movimientos_inventario`, `existencias` |
+| Importación | Carga de Excel con vista previa, duplicados y bandeja de pendientes | `importaciones`, `importacion_filas` |
+| Caja | Cajas, sesiones con arqueo, libro de caja, gastos | `cajas`, `sesiones_caja`, `movimientos_caja`, `gastos` |
+| Ventas | Clientes, ventas de contado y a crédito, anulación, facturación manual, solicitudes del primer crédito | `clientes`, `ventas`, `venta_detalles`, `venta_pagos`, `solicitudes_credito` |
+| Cartera | Política de crédito, créditos y cuotas, abonos, gestiones de cobro, recordatorios por WhatsApp | `politicas_credito`, `creditos`, `credito_cuotas`, `abonos`, `gestiones_cobro`, `recordatorios_cobro` |
+| Compras | Faltantes, órdenes de compra, recepciones (a mano o desde la factura PDF) | `ordenes_compra`, `recepciones`… |
+| Calendario | Obligaciones de pago únicas y recurrentes y sus ocurrencias | `obligaciones`, `obligacion_pagos` |
+| Finanzas | Panel y flujo de caja (lee de los demás; sin tablas propias) | — |
+| Notificaciones | Campanita, push, WhatsApp, reglas, preferencias, horario de silencio, cola de envíos, tope de WhatsApp | `notificaciones`, `envios_notificacion`, `reglas_notificacion`… |
+
+### Reglas entre módulos
+
+- Un módulo **no** modifica tablas de otro. Para leerlas usa entidades `*Ref` de solo lectura mapeadas con `ExcludeFromMigrations()` (por ejemplo `ClienteRef` en Cartera).
+- Para pedir algo a otro módulo usa un **contrato**: una interfaz en `SharedKernel/Application` o en el `Application` del módulo dueño (`IRegistroMovimientos`, `IRegistroCaja`, `IRegistroCreditos`, `INotificador`, `IWhatsAppClientes`, `IBajaWhatsApp`…).
+- **Una conexión por petición** compartida por todos los `ModuleDbContext`. `IUnidadDeTrabajo.EjecutarAsync` abre una transacción y la une a todos los contextos del alcance: una venta descuenta stock, mueve la caja, crea el crédito y deja el aviso en una sola transacción; si algo falla, se deshace todo.
+
+---
+
+## 3. Multiempresa y seguridad de los datos
+
+Cada tabla de negocio tiene `tenant_id`. El aislamiento tiene **dos capas**:
+
+1. **Filtro global de EF Core** en `ModuleDbContext`: toda consulta lleva `tenant_id = <empresa de la sesión>`.
+2. **Row Level Security en PostgreSQL**: cada tabla tiene la política `p_tenant`:
+   `USING (app_es_bypass() OR tenant_id = app_tenant_actual())`. Aunque el código olvidara el filtro, la base de datos no devuelve ni acepta filas de otra empresa.
+
+Piezas:
+
+- La API se conecta como **`inventario_app`** (sin superusuario ni `BYPASSRLS`). Las migraciones corren como administrador.
+- `RlsSessionInterceptor` fija `app.tenant_id` y `app.bypass` en la sesión de PostgreSQL antes de cada comando (y los vuelve a fijar si el contexto cambió).
+- `ITenantContext.ElevarAccesoSistema()` activa el *bypass* solo para procesos del sistema (despachador de envíos, webhooks, Super Admin) y se cierra con `using`.
+- Las migraciones escriben **a mano** la llave a `tenants`, la política RLS y los `REVOKE` (por ejemplo, el kardex y la auditoría son de solo inserción; las tablas de historia no se borran).
+- Prueba de referencia: `AislamientoEntreEmpresasTests`.
+
+### Autenticación y autorización
+
+- JWT HMAC-SHA256 de 15 minutos con claims `sub`, `tenant_id`, `role` y `permiso`. Token de renovación de 7 días, **rotativo**: reusar uno ya usado revoca todas las sesiones del usuario.
+- 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; el login, la activación y la recuperación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`) y la renovación de la sesión uno propio de 60 (`Seguridad:RenovacionesPorMinuto`), porque todos los empleados de una tienda suelen salir por la misma IP.
+- Los endpoints piden **permisos**, no roles: `.RequirePermiso(Permisos.X)`; el Super Admin usa `.RequireSuperAdmin()`. El catálogo de permisos está en `Plataforma.Domain/Seguridad/Permisos.cs` y los roles base son DUEÑO (todos) y VENDEDOR (`Permisos.DeVendedor`).
+- Contraseñas con `PasswordHasher` de ASP.NET Core Identity (mínimo 8 caracteres con letras y números).
+- Cuentas: el Dueño crea usuarios **invitados**; el enlace de invitación (72 h) y el de recuperación (1 h) son de un solo uso y solo se guarda su hash (`tokens_cuenta`, `EmisorTokensCuenta`). Bloquear, restablecer o cambiar la contraseña revoca los tokens de renovación. Ver D-17.
+- Correo: `IEnviadorCorreo` (SharedKernel) con MailKit (`EnviadorCorreoSmtp`). Nunca tumba la operación: devuelve `false` si no salió.
+
+### Auditoría
+
+`AuditoriaInterceptor` escribe en `auditoria`, en la misma transacción, los cambios de las entidades marcadas con `IAuditable`: quién, cuándo, IP y valores antes y después (sin contraseñas ni tokens). Ver D-12.
+
+---
+
+## 4. Convenciones de código
+
+- **Advertencias = errores** (`TreatWarningsAsErrors`, `AnalysisLevel latest-recommended`). Las carpetas `Migrations` tienen su propio `.editorconfig` para el código generado.
+- **Ids** UUIDv7 generados en la aplicación (`Entity`).
+- **Enums** como texto `snake_case` en la base de datos (`.ComoTexto()`) y en JSON (`JsonStringEnumConverter` con `SnakeCaseLower`). Las columnas tienen `CHECK` con los valores válidos.
+- **Errores**: los handlers devuelven `Result<T>`; un `AppError` se convierte en *ProblemDetails* con `code` (por ejemplo `caja.sin_sesion`). Las reglas de dominio lanzan `DomainException` y el handler la traduce.
+- **Fechas**: se guarda UTC (`timestamptz`); "hoy" es el de la zona horaria de la empresa (`FechaEmpresa.Hoy/Local`).
+- **Dinero**: `numeric(14,2)`; los textos de los avisos con `Formato.Pesos` ($1.234.567).
+- Idioma: el dominio, los mensajes y los comentarios van en español.
+- Commits en español, en la rama `dev`; `main` no se reescribe.
+
+---
+
+## 5. Notificaciones y trabajos en segundo plano
+
+```
+Caso de uso ──INotificador──► notificaciones + envios_notificacion (misma transacción)
+                                        │
+ServicioNotificaciones (BackgroundService) ─ cada 20 s ─► DespachadorEnvios ─► FCM / Twilio
+                                         └ cada 30 min ─► PlanificadorTareas ─► ITareaProgramada (por empresa)
+Twilio ──webhooks firmados──► /api/v1/webhooks/twilio/estado · /entrante
+```
+
+- **`INotificador.NotificarAsync(Aviso)`**: decide los destinatarios por el catálogo del evento (Dueño, vendedores, solicitante, responsable), aplica la regla de la empresa y las preferencias del usuario, excluye a quien hizo el cambio y deja en cola un envío push por dispositivo y uno por WhatsApp (solo eventos que lo admiten). Con horario de silencio, el envío se programa para cuando termine.
+- **`DespachadorEnvios`**: toma lotes con `FOR UPDATE SKIP LOCKED` (dos instancias nunca envían lo mismo), reintenta a 1, 2, 4 y 8 minutos (máximo 5 intentos) y deja **omitido** lo que no tiene canal configurado, plantilla o cupo.
+- **`CupoWhatsApp`**: tope mensual del plan compartido por avisos y recordatorios; bloquea la fila del mes y avisa al 80 % y al 100 %.
+- **Tareas programadas** (`ITareaProgramada`, registradas con `AddScoped<ITareaProgramada, X>()`): pagos próximos y vencidos (Calendario), recargos por mora, créditos vencidos y recordatorios de pago al cliente (Cartera), stock bajo (Compras), día sin ganancia y resumen periódico (Finanzas). Corren en el contexto de cada empresa (`ContextoTrabajo`) y deben ser **idempotentes**: un aviso lleva `Clave` y un recordatorio es único por crédito, tipo y día.
+- **Recordatorios al cliente** (D-16): respetan la Ley 2300 (`HorarioCobro`, festivos con `FestivosColombia` si el Super Admin no los cargó) y crean una gestión de cobro automática al enviarse.
+- **Webhooks**: se validan con `FirmaTwilio` (HMAC-SHA1 de la URL pública + parámetros con el Auth Token). El estado se reparte entre los módulos que implementan `IEstadoWhatsApp`; "NO/BAJA/STOP/CANCELAR" llama a `IBajaWhatsApp` (Ventas).
+
+Para agregar un aviso: crear la constante en `EventosNotificacion`, agregarlo al catálogo (`Notificaciones.Domain/Catalogo.cs`, que siembra `eventos_notificacion`) con su migración, y llamar a `INotificador` dentro de la transacción del caso de uso.
+
+---
+
+## 6. Archivos y exportaciones
+
+Excel: `IGeneradorExcel` (SharedKernel, implementado con ClosedXML) arma libros de una o varias `HojaExcel`. Para leer un Excel subido (por ejemplo, el del conteo físico) está `ILectorExcel` (`TablaExcel.Columna("encabezado")` ubica la columna sin importar mayúsculas ni tildes). Para exportar un listado, su consulta tiene `Exportar = true` (página 1 con hasta `Exportacion.MaxFilas` = 50.000 filas) y el handler de exportación arma las filas desde los mismos DTO; las fechas se pasan a la hora de la empresa con `IZonaHorariaEmpresa`.
+
+
+`IAlmacenArchivos` guarda los archivos que suben los usuarios (hoy, las facturas PDF). La implementación actual es en disco (`AlmacenArchivosLocal`, carpeta `Almacenamiento:Ruta`) con claves `{tenant}/{carpeta}/{uuid}.ext` y escritura sin sobrescribir. Cambiar a Cloudflare R2 u otro almacenamiento es implementar esa interfaz.
+
+---
+
+## 7. Configuración
+
+Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno (producción; `:` se escribe `__`, por ejemplo `Jwt__SigningKey`).
+
+| Clave | Obligatoria | Por defecto | Descripción |
+|---|---|---|---|
+| `ConnectionStrings:Inventario` | Sí | — | Conexión de la API (usuario `inventario_app`) |
+| `ConnectionStrings:InventarioMigraciones` | Para migrar | — | Conexión del administrador; solo la usa `dotnet ef` |
+| `Jwt:SigningKey` | Sí | — | Llave HMAC, 32 caracteres o más (**secreto**) |
+| `Jwt:Issuer` / `Jwt:Audience` | No | `inventario-api` / `inventario-app` | |
+| `Jwt:AccessTokenMinutes` / `Jwt:RefreshTokenDays` | No | 15 / 7 | |
+| `SuperAdmin:Email` / `SuperAdmin:Password` / `SuperAdmin:Nombre` | Primera vez | — | Crea el primer Super Admin al arrancar si no hay ninguno |
+| `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login, activación y recuperación de contraseña |
+| `Seguridad:RenovacionesPorMinuto` | No | 60 | Límite por IP para renovar la sesión |
+| `Email:SmtpUser` / `Email:SmtpPassword` | Para correo | — | Cuenta SMTP (Gmail con contraseña de aplicación) (**secretos**) |
+| `Email:SmtpHost` / `Email:SmtpPort` | No | `smtp.gmail.com` / 587 | 587 = STARTTLS; 465 = SSL |
+| `Email:Remitente` / `Email:NombreRemitente` | No | la cuenta SMTP / `Inventario` | Remitente que ve el destinatario |
+| `Web:OrigenesPermitidos` | Producción | `http://localhost:4200` en desarrollo | Lista de orígenes con permiso CORS (la web en otro dominio) |
+| `Web:UrlBase` | Producción | `http://localhost:4200` | Aplicación web: los enlaces de invitación y recuperación llevan a `/activar-cuenta` y `/restablecer-contrasena` |
+| `Almacenamiento:Ruta` | Producción | `<ContentRoot>/almacen` | Carpeta de archivos subidos (volumen persistente) |
+| `Proxy:ConfiarEncabezados` | Detrás de proxy | `false` | Usa `X-Forwarded-For/Proto` para la IP real; activarlo **solo** si hay un proxy delante |
+| `Notificaciones:Trabajos:Activo` | No | `true` | Enciende el despachador y las tareas programadas |
+| `Notificaciones:Trabajos:SegundosDespacho` / `MinutosTareas` | No | 20 / 30 | |
+| `Firebase:CuentaServicioRuta` o `Firebase:CuentaServicioJson` | Para push | — | Cuenta de servicio de Firebase (**secreto**) |
+| `Firebase:Web:ApiKey`, `AuthDomain`, `ProjectId`, `MessagingSenderId`, `AppId`, `VapidKey` | Para push en el navegador | — | App web de Firebase y clave Web Push (públicas). Las entrega `GET /api/v1/notificaciones/push/configuracion`, con `activo` solo si están completas y hay cuenta de servicio |
+| `Twilio:AccountSid` / `Twilio:AuthToken` / `Twilio:NumeroWhatsapp` | Para WhatsApp | — | **Secretos**; el número con `whatsapp:+57…` o `+57…` |
+| `Twilio:Plantillas:<EVENTO>` | Para WhatsApp | — | Content SID aprobado por evento: `PAGO_PROXIMO`, `PAGO_VENCIDO`, `DIA_SIN_GANANCIA`, `RESUMEN_PERIODICO`, `RECORDATORIO_PAGO_CLIENTE` |
+| `Twilio:UrlPublica` | Para webhooks | — | `https://api.ejemplo.com`; Twilio informa el estado ahí y con ella se valida la firma |
+
+---
+
+## 8. Base de datos y migraciones
+
+- Cada módulo tiene su `ModuleDbContext` y su tabla de historial `__ef_migraciones_<modulo>`.
+- Orden de aplicación: Plataforma → Proveedores → Catálogo → Existencias → Importación → Caja → Ventas → Cartera → Compras → Calendario → Notificaciones.
+- Las fábricas de diseño (`Api/Persistencia/DesignTimeFactories.cs`) hacen que `dotnet ef` use `InventarioMigraciones`. **Un módulo nuevo necesita su fábrica.**
+
+Crear una migración (desde `backend/`):
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef migrations add NombreDelCambio --project src/Modules/Cartera/Inventario.Cartera.Infrastructure --startup-project src/Api --context CarteraDbContext --output-dir Persistence/Migrations
+```
+
+Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: llave a `tenants`, `ENABLE ROW LEVEL SECURITY` + política `p_tenant`, llaves hacia tablas de otros módulos y `REVOKE`. Luego:
+
+1. Aplicarla en la base de desarrollo (`dotnet ef database update …`).
+2. Comprobar que no quedan cambios sin migrar: `dotnet ef migrations has-pending-model-changes …`.
+3. Actualizar `docs/database/01_schema.sql` (y `02`/`03` si aplica), el diagrama del módulo y el modelo de datos, y validar con `infra/scripts/validar-esquema.ps1`.
+
+---
+
+## 9. Cómo agregar una funcionalidad
+
+1. **Dominio**: la entidad y sus reglas en `<Módulo>.Domain` (métodos que validan y lanzan `DomainException`).
+2. **Aplicación**: un handler (`XHandler.HandleAsync`) que devuelve `Result<T>`; registrarlo en el `DependencyInjection.cs` del módulo. Si toca varios módulos o avisa, usar `IUnidadDeTrabajo.EjecutarAsync`.
+3. **Persistencia**: `DbSet` en la interfaz y el contexto, `IEntityTypeConfiguration` y migración (sección 8).
+4. **Endpoint**: en `Api/Endpoints/<Módulo>Endpoints.cs` con `.RequirePermiso(...)` y `.WithSummary(...)`.
+5. **Pruebas**: una prueba de integración en `tests/` que cubra la regla y el aislamiento entre empresas cuando aplique.
+6. **Documentación**: requisito o decisión en el SRS, README (tabla de endpoints), `Inventario.Api.http` y diagramas si cambió el modelo.
+
+---
+
+## 10. Pruebas
+
+- `ApiFixture` (compartido por todo el ensamblado) levanta PostgreSQL 18 con Testcontainers, aplica todas las migraciones como administrador, le da contraseña a `inventario_app` y arranca la API con `WebApplicationFactory`.
+- Los trabajos en segundo plano están apagados en pruebas; se ejecutan a mano con `DespachadorEnvios` y `PlanificadorTareas.EjecutarEmpresaAsync(tenantId, hoy, ct, ahora)` (con fecha y hora fijas).
+- `EnviadoresFalsos` reemplaza Firebase y Twilio y `CorreosFalsos` el correo: guardan lo "enviado"; un destino que empieza por `falla` simula un error.
+- Cada prueba crea su propia empresa (`fixture.CrearEmpresaAsync`), así corren en paralelo sin chocar.
+
+---
+
+## 11. Web (frontend)
+
+```
+frontend/src/
+├── environments/        # apiUrl de desarrollo (vacío: mismo origen con el proxy) y de producción
+└── app/
+    ├── core/            # api() y mensajes de error, modelos (tipos de la API), Sesion, interceptor, guardas, paginador en español
+    ├── layout/          # Estructura (barra, menú lateral según permisos) y la lista del menú (menu.ts)
+    └── paginas/         # Una carpeta por pantalla; cada una se carga solo cuando se abre
+```
+
+- Angular 22 sin zone.js: el estado de las pantallas va en **señales**; las consultas con `rxResource` (se recargan solas al cambiar un filtro).
+- **Sesión** (`core/sesion.ts`): token de acceso en memoria, el de renovación en `localStorage`; `provideAppInitializer` retoma la sesión al abrir (reintenta si la API no responde). El **interceptor** agrega el token y renueva una sola vez ante un 401. El token de renovación rota en cada uso y lo comparten las pestañas: las renovaciones se hacen de a una con `navigator.locks` y se lee el token dentro del turno (si dos pestañas usaran el mismo, la API lo tomaría por robado y cerraría todas las sesiones). Solo un 400, 401 o 403 borran la sesión; un 429 o una caída no.
+- **Permisos**: `sesion.tiene('productos.ver')` decide qué se muestra y `conPermiso(...)` protege la ruta; la API siempre vuelve a validar.
+- **Errores**: `mensajeError(e)` muestra el `title` del ProblemDetails de la API; `codigoError(e)` da el código (`caja.sin_sesion`…).
+- **Estilo**: Angular Material 3 (tema en `styles.scss`), formularios `outline`, íconos Material Symbols, español es-CO y pesos con `currency: 'COP' : 'symbol-narrow' : '1.0-0'`.
+- **Push en el navegador** (`core/push.ts`, `PushNavegador`): pide la configuración a la API, registra el service worker propio `public/sw-avisos.js` y obtiene el token con el SDK de Firebase (cargado con `import()` solo al usarlo); lo registra con `POST /notificaciones/dispositivos` (plataforma `web`). En `localStorage` (`inventario.push`) guarda el usuario y el token: al entrar se vuelve a registrar (el token puede cambiar), al cerrar sesión se da de baja pero se recuerda el usuario, y si entra otro usuario se borra el token del anterior. El service worker no usa Firebase: muestra el mensaje Web Push (o, con la aplicación al frente, solo avisa a la campanita con `postMessage`) y al pulsarlo pide a la pestaña abierta navegar sin recargar. Su tabla de rutas repite `rutaNotificacion()` de `layout/campanita.ts`: si cambia una, cambiar la otra.
+- Agregar una pantalla: componente en `paginas/`, ruta perezosa en `app.routes.ts` con su guarda y la opción en `layout/menu.ts` con su permiso.
+
+## 12. Documentación del repositorio
+
+| Archivo | Contenido |
+|---|---|
+| `docs/01-SRS-especificacion-requisitos.md` | Requisitos (RF, RN, RNF), decisiones D-xx y pendientes P-xx |
+| `docs/02-arquitectura-y-src.md` | Stack, hosting, vista de arquitectura y hoja de ruta |
+| `docs/03-modelo-de-datos.md` y `docs/database/` | Tablas por módulo, SQL de referencia y diagramas (`.mmd` → `.png`/`.svg`) |
+| `docs/04-vigilancia-tecnologica.md` | Versiones y licencias evaluadas (por ejemplo, por qué Angular Material y no PrimeNG) |
+| `docs/manuales/` | Estos manuales |
+| `backend/src/Api/Inventario.Api.http` | Ejemplos ejecutables de cada endpoint |

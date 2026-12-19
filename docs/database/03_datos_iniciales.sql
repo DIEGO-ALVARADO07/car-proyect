@@ -50,7 +50,12 @@ INSERT INTO permisos (id, codigo, modulo, descripcion) VALUES
 ('00000000-0000-7000-8002-000000000025','auditoria.ver','Auditoria','Consultar la bitácora de auditoría'),
 ('00000000-0000-7000-8002-000000000026','cartera.aprobar','Cartera','Aprobar o rechazar el primer crédito de un cliente y habilitarlo'),
 ('00000000-0000-7000-8002-000000000027','cartera.politicas','Cartera','Configurar intereses, recargos, aprobación y recordatorios de crédito'),
-('00000000-0000-7000-8002-000000000028','cartera.condonar','Cartera','Condonar recargos por mora');
+('00000000-0000-7000-8002-000000000028','cartera.condonar','Cartera','Condonar recargos por mora'),
+('00000000-0000-7000-8002-000000000029','empresa.configurar','Plataforma','Configurar las reglas del negocio (stock negativo, ventas)'),
+('00000000-0000-7000-8002-000000000030','ventas.descuento_libre','Ventas','Dar descuentos sin el tope de porcentaje del vendedor');
+
+-- UVT 2026 (DIAN): 5 UVT = $261.870 marca la venta que requiere factura electrónica.
+INSERT INTO valores_uvt (anio, valor, actualizado_en) VALUES (2026, 52374, '2026-01-01T00:00:00Z');
 
 -- Roles base del sistema (tenant_id NULL) --------------------------------------
 INSERT INTO roles (id, tenant_id, codigo, nombre, descripcion, es_sistema) VALUES
@@ -84,4 +89,5 @@ INSERT INTO eventos_notificacion (codigo, nombre, destinatario_defecto, canal_in
 ('PAGO_PROXIMO',           'Pago del negocio próximo a vencer','dueno',     true, true,  true,  'N días antes (obligaciones.dias_aviso)'),
 ('PAGO_VENCIDO',           'Pago del negocio vencido',        'dueno',      true, true,  true,  NULL),
 ('DIA_SIN_GANANCIA',       'Día sin ganancia',                'dueno',      true, false, true,  'Utilidad <= 0 o margen bajo el umbral'),
-('RESUMEN_PERIODICO',      'Resumen económico periódico',     'dueno',      true, false, true,  'Semanal y/o mensual');
+('RESUMEN_PERIODICO',      'Resumen económico periódico',     'dueno',      true, false, true,  'Semanal y/o mensual'),
+('TOPE_WHATSAPP',          'Tope mensual de WhatsApp',        'dueno',      true, true,  false, 'Al 80 % y al 100 % del tope del plan (RF-NOT-06)');

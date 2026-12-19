@@ -3,7 +3,7 @@ using Inventario.SharedKernel.Domain;
 namespace Inventario.Plataforma.Domain.Tenants;
 
 /// <summary>Empresa cliente del SaaS. Sus datos quedan aislados de las demás empresas.</summary>
-public sealed class Tenant : AggregateRoot
+public sealed class Tenant : AggregateRoot, IAuditable
 {
     public const string ZonaHorariaPorDefecto = "America/Bogota";
     public const string MonedaPorDefecto = "COP";

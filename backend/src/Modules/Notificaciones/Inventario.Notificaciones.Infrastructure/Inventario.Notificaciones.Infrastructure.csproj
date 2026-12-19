@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Servicio en segundo plano, HttpClient (Twilio y Firebase), configuración y registros -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Notificaciones.Application\Inventario.Notificaciones.Application.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel.Infrastructure\Inventario.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

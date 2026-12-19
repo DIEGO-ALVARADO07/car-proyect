@@ -1,5 +1,7 @@
+using Inventario.SharedKernel.Domain;
 using Inventario.Plataforma.Application.Abstractions;
 using Inventario.Plataforma.Domain.Industrias;
+using Inventario.Plataforma.Domain.Parametros;
 using Inventario.Plataforma.Domain.Planes;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.Plataforma.Domain.Sucursales;
@@ -24,6 +26,13 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
     public DbSet<Rol> Roles => Set<Rol>();
     public DbSet<Permiso> Permisos => Set<Permiso>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<TokenCuenta> TokensCuenta => Set<TokenCuenta>();
+    public DbSet<ValorUvt> ValoresUvt => Set<ValorUvt>();
+    public DbSet<Festivo> Festivos => Set<Festivo>();
+    public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa => Set<ConfiguracionEmpresa>();
+    public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
+    public DbSet<TasaUsura> TasasUsura => Set<TasaUsura>();
+    public IQueryable<RegistroAuditoria> Auditoria => Set<RegistroAuditoria>().AsNoTracking();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,10 +40,10 @@ public sealed class PlataformaDbContext(DbContextOptions<PlataformaDbContext> op
 
         // Roles: los del sistema (sin empresa) los ven todos; los propios, solo su empresa.
         modelBuilder.Entity<Rol>().HasQueryFilter(TenantFilter,
-            r => IsSuperAdmin || r.TenantId == null || (CurrentTenantId != null && r.TenantId == CurrentTenantId));
+            r => OmitirFiltroEmpresa || r.TenantId == null || (CurrentTenantId != null && r.TenantId == CurrentTenantId));
 
         // Una empresa solo puede leer su propio registro.
         modelBuilder.Entity<Tenant>().HasQueryFilter(TenantFilter,
-            t => IsSuperAdmin || (CurrentTenantId != null && t.Id == CurrentTenantId));
+            t => OmitirFiltroEmpresa || (CurrentTenantId != null && t.Id == CurrentTenantId));
     }
 }

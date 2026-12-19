@@ -2,7 +2,7 @@
 
 Plataforma SaaS multiempresa de **inventario, ventas (contado y crédito), cartera, caja, proveedores, calendario de pagos y notificaciones**. Primer cliente: almacén de repuestos de carro (Colombia), una sucursal.
 
-> Estado: **fase de diseño**. No hay código todavía. Versión de la documentación 0.1 — 2026-12-08.
+> Estado: backend en construcción (Fase 1); la interfaz web todavía no existe. La documentación se actualiza con cada entrega.
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -11,10 +11,19 @@ Plataforma SaaS multiempresa de **inventario, ventas (contado y crédito), carte
 | 3 | [Modelo de datos (MER)](03-modelo-de-datos.md) | Diagramas por módulo, propósito de cada tabla y decisiones de diseño. |
 | 4 | [Vigilancia tecnológica](04-vigilancia-tecnologica.md) | Versiones y soporte, competencia, normativa, costos, qué ampliar y qué minimizar. |
 
+## Manuales
+| Manual | Contenido |
+|---|---|
+| [Instalación y ejecución](manuales/01-instalacion-y-ejecucion.md) | Requisitos, base de datos local, secretos, migraciones, ejecutar la API, pruebas y problemas frecuentes. |
+| [Manual técnico](manuales/02-manual-tecnico.md) | Arquitectura, módulos, seguridad por empresa, convenciones, notificaciones, configuración, migraciones y cómo ampliar el sistema. |
+| [Manual del administrador](manuales/03-manual-administrador.md) | Super Admin (empresas, usura, UVT, festivos, soporte) y Dueño (roles, reglas, notificaciones, auditoría). |
+| [Manual de usuario](manuales/04-manual-usuario.md) | Tareas del día a día por rol: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones. |
+| [Despliegue](manuales/05-despliegue.md) | Producción con Docker: base de datos, migraciones, variables, HTTPS, Twilio, actualizaciones, copias de seguridad y seguridad. |
+
 ## Base de datos
 | Archivo | Uso |
 |---|---|
-| [database/01_schema.sql](database/01_schema.sql) | Esquema completo (63 tablas). Importable en dbdiagram.io, DBeaver, pgModeler, DataGrip. |
+| [database/01_schema.sql](database/01_schema.sql) | Esquema completo (67 tablas). Importable en dbdiagram.io, DBeaver, pgModeler, DataGrip. |
 | [database/02_seguridad_rls.sql](database/02_seguridad_rls.sql) | Aislamiento por empresa con Row Level Security. |
 | [database/03_datos_iniciales.sql](database/03_datos_iniciales.sql) | Planes, plantillas, permisos, roles y eventos. |
 | [database/diagramas/](database/diagramas/) | PNG, SVG y fuente Mermaid de cada diagrama. |

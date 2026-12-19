@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Solo la abstracción de EF Core (DbSet, consultas); el proveedor PostgreSQL vive en Infrastructure -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inventario.Compras.Domain\Inventario.Compras.Domain.csproj" />
+    <!-- Contratos públicos que mueve la recepción: kardex (stock) y catálogo (costos y precios) -->
+    <ProjectReference Include="..\..\Existencias\Inventario.Existencias.Application\Inventario.Existencias.Application.csproj" />
+    <ProjectReference Include="..\..\Catalogo\Inventario.Catalogo.Application\Inventario.Catalogo.Application.csproj" />
+    <!-- Calendario: al confirmar una recepción se agenda el pago de la factura (RF-COM-07) -->
+    <ProjectReference Include="..\..\Calendario\Inventario.Calendario.Application\Inventario.Calendario.Application.csproj" />
+  </ItemGroup>
+</Project>

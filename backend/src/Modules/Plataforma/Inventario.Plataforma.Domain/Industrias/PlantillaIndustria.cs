@@ -15,13 +15,17 @@ public sealed class PlantillaIndustria : AggregateRoot
     /// <summary>true cuando los productos manejan compatibilidad vehicular (repuestos).</summary>
     public bool UsaCompatibilidad { get; private set; }
 
+    /// <summary>RF-CAT-02: atributos extra que tienen los productos de las empresas con esta plantilla.</summary>
+    public IReadOnlyList<DefinicionAtributo> EsquemaAtributos { get; private set; } = [];
+
     public bool Activa { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
 
     private PlantillaIndustria() { }
 
     public static PlantillaIndustria Crear(
-        Guid id, string codigo, string nombre, string? descripcion, bool usaCompatibilidad, DateTimeOffset creadoEn)
+        Guid id, string codigo, string nombre, string? descripcion, bool usaCompatibilidad,
+        IReadOnlyList<DefinicionAtributo>? esquemaAtributos, DateTimeOffset creadoEn)
     {
         if (string.IsNullOrWhiteSpace(codigo)) throw new DomainException("El código de la plantilla es obligatorio.");
         if (string.IsNullOrWhiteSpace(nombre)) throw new DomainException("El nombre de la plantilla es obligatorio.");
@@ -33,6 +37,7 @@ public sealed class PlantillaIndustria : AggregateRoot
             Nombre = nombre.Trim(),
             Descripcion = descripcion?.Trim(),
             UsaCompatibilidad = usaCompatibilidad,
+            EsquemaAtributos = DefinicionAtributo.ValidarEsquema(esquemaAtributos),
             Activa = true,
             CreadoEn = creadoEn,
         };

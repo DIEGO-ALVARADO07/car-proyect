@@ -46,6 +46,13 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("descripcion");
 
+                    b.Property<string>("EsquemaAtributos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("esquema_atributos")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -73,6 +80,7 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "REPUESTOS_AUTO",
                             CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Descripcion = "Almacenes de repuestos para carro y moto",
+                            EsquemaAtributos = "[{\"clave\":\"referencia_oem\",\"etiqueta\":\"Referencia OEM\",\"tipo\":\"texto\"},{\"clave\":\"referencias_alternas\",\"etiqueta\":\"Referencias alternas\",\"tipo\":\"lista\"},{\"clave\":\"lado\",\"etiqueta\":\"Lado\",\"tipo\":\"opcion\",\"opciones\":[\"Izquierdo\",\"Derecho\",\"Delantero\",\"Trasero\",\"N/A\"]},{\"clave\":\"origen\",\"etiqueta\":\"Origen\",\"tipo\":\"opcion\",\"opciones\":[\"Original\",\"Homologado\",\"Genérico\"]},{\"clave\":\"garantia_meses\",\"etiqueta\":\"Garantía (meses)\",\"tipo\":\"numero\"}]",
                             Nombre = "Repuestos automotrices",
                             UsaCompatibilidad = true
                         },
@@ -83,8 +91,191 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "GENERICO",
                             CreadoEn = new DateTimeOffset(new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Descripcion = "Plantilla base sin atributos especiales",
+                            EsquemaAtributos = "[]",
                             Nombre = "Comercio general",
                             UsaCompatibilidad = false
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<Guid?>("ActualizadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actualizado_por");
+
+                    b.Property<bool>("PermitirStockNegativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("permitir_stock_negativo");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_configuraciones_empresa");
+
+                    b.HasIndex("ActualizadoPor")
+                        .HasDatabaseName("ix_configuraciones_empresa_actualizado_por");
+
+                    b.ToTable("configuraciones_empresa", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Consecutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Prefijo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prefijo");
+
+                    b.Property<long>("SiguienteNumero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("siguiente_numero");
+
+                    b.Property<Guid?>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TipoDocumento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_documento");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consecutivos");
+
+                    b.HasIndex("SucursalId")
+                        .HasDatabaseName("ix_consecutivos_sucursal_id");
+
+                    b.HasIndex("TenantId", "SucursalId", "TipoDocumento")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecutivos_tenant_id_sucursal_id_tipo_documento");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "SucursalId", "TipoDocumento"), false);
+
+                    b.ToTable("consecutivos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consecutivos_siguiente_numero", "siguiente_numero > 0");
+
+                            t.HasCheckConstraint("ck_consecutivos_tipo_documento", "tipo_documento IN ('venta','orden_compra','devolucion','abono','conteo')");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Festivo", b =>
+                {
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Pais")
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("pais")
+                        .IsFixedLength();
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Fecha", "Pais")
+                        .HasName("pk_festivos");
+
+                    b.ToTable("festivos", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.TasaUsura", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Fuente")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("fuente");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("modalidad");
+
+                    b.Property<decimal>("TasaEfectivaAnualPct")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)")
+                        .HasColumnName("tasa_efectiva_anual_pct");
+
+                    b.Property<DateOnly>("VigenciaDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_desde");
+
+                    b.Property<DateOnly>("VigenciaHasta")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_hasta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tasas_usura");
+
+                    b.HasIndex("Modalidad", "VigenciaDesde")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tasas_usura_modalidad_vigencia_desde");
+
+                    b.ToTable("tasas_usura", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tasas_usura_tasa", "tasa_efectiva_anual_pct > 0");
+
+                            t.HasCheckConstraint("ck_tasas_usura_vigencia", "vigencia_hasta >= vigencia_desde");
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ValorUvt", b =>
+                {
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio");
+
+                    b.Property<DateTimeOffset>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Anio")
+                        .HasName("pk_valores_uvt");
+
+                    b.ToTable("valores_uvt", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_valores_uvt_valor", "valor > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Anio = 2026,
+                            ActualizadoEn = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Valor = 52374m
                         });
                 });
 
@@ -402,6 +593,20 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Codigo = "cartera.condonar",
                             Descripcion = "Condonar recargos por mora",
                             Modulo = "Cartera"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000029"),
+                            Codigo = "empresa.configurar",
+                            Descripcion = "Configurar las reglas del negocio (stock negativo, ventas)",
+                            Modulo = "Plataforma"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-7000-8002-000000000030"),
+                            Codigo = "ventas.descuento_libre",
+                            Descripcion = "Dar descuentos sin el tope de porcentaje del vendedor",
+                            Modulo = "Ventas"
                         });
                 });
 
@@ -526,6 +731,56 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                             Descripcion = "Vende, consulta stock, maneja su caja; no ve costos",
                             EsSistema = true,
                             Nombre = "Vendedor"
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.TokenCuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usado_en");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tokens_cuenta");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tokens_cuenta_token_hash");
+
+                    b.HasIndex("UsuarioId", "Tipo")
+                        .HasDatabaseName("ix_tokens_cuenta_usuario_id_tipo");
+
+                    b.ToTable("tokens_cuenta", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tokens_cuenta_tipo", "tipo IN ('invitacion','recuperacion')");
                         });
                 });
 
@@ -758,6 +1013,107 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.SharedKernel.Domain.RegistroAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entidad");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid?>("ImpersonadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("impersonado_por");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("ValoresAnteriores")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_anteriores");
+
+                    b.Property<string>("ValoresNuevos")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_nuevos");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria");
+
+                    b.HasIndex("ImpersonadoPor")
+                        .HasDatabaseName("ix_auditoria_impersonado_por");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_auditoria_usuario_id");
+
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_auditoria_fecha");
+
+                    b.HasIndex("TenantId", "Entidad", "EntidadId")
+                        .HasDatabaseName("ix_auditoria_entidad");
+
+                    b.ToTable("auditoria", (string)null);
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActualizadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_configuraciones_empresa_usuarios_actualizado_por");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Inventario.Plataforma.Domain.Parametros.ConfiguracionEmpresa", "TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_configuraciones_empresa_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Parametros.Consecutivo", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_consecutivos_sucursales_sucursal_id");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consecutivos_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.RefreshToken", b =>
                 {
                     b.HasOne("Inventario.Plataforma.Domain.Seguridad.RefreshToken", null)
@@ -954,6 +1310,16 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                                 },
                                 new
                                 {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000029")
+                                },
+                                new
+                                {
+                                    RolId = new Guid("00000000-0000-7000-8003-000000000001"),
+                                    PermisoId = new Guid("00000000-0000-7000-8002-000000000030")
+                                },
+                                new
+                                {
                                     RolId = new Guid("00000000-0000-7000-8003-000000000002"),
                                     PermisoId = new Guid("00000000-0000-7000-8002-000000000003")
                                 },
@@ -997,6 +1363,16 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                     b.Navigation("Permisos");
                 });
 
+            modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.TokenCuenta", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tokens_cuenta_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("Inventario.Plataforma.Domain.Seguridad.Usuario", b =>
                 {
                     b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
@@ -1035,7 +1411,39 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_usuario_roles_usuarios_usuario_id");
                         });
 
+                    b.OwnsMany("Inventario.Plataforma.Domain.Seguridad.UsuarioSucursal", "Sucursales", b1 =>
+                        {
+                            b1.Property<Guid>("UsuarioId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("usuario_id");
+
+                            b1.Property<Guid>("SucursalId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("sucursal_id");
+
+                            b1.HasKey("UsuarioId", "SucursalId")
+                                .HasName("pk_usuario_sucursales");
+
+                            b1.HasIndex("SucursalId")
+                                .HasDatabaseName("ix_usuario_sucursales_sucursal_id");
+
+                            b1.ToTable("usuario_sucursales", (string)null);
+
+                            b1.HasOne("Inventario.Plataforma.Domain.Sucursales.Sucursal", null)
+                                .WithMany()
+                                .HasForeignKey("SucursalId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_usuario_sucursales_sucursales_sucursal_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UsuarioId")
+                                .HasConstraintName("fk_usuario_sucursales_usuarios_usuario_id");
+                        });
+
                     b.Navigation("Roles");
+
+                    b.Navigation("Sucursales");
                 });
 
             modelBuilder.Entity("Inventario.Plataforma.Domain.Sucursales.Sucursal", b =>
@@ -1063,6 +1471,27 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tenants_plantillas_industria_plantilla_industria_id");
+                });
+
+            modelBuilder.Entity("Inventario.SharedKernel.Domain.RegistroAuditoria", b =>
+                {
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ImpersonadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuarios_impersonado_por");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_tenants_tenant_id");
+
+                    b.HasOne("Inventario.Plataforma.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuarios_usuario_id");
                 });
 #pragma warning restore 612, 618
         }

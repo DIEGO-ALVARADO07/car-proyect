@@ -37,6 +37,60 @@ Content-Type: application/json
 GET {{Api}}/api/v1/sucursales
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
+### Iniciar sesión como Dueño (los proveedores son de una empresa; el Super Admin no tiene empresa)
+# @name dueno
+POST {{Api}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "dueno@ejemplo.test",
+  "password": "CambiarClave123"
+}
+
+### Vendedor de prueba (solo desarrollo): el Dueño lo invita en la web (Usuarios) y crea la contraseña con el enlace
+POST {{Api}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "vendedor@ejemplo.test",
+  "password": "VendedorPrueba1"
+}
+
+### Crear proveedor (código/alias opcional, único por empresa; se guarda en mayúsculas)
+# @name proveedor
+POST {{Api}}/api/v1/proveedores
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora Bosch",
+  "codigo": "PRV-BOSCH",
+  "nit": "900765432-1",
+  "contactoNombre": "Asesor comercial",
+  "whatsapp": "3001234567",
+  "ciudad": "Bogotá",
+  "diasCredito": 30
+}
+
+### Buscar proveedores por nombre o código (filtros opcionales: activo, pagina, tamano)
+GET {{Api}}/api/v1/proveedores?buscar=bosch&activo=true&pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Editar proveedor
+PUT {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora Bosch S.A.S.",
+  "codigo": "PRV-BOSCH",
+  "diasCredito": 45
+}
+
+### Inactivar proveedor (POST .../activar para reactivarlo)
+POST {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/inactivar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
 ### Renovar sesión
 POST {{Api}}/api/v1/auth/refresh
 Content-Type: application/json
@@ -48,3 +102,587 @@ POST {{Api}}/api/v1/auth/logout
 Content-Type: application/json
 
 { "refreshToken": "{{login.response.body.$.refreshToken}}" }
+
+### Crear categoría principal
+# @name categoria
+POST {{Api}}/api/v1/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Frenos" }
+
+### Crear subcategoría
+POST {{Api}}/api/v1/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Pastillas", "categoriaPadreId": "{{categoria.response.body.$.id}}" }
+
+### Crear marca
+# @name marca
+POST {{Api}}/api/v1/marcas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Bosch" }
+
+### Crear producto con su proveedor (queda activo). Sin nombre, precio, costo, categoría o proveedor queda pendiente.
+# @name producto
+POST {{Api}}/api/v1/productos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "referencia": "0986AB1234",
+  "nombre": "Pastillas de freno delanteras",
+  "categoriaId": "{{categoria.response.body.$.id}}",
+  "marcaId": "{{marca.response.body.$.id}}",
+  "precioVenta": 120000,
+  "costo": 75000,
+  "stockMinimo": 2,
+  "ubicacion": "Estante A3",
+  "proveedores": [ { "proveedorId": "{{proveedor.response.body.$.id}}", "referenciaProveedor": "BO-0986AB1234", "costo": 72000 } ],
+  "atributos": { "referencia_oem": "96549", "lado": "Delantero", "origen": "Homologado", "garantia_meses": 6 }
+}
+
+### Atributos extra de la plantilla de industria de mi empresa (para armar el formulario)
+GET {{Api}}/api/v1/catalogo/plantilla
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Agregar vehículo compatible (sin anioHasta = "desde 2010 en adelante")
+# @name compatibilidad
+POST {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "marcaVehiculo": "Chevrolet", "lineaModelo": "Spark GT", "anioDesde": 2010, "anioHasta": 2017, "motor": "1.2" }
+
+### Vehículos compatibles del producto
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Quitar vehículo compatible (PUT a la misma ruta para corregirlo)
+DELETE {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades/{{compatibilidad.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Búsqueda rápida para vender: tolera errores de tipeo y tildes; entiende vehículo y año
+GET {{Api}}/api/v1/productos/buscar?q=pastilas spark 2015&limite=10
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Buscar productos (filtros opcionales: categoriaId, marcaId, estado=activo|pendiente|inactivo)
+GET {{Api}}/api/v1/productos?buscar=pastillas&pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Productos pendientes por completar
+GET {{Api}}/api/v1/productos?estado=pendiente
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Ajuste de inventario: lo que se contó (o "diferencia": -2 para restar). El motivo es obligatorio.
+POST {{Api}}/api/v1/inventario/ajustes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productoId": "{{producto.response.body.$.id}}", "cantidadFinal": 12, "motivo": "Conteo inicial" }
+
+### Stock del producto por sucursal
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/existencias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Plantilla de importación (.xlsx): en VS Code usar "Save Response Body"
+GET {{Api}}/api/v1/importaciones/plantilla
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Subir el Excel: deja la vista previa (no guarda nada). Cambie la ruta del archivo.
+# @name importacion
+POST {{Api}}/api/v1/importaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=limite
+
+--limite
+Content-Disposition: form-data; name="archivo"; filename="inventario.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./inventario.xlsx
+--limite--
+
+### Filas de la vista previa (filtro opcional: resultado=ok|pendiente|duplicada|error)
+GET {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/filas?resultado=duplicada
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Duplicadas: actualizar todas (o "filas": [6, 9]); por defecto se omiten
+PUT {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/duplicados
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "accion": "actualizar" }
+
+### Confirmar: guarda productos y carga inicial en el kardex
+POST {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/confirmar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Reporte de filas con problemas (.xlsx)
+GET {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/reporte
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bandeja de pendientes: contador y qué falta
+GET {{Api}}/api/v1/productos/pendientes/resumen
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Completar pendientes en lote (los completos pasan a activo)
+PATCH {{Api}}/api/v1/productos/lote
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productoIds": ["{{producto.response.body.$.id}}"], "categoriaId": "{{categoria.response.body.$.id}}", "precioVenta": 120000 }
+
+### Kardex del producto (filtros opcionales: sucursalId, desde, hasta, tipo=ajuste_manual|venta|compra|carga_inicial...)
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/kardex?pagina=1&tamano=20
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Historial de precios y costos
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/historial-precios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Marcas que maneja el proveedor (reemplaza la lista; dos proveedores pueden tener la misma marca)
+PUT {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/marcas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "marcaIds": ["{{marca.response.body.$.id}}"] }
+
+### Proveedores sugeridos para el producto (los que manejan su marca)
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/proveedores/sugeridos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Asignar proveedor al producto (el primero queda como principal)
+PUT {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/proveedores/{{proveedor.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "referenciaProveedor": "BO-0986AB1234", "costo": 72000, "esPrincipal": true, "tiempoEntregaDias": 2 }
+
+### Productos del proveedor agrupados por marca
+GET {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/productos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Reglas del negocio: permitir vender sin stock (por defecto no)
+PUT {{Api}}/api/v1/empresa/configuracion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "permitirStockNegativo": false }
+
+### Abrir caja con el monto inicial (sin sucursalId = la principal)
+# @name caja
+POST {{Api}}/api/v1/caja/sesiones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "montoApertura": 50000 }
+
+### Venta de contado: pagos mixtos que suman el total; cliente opcional (si el documento existe, se usa ese)
+# @name venta
+POST {{Api}}/api/v1/ventas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "cliente": { "tipoDocumento": "cc", "numeroDocumento": "1.234.567", "nombre": "Ana Pérez", "telefono": "3001234567", "autorizaDatos": true },
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 1, "descuento": 0 } ],
+  "descuentoGeneral": 0,
+  "pagos": [ { "metodoPago": "efectivo", "valor": 60000 }, { "metodoPago": "nequi", "valor": 35000, "referencia": "NQ-123" } ]
+}
+
+### Detalle de la venta para facturar a mano
+GET {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bandeja "por facturar" (otros filtros: desde, hasta, vendedorId, clienteId, estado, requiereFacturaElectronica, numero)
+GET {{Api}}/api/v1/ventas?facturacion=por_facturar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Registrar el n.º de la factura emitida a mano
+PUT {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}/facturacion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "numeroFactura": "FE-1001" }
+
+### Anular la venta (devuelve stock; el dinero sale de la caja)
+POST {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}/anular
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "motivo": "El cliente desistió" }
+
+### Caja abierta: libro, totales por método y efectivo esperado
+GET {{Api}}/api/v1/caja/sesiones/actual
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Retiro de efectivo con motivo (o "tipo": "ingreso_otro")
+POST {{Api}}/api/v1/caja/sesiones/{{caja.response.body.$.id}}/movimientos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "tipo": "retiro", "valor": 20000, "descripcion": "Consignación en el banco" }
+
+### Cerrar caja: si lo contado no cuadra, la justificación es obligatoria
+POST {{Api}}/api/v1/caja/sesiones/{{caja.response.body.$.id}}/cerrar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "efectivoContado": 90000, "justificacion": null }
+
+### Buscar clientes por documento o nombre
+GET {{Api}}/api/v1/clientes?q=ana
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### UVT por año (Super Admin)
+GET {{Api}}/api/v1/admin/uvt
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Tasa de usura del periodo (Super Admin, efectivo anual; tome el valor de la Superfinanciera)
+PUT {{Api}}/api/v1/admin/tasas-usura/2026-12-01
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "vigenciaHasta": "2026-12-31", "tasaEfectivaAnualPct": 25.5, "fuente": "Resolución Superfinanciera" }
+
+### Política de crédito (Dueño): 1,5 % mensual sobre saldo; no puede pasar la usura vigente
+PUT {{Api}}/api/v1/cartera/politica
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "requiereAprobacionPrimerCredito": true, "bloquearSiMora": true, "horasValidezSolicitud": 24,
+  "tipoInteres": "simple_sobre_saldo", "tasaInteresMensualPct": 1.5,
+  "recargoMoraTipo": "ninguno", "recargoMoraValor": 0, "recargoMoraPeriodicidad": "unico", "diasGracia": 0,
+  "recordatorioWhatsappActivo": false, "diasRecordatorioPrevio": 2, "recordarDiaVencimiento": true, "recordarMoraCadaDias": 7
+}
+
+### Plan de cuotas antes de vender (capital = total − cuota inicial)
+POST {{Api}}/api/v1/cartera/simulacion
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "capital": 80000, "numeroCuotas": 3, "frecuencia": "mensual", "fechaPrimerVencimiento": "2027-01-15" }
+
+### Venta a crédito: 201 = venta registrada; 202 = solicitud al Dueño (primer crédito del cliente)
+# @name ventaCredito
+POST {{Api}}/api/v1/ventas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "tipo": "credito",
+  "cliente": { "tipoDocumento": "cc", "numeroDocumento": "1.098.765", "nombre": "Carlos Pérez", "telefono": "3001234567", "autorizaDatos": true },
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 1 } ],
+  "pagos": [ { "metodoPago": "efectivo", "valor": 20000 } ],
+  "credito": { "numeroCuotas": 3, "frecuencia": "mensual", "fechaPrimerVencimiento": "2027-01-15" }
+}
+
+### Solicitudes de crédito pendientes (el Dueño las aprueba o rechaza)
+GET {{Api}}/api/v1/solicitudes-credito?estado=pendiente
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cartera: primero los de más mora (filtros: estado, clienteId, responsableId, moraMinima, moraMaxima)
+GET {{Api}}/api/v1/cartera/creditos?estado=vencido
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Abono: se aplica a la cuota más antigua y entra a la caja abierta
+POST {{Api}}/api/v1/cartera/creditos/{{ventaCredito.response.body.$.creditoId}}/abonos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "valor": 30000, "metodoPago": "nequi", "referencia": "NQ-123" }
+
+### Gestión de cobro con promesa de pago
+POST {{Api}}/api/v1/cartera/creditos/{{ventaCredito.response.body.$.creditoId}}/gestiones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "canal": "llamada", "resultado": "promesa_pago", "fechaPromesaPago": "2027-01-20", "valorPromesa": 30000, "nota": "Paga el lunes" }
+
+### Ficha del cliente: créditos, cuotas, abonos, gestiones y saldo total
+GET {{Api}}/api/v1/cartera/clientes/{{ventaCredito.response.body.$.cliente.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cupo y habilitación de crédito del cliente (0 = sin tope)
+PUT {{Api}}/api/v1/clientes/{{ventaCredito.response.body.$.cliente.id}}/credito
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "creditoHabilitado": true, "cupoCredito": 500000 }
+
+### Faltantes: stock ≤ mínimo con cantidad sugerida (proveedor = nombre o alias; agrupado=true por proveedor)
+GET {{Api}}/api/v1/compras/faltantes?proveedor=PRV-BOSCH
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Faltantes en Excel (con código y referencia del proveedor)
+GET {{Api}}/api/v1/compras/faltantes/excel?proveedor=PRV-BOSCH
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Una orden por proveedor con los faltantes seleccionados (sin cantidad = la sugerida)
+# @name ordenes
+POST {{Api}}/api/v1/compras/ordenes/desde-faltantes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "productos": [ { "productoId": "{{producto.response.body.$.id}}" } ] }
+
+### La orden en Excel para enviársela al proveedor
+GET {{Api}}/api/v1/compras/ordenes/{{ordenes.response.body.$[0].id}}/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Recepción desde la orden (sin líneas = llega lo pendiente); queda en revisión
+# @name recepcion
+POST {{Api}}/api/v1/compras/recepciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "proveedorId": "{{proveedor.response.body.$.id}}", "ordenCompraId": "{{ordenes.response.body.$[0].id}}", "numeroFacturaProveedor": "FV-1001" }
+
+### Revisión: cantidad que llegó, costo de la factura y precio de venta validado pieza por pieza
+PUT {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "numeroFacturaProveedor": "FV-1001",
+  "lineas": [ { "productoId": "{{producto.response.body.$.id}}", "cantidad": 10, "costoUnitario": 61000, "precioVentaNuevo": 95000 } ]
+}
+
+### Guardar: suma stock, costo promedio, precio y costo del proveedor; fecha de pago = llegada + días de crédito
+POST {{Api}}/api/v1/compras/recepciones/{{recepcion.response.body.$.id}}/confirmar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cargar la factura PDF del proveedor (elegido antes): la lee y deja la recepción en revisión con advertencias
+# Cambie la ruta por un PDF real; el archivo queda guardado con la recepción.
+# @name recepcionPdf
+POST {{Api}}/api/v1/compras/recepciones/factura-pdf
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=FacturaPdf
+
+--FacturaPdf
+Content-Disposition: form-data; name="proveedorId"
+
+{{proveedor.response.body.$.id}}
+--FacturaPdf
+Content-Disposition: form-data; name="archivo"; filename="factura.pdf"
+Content-Type: application/pdf
+
+< ./factura.pdf
+--FacturaPdf--
+
+### El PDF original de la factura
+GET {{Api}}/api/v1/compras/recepciones/{{recepcionPdf.response.body.$.id}}/factura-pdf
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Categorías de gasto (la primera vez se crean las de uso común)
+# @name categoriasGasto
+GET {{Api}}/api/v1/gastos/categorias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Gasto en efectivo: sale de la caja abierta (desdeCaja=false si se pagó por fuera)
+POST {{Api}}/api/v1/gastos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "categoriaGastoId": "{{categoriasGasto.response.body.$[0].id}}", "descripcion": "Domicilio de repuestos", "valor": 15000, "metodoPago": "efectivo" }
+
+### Obligación recurrente: arriendo cada mes el mismo día
+# @name obligacion
+POST {{Api}}/api/v1/calendario/obligaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Arriendo del local", "categoriaGastoId": "{{categoriasGasto.response.body.$[0].id}}", "montoEstimado": 1500000, "frecuencia": "mensual", "fechaInicio": "2027-01-05", "diasAviso": 3 }
+
+### Calendario del mes con totales pendiente, vencido y pagado
+GET {{Api}}/api/v1/calendario?mes=2027-01
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Próximos pagos (lo vencido y lo de los próximos 30 días)
+GET {{Api}}/api/v1/calendario/proximos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Ajustar solo la ocurrencia de enero (la fecha de la ruta es la original)
+PUT {{Api}}/api/v1/calendario/obligaciones/{{obligacion.response.body.$.id}}/ocurrencias/2027-01-05
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "monto": 1550000, "fechaVencimiento": "2027-01-07" }
+
+### Pagarla: registra el gasto en el flujo de caja
+POST {{Api}}/api/v1/calendario/obligaciones/{{obligacion.response.body.$.id}}/ocurrencias/2027-01-05/pagar
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "metodoPago": "transferencia" }
+
+### Bitácora de auditoría de la empresa (filtros: desde, hasta, usuarioId, entidad, entidadId, accion)
+GET {{Api}}/api/v1/auditoria?entidad=productos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Bitácora de una empresa para soporte (Super Admin): reemplace el id por el de la empresa
+GET {{Api}}/api/v1/admin/auditoria?tenantId=00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Panel de finanzas del mes (periodo=dia|semana|mes con fecha, o desde y hasta)
+GET {{Api}}/api/v1/finanzas/panel?periodo=mes
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Flujo de caja de la semana en Excel
+GET {{Api}}/api/v1/finanzas/flujo-caja/excel?periodo=semana
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Mi campanita (soloNoLeidas=true para filtrar)
+GET {{Api}}/api/v1/notificaciones
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Cuántas tengo sin leer
+GET {{Api}}/api/v1/notificaciones/no-leidas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Marcar todas como leídas
+POST {{Api}}/api/v1/notificaciones/leidas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Registrar este dispositivo para push (token de Firebase; plataforma android, web o ios)
+POST {{Api}}/api/v1/notificaciones/dispositivos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "token": "token-de-firebase", "plataforma": "android", "descripcion": "Celular del Dueño" }
+
+### Mis preferencias: sin push de ventas y silencio de 22:00 a 06:00
+PUT {{Api}}/api/v1/notificaciones/preferencias
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "eventos": [ { "evento": "VENTA_REGISTRADA", "recibirPush": false, "recibirWhatsapp": false } ],
+  "silencio": { "desde": "22:00:00", "hasta": "06:00:00" }
+}
+
+### Reglas de la empresa: día sin ganancia con margen mínimo del 10 % y por WhatsApp
+PUT {{Api}}/api/v1/notificaciones/reglas
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+[ { "evento": "DIA_SIN_GANANCIA", "activa": true, "canalInapp": true, "canalPush": false, "canalWhatsapp": true,
+    "parametros": { "umbral_margen_pct": "10" } } ]
+
+### Registro de envíos (estado: pendiente|enviado|fallido|omitido; canal: push|whatsapp)
+GET {{Api}}/api/v1/notificaciones/envios?canal=whatsapp
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### WhatsApp del mes contra el tope del plan
+GET {{Api}}/api/v1/notificaciones/whatsapp/uso
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Festivos de Colombia de un año (Super Admin): los cargados o los calculados
+GET {{Api}}/api/v1/admin/festivos/2027
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Guardar los festivos calculados del año (o enviar "festivos": [ { "fecha", "nombre" } ] para corregirlos)
+PUT {{Api}}/api/v1/admin/festivos/2027
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Recordatorios por WhatsApp de un crédito (reemplace el id)
+GET {{Api}}/api/v1/cartera/creditos/00000000-0000-0000-0000-000000000000/recordatorios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Roles que el Dueño puede asignar
+GET {{Api}}/api/v1/roles
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Crear un vendedor (queda invitado; sin correo configurado, la respuesta trae enlaceInvitacion)
+# @name nuevoUsuario
+POST {{Api}}/api/v1/usuarios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Vendedor Uno", "email": "vendedor.uno@inventario.test", "telefono": "3001234567", "rol": "VENDEDOR", "sucursales": [], "descuentoMaximoPct": 5 }
+
+### Usuarios de la empresa
+GET {{Api}}/api/v1/usuarios
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Activar la cuenta con el token del enlace (queda con la sesión iniciada)
+POST {{Api}}/api/v1/auth/activar
+Content-Type: application/json
+
+{ "token": "<token del enlace>", "password": "ClaveVendedor123" }
+
+### Bloquear un usuario (cierra sus sesiones); /desbloquear lo devuelve
+POST {{Api}}/api/v1/usuarios/{{nuevoUsuario.response.body.$.usuario.id}}/bloquear
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Olvidé mi contraseña (siempre responde 204)
+POST {{Api}}/api/v1/auth/recuperar
+Content-Type: application/json
+
+{ "email": "vendedor.uno@inventario.test" }
+
+### Restablecer con el token del correo
+POST {{Api}}/api/v1/auth/restablecer
+Content-Type: application/json
+
+{ "token": "<token del enlace>", "password": "ClaveNueva456" }
+
+### Cambiar mi contraseña
+POST {{Api}}/api/v1/auth/cambiar-password
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "passwordActual": "ClaveDueno123", "passwordNueva": "ClaveDueno456" }
+
+### Empresas de la plataforma (Super Admin): buscar por nombre o NIT, estado
+GET {{Api}}/api/v1/admin/empresas?estado=activo
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Suspender una empresa (reactivar: /reactivar); reemplace el id
+POST {{Api}}/api/v1/admin/empresas/00000000-0000-0000-0000-000000000000/suspender
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Crear una sucursal (plan Pro: hasta 3 activas)
+POST {{Api}}/api/v1/sucursales
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Sede Norte", "direccion": "Calle 100 # 15-20", "ciudad": "Bogotá", "telefono": "6011234567" }
+
+### Excel: ventas a crédito del mes (los mismos filtros del historial)
+GET {{Api}}/api/v1/ventas/excel?tipo=credito&desde=2026-12-01T00:00:00-05:00
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Excel: cartera con la hoja por edades de mora
+GET {{Api}}/api/v1/cartera/creditos/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Excel: inventario valorizado
+GET {{Api}}/api/v1/inventario/valorizado/excel
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Agenda de cobro de hoy
+GET {{Api}}/api/v1/cartera/agenda
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Comprobante de un abono (reemplace el id)
+GET {{Api}}/api/v1/cartera/abonos/00000000-0000-0000-0000-000000000000/comprobante
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
+### Conteo físico de una ubicación, asignado a un usuario (reemplace el id)
+POST {{Api}}/api/v1/inventario/conteos
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "nombre": "Estante 1", "alcance": "ubicacion", "ubicacion": "Estante 1", "asignadoA": "00000000-0000-0000-0000-000000000000" }
+
+### Inventario quieto: productos con stock sin ventas en 90 días
+GET {{Api}}/api/v1/inventario/sin-movimiento?dias=90
+Authorization: Bearer {{dueno.response.body.$.accessToken}}

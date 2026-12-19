@@ -27,8 +27,19 @@ erDiagram
         boolean es_principal
         integer tiempo_entrega_dias
     }
+    proveedor_marcas {
+        uuid tenant_id FK
+        uuid proveedor_id PK, FK
+        uuid marca_id PK, FK
+        timestamptz creado_en
+    }
     productos {
+        uuid id PK
+    }
+    marcas {
         uuid id PK
     }
     productos ||--o{ producto_proveedores : "producto_id"
     proveedores ||--o{ producto_proveedores : "proveedor_id"
+    proveedores ||--o{ proveedor_marcas : "proveedor_id"
+    marcas ||--o{ proveedor_marcas : "marca_id"

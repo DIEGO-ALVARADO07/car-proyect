@@ -1,0 +1,4 @@
+# Código generado por "dotnet ef migrations": los analizadores no aplican aquí.
+[*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

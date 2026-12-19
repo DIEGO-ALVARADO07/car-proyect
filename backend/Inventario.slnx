@@ -4,15 +4,73 @@
     <Project Path="src/Api/Inventario.Api.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Caja/">
+    <Project Path="src/Modules/Caja/Inventario.Caja.Application/Inventario.Caja.Application.csproj" />
+    <Project Path="src/Modules/Caja/Inventario.Caja.Domain/Inventario.Caja.Domain.csproj" />
+    <Project Path="src/Modules/Caja/Inventario.Caja.Infrastructure/Inventario.Caja.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Calendario/">
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Application/Inventario.Calendario.Application.csproj" />
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Domain/Inventario.Calendario.Domain.csproj" />
+    <Project Path="src/Modules/Calendario/Inventario.Calendario.Infrastructure/Inventario.Calendario.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Cartera/">
+    <Project Path="src/Modules/Cartera/Inventario.Cartera.Application/Inventario.Cartera.Application.csproj" />
+    <Project Path="src/Modules/Cartera/Inventario.Cartera.Domain/Inventario.Cartera.Domain.csproj" />
+    <Project Path="src/Modules/Cartera/Inventario.Cartera.Infrastructure/Inventario.Cartera.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Catalogo/">
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Application/Inventario.Catalogo.Application.csproj" />
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Domain/Inventario.Catalogo.Domain.csproj" />
+    <Project Path="src/Modules/Catalogo/Inventario.Catalogo.Infrastructure/Inventario.Catalogo.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Compras/">
+    <Project Path="src/Modules/Compras/Inventario.Compras.Application/Inventario.Compras.Application.csproj" />
+    <Project Path="src/Modules/Compras/Inventario.Compras.Domain/Inventario.Compras.Domain.csproj" />
+    <Project Path="src/Modules/Compras/Inventario.Compras.Infrastructure/Inventario.Compras.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Existencias/">
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Application/Inventario.Existencias.Application.csproj" />
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Domain/Inventario.Existencias.Domain.csproj" />
+    <Project Path="src/Modules/Existencias/Inventario.Existencias.Infrastructure/Inventario.Existencias.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Finanzas/">
+    <Project Path="src/Modules/Finanzas/Inventario.Finanzas.Application/Inventario.Finanzas.Application.csproj" />
+    <Project Path="src/Modules/Finanzas/Inventario.Finanzas.Domain/Inventario.Finanzas.Domain.csproj" />
+    <Project Path="src/Modules/Finanzas/Inventario.Finanzas.Infrastructure/Inventario.Finanzas.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Notificaciones/">
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Application/Inventario.Notificaciones.Application.csproj" />
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Domain/Inventario.Notificaciones.Domain.csproj" />
+    <Project Path="src/Modules/Notificaciones/Inventario.Notificaciones.Infrastructure/Inventario.Notificaciones.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Importacion/">
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Application/Inventario.Importacion.Application.csproj" />
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Domain/Inventario.Importacion.Domain.csproj" />
+    <Project Path="src/Modules/Importacion/Inventario.Importacion.Infrastructure/Inventario.Importacion.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Plataforma/">
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Application/Inventario.Plataforma.Application.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Domain/Inventario.Plataforma.Domain.csproj" />
     <Project Path="src/Modules/Plataforma/Inventario.Plataforma.Infrastructure/Inventario.Plataforma.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Proveedores/">
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Application/Inventario.Proveedores.Application.csproj" />
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Domain/Inventario.Proveedores.Domain.csproj" />
+    <Project Path="src/Modules/Proveedores/Inventario.Proveedores.Infrastructure/Inventario.Proveedores.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Ventas/">
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Application/Inventario.Ventas.Application.csproj" />
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Domain/Inventario.Ventas.Domain.csproj" />
+    <Project Path="src/Modules/Ventas/Inventario.Ventas.Infrastructure/Inventario.Ventas.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/SharedKernel.Infrastructure/">
     <Project Path="src/SharedKernel.Infrastructure/Inventario.SharedKernel.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/SharedKernel/">
     <Project Path="src/SharedKernel/Inventario.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Inventario.IntegrationTests/Inventario.IntegrationTests.csproj" />
   </Folder>
 </Solution>

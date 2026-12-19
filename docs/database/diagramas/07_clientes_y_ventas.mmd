@@ -17,9 +17,9 @@ erDiagram
         boolean autoriza_datos
         boolean autoriza_whatsapp
         timestamptz fecha_autorizacion
-        text notas
+        varchar notas
         timestamptz creado_en
-        timestamptz eliminado_en
+        timestamptz actualizado_en
     }
     ventas {
         uuid id PK
@@ -27,7 +27,7 @@ erDiagram
         uuid sucursal_id FK
         varchar numero
         timestamptz fecha
-        varchar tipo_venta
+        varchar tipo
         uuid cliente_id FK
         uuid vendedor_id FK
         uuid sesion_caja_id FK
@@ -39,8 +39,10 @@ erDiagram
         varchar motivo_anulacion
         uuid anulada_por FK
         timestamptz anulada_en
+        boolean requiere_factura_electronica
         varchar estado_facturacion
         varchar numero_factura_externa
+        uuid facturada_por FK
         timestamptz facturada_en
         varchar notas
     }
@@ -74,6 +76,10 @@ erDiagram
         varchar motivo
         numeric total
         boolean reintegra_stock
+        numeric costo_devuelto
+        numeric aplicado_credito
+        numeric reembolsado
+        varchar metodo_reembolso
         uuid usuario_id FK
         uuid sesion_caja_id FK
     }
@@ -82,8 +88,10 @@ erDiagram
         uuid tenant_id FK
         uuid devolucion_id FK
         uuid venta_detalle_id FK
+        uuid producto_id FK
         numeric cantidad
         numeric valor
+        numeric costo_unitario
     }
     usuarios {
         uuid id PK
@@ -103,6 +111,7 @@ erDiagram
     usuarios ||--o{ ventas : "vendedor_id"
     sesiones_caja ||--o{ ventas : "sesion_caja_id"
     usuarios |o--o{ ventas : "anulada_por"
+    usuarios |o--o{ ventas : "facturada_por"
     ventas ||--o{ venta_detalles : "venta_id"
     productos ||--o{ venta_detalles : "producto_id"
     ventas ||--o{ venta_pagos : "venta_id"

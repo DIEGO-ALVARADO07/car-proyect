@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/TestResults/
+tests/
+src/Api/almacen/
+**/*.user
+**/appsettings.*.local.json

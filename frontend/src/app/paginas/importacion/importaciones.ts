@@ -1,0 +1,108 @@
+import { DatePipe } from '@angular/common';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { api, mensajeError } from '../../core/api';
+import { Avisos } from '../../core/avisos';
+import { descargar } from '../../core/descargas';
+import { Importacion, Pagina } from '../../core/modelos';
+import { ESTADOS_IMPORTACION } from '../../core/textos';
+
+/** RF-IMP-01 a 03: cargar el inventario desde un Excel. Primero se ve qué pasará; nada se guarda hasta confirmar. */
+@Component({
+  selector: 'app-importaciones',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule],
+  template: `
+    <h1 class="titulo-pagina">Importar desde Excel</h1>
+    <mat-card appearance="outlined" class="pasos">
+      <mat-card-content>
+        <ol>
+          <li>
+            Descargue la plantilla: trae las columnas de su tipo de negocio, instrucciones y ejemplos.
+            También sirve su propio Excel si los encabezados se parecen (Referencia, Nombre, Precio…).
+            <br /><button mat-stroked-button (click)="plantilla()"><mat-icon>download</mat-icon> Plantilla</button>
+          </li>
+          <li>
+            Súbalo (hasta 10 MB y 20.000 filas). Todavía no se guarda nada: verá qué filas están listas, cuáles quedan pendientes, repetidas o con error.
+            <br />
+            <button mat-flat-button (click)="archivo.click()" [disabled]="subiendo()"><mat-icon>upload_file</mat-icon> {{ subiendo() ? 'Leyendo el archivo…' : 'Subir el Excel' }}</button>
+            <input #archivo type="file" accept=".xlsx" hidden (change)="subir($event)" />
+          </li>
+          <li>Revise la vista previa y confirme.</li>
+        </ol>
+        @if (subiendo()) { <mat-progress-bar mode="indeterminate" /> }
+      </mat-card-content>
+    </mat-card>
+
+    <h2 class="subtitulo">Importaciones anteriores</h2>
+    @for (i of historial.value()?.items ?? []; track i.id) {
+      <a class="importacion" [routerLink]="['/importaciones', i.id]">
+        <div class="crece"><strong>{{ i.nombreArchivo }}</strong><br /><small>{{ i.creadoEn | date: 'medium' }} · {{ i.totalFilas }} filas</small></div>
+        <div>
+          @if (i.estado === 'procesada') { {{ i.productosCreados }} creados · {{ i.productosActualizados }} actualizados }
+          @else { {{ i.filasOk }} listas · {{ i.filasPendientes }} pendientes · {{ i.filasDuplicadas }} repetidas · {{ i.filasError }} con error }
+        </div>
+        <div class="estado">{{ estados[i.estado] }}</div>
+      </a>
+    } @empty {
+      @if (!historial.isLoading()) { <p class="vacio">Todavía no ha importado nada.</p> }
+    }
+  `,
+  styles: `
+    .pasos ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .pasos button { margin-top: 8px; }
+    .subtitulo { font: var(--mat-sys-title-medium); margin: 24px 0 8px; }
+    .importacion { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 12px; border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; margin-bottom: 8px; color: inherit; text-decoration: none; }
+    .importacion:hover { background: var(--mat-sys-surface-container-high); }
+    .crece { flex: 1 1 240px; }
+    .estado { min-width: 110px; text-align: right; font-weight: 500; }
+    small { color: var(--mat-sys-on-surface-variant); }
+    .vacio { color: var(--mat-sys-on-surface-variant); }
+  `,
+})
+export class Importaciones {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly avisos = inject(Avisos);
+  protected readonly estados = ESTADOS_IMPORTACION;
+  protected readonly subiendo = signal(false);
+
+  protected readonly historial = rxResource({
+    stream: () => this.http.get<Pagina<Importacion>>(api('/api/v1/importaciones'), { params: new HttpParams().set('tamano', 20) }),
+  });
+
+  protected async plantilla(): Promise<void> {
+    try {
+      await descargar(this.http, '/api/v1/importaciones/plantilla', undefined, 'plantilla-inventario.xlsx');
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
+
+  protected async subir(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    this.subiendo.set(true);
+    try {
+      const i = await firstValueFrom(this.http.post<Importacion>(api('/api/v1/importaciones'), datos));
+      await this.router.navigate(['/importaciones', i.id]);
+    } catch (err) {
+      this.avisos.error(err);
+    } finally {
+      this.subiendo.set(false);
+    }
+  }
+
+  protected readonly error = mensajeError;
+}

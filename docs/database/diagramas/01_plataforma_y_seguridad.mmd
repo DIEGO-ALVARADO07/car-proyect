@@ -35,7 +35,6 @@ erDiagram
         varchar zona_horaria
         char moneda
         date fecha_vencimiento_plan
-        jsonb configuracion
         timestamptz creado_en
         timestamptz actualizado_en
     }
@@ -56,12 +55,9 @@ erDiagram
         varchar nombre
         varchar email UK
         varchar telefono
-        varchar whatsapp
         varchar password_hash
         boolean es_super_admin
         numeric descuento_maximo_pct
-        time silencio_desde
-        time silencio_hasta
         varchar estado
         integer intentos_fallidos
         timestamptz ultimo_acceso
@@ -95,6 +91,15 @@ erDiagram
         uuid usuario_id PK, FK
         uuid sucursal_id PK, FK
     }
+    tokens_cuenta {
+        uuid id PK
+        uuid usuario_id FK
+        varchar tipo
+        varchar token_hash UK
+        timestamptz expira_en
+        timestamptz usado_en
+        timestamptz creado_en
+    }
     refresh_tokens {
         uuid id PK
         uuid usuario_id FK
@@ -114,6 +119,17 @@ erDiagram
         varchar prefijo
         bigint siguiente_numero
     }
+    configuraciones_empresa {
+        uuid tenant_id PK
+        boolean permitir_stock_negativo
+        uuid actualizado_por FK
+        timestamptz actualizado_en
+    }
+    valores_uvt {
+        integer anio PK
+        numeric valor
+        timestamptz actualizado_en
+    }
     festivos {
         date fecha PK
         char pais PK
@@ -126,6 +142,7 @@ erDiagram
         date vigencia_hasta
         numeric tasa_efectiva_anual_pct
         varchar fuente
+        timestamptz actualizado_en
     }
     planes ||--o{ tenants : "plan_id"
     plantillas_industria ||--o{ tenants : "plantilla_industria_id"
@@ -142,3 +159,6 @@ erDiagram
     refresh_tokens |o--o{ refresh_tokens : "reemplazado_por_id"
     tenants ||--o{ consecutivos : "tenant_id"
     sucursales |o--o{ consecutivos : "sucursal_id"
+    tenants ||--o| configuraciones_empresa : "tenant_id"
+    usuarios |o--o{ configuraciones_empresa : "actualizado_por"
+    usuarios ||--o{ tokens_cuenta : "usuario_id"

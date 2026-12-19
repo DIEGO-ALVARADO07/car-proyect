@@ -1,5 +1,6 @@
 using Inventario.Plataforma.Domain.Industrias;
 using Inventario.Plataforma.Domain.Planes;
+using Inventario.SharedKernel.Domain;
 
 namespace Inventario.Plataforma.Infrastructure.Persistence.Configurations;
 
@@ -22,11 +23,21 @@ internal static class DatosIniciales
         Plan.Crear(PlanProId, "PRO", "Pro", 0, maxUsuarios: 10, maxSucursales: 3, maxProductos: 20_000, maxWhatsappMes: 300, Fecha),
     ];
 
+    /// <summary>RF-CAT-02: atributos extra de los repuestos (igual a docs/database/03_datos_iniciales.sql).</summary>
+    public static IReadOnlyList<DefinicionAtributo> AtributosRepuestos =>
+    [
+        new("referencia_oem", "Referencia OEM", TipoAtributo.Texto),
+        new("referencias_alternas", "Referencias alternas", TipoAtributo.Lista),
+        new("lado", "Lado", TipoAtributo.Opcion, ["Izquierdo", "Derecho", "Delantero", "Trasero", "N/A"]),
+        new("origen", "Origen", TipoAtributo.Opcion, ["Original", "Homologado", "Genérico"]),
+        new("garantia_meses", "Garantía (meses)", TipoAtributo.Numero),
+    ];
+
     public static PlantillaIndustria[] PlantillasIndustria =>
     [
         PlantillaIndustria.Crear(PlantillaRepuestosId, "REPUESTOS_AUTO", "Repuestos automotrices",
-            "Almacenes de repuestos para carro y moto", usaCompatibilidad: true, Fecha),
+            "Almacenes de repuestos para carro y moto", usaCompatibilidad: true, AtributosRepuestos, Fecha),
         PlantillaIndustria.Crear(PlantillaGenericoId, "GENERICO", "Comercio general",
-            "Plantilla base sin atributos especiales", usaCompatibilidad: false, Fecha),
+            "Plantilla base sin atributos especiales", usaCompatibilidad: false, esquemaAtributos: [], Fecha),
     ];
 }

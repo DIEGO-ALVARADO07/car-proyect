@@ -1,4 +1,5 @@
 using Inventario.Plataforma.Domain.Seguridad;
+using Inventario.Plataforma.Domain.Sucursales;
 using Inventario.Plataforma.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -37,6 +38,16 @@ internal sealed class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             roles.HasOne<Rol>().WithMany().HasForeignKey(r => r.RolId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Navigation(u => u.Roles).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(u => u.Sucursales, sucursales =>
+        {
+            sucursales.ToTable("usuario_sucursales");
+            sucursales.WithOwner().HasForeignKey("UsuarioId");
+            sucursales.Property<Guid>("UsuarioId");
+            sucursales.HasKey("UsuarioId", nameof(UsuarioSucursal.SucursalId));
+            sucursales.HasOne<Sucursal>().WithMany().HasForeignKey(s => s.SucursalId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(u => u.Sucursales).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Ignore(u => u.DomainEvents);
     }
