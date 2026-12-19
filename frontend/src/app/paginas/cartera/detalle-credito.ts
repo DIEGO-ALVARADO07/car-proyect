@@ -16,13 +16,14 @@ import { Cargo, ComprobanteAbono, Credito, Gestion } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { CANALES_GESTION, ESTADOS_CREDITO, ESTADOS_CUOTA, FRECUENCIAS, RESULTADOS_GESTION, metodoPago, texto } from '../../core/textos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
+import { RecordatoriosCredito } from './recordatorios';
 import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, ResultadoAbono, ResultadoGestion } from './dialogos';
 
 /** RF-CAR-06 a 09, 25, 26: el crédito con su plan, abonos, gestiones de cobro y recargos por mora. */
 @Component({
   selector: 'app-detalle-credito',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatTooltipModule, RecordatoriosCredito],
   template: `
     <div class="encabezado">
       <a mat-icon-button routerLink="/cartera" aria-label="Volver a la cartera"><mat-icon>arrow_back</mat-icon></a>
@@ -117,6 +118,8 @@ import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, Resultado
           } @empty { <p class="vacio">Sin gestiones.</p> }
         </section>
       </div>
+
+      <app-recordatorios-credito [creditoId]="c.id" />
 
       @if ((cargos.value() ?? []).length > 0) {
         <h2 class="subtitulo">Recargos por mora</h2>
