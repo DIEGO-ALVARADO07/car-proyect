@@ -18,4 +18,8 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/cartera', texto: 'Cartera', icono: 'account_balance_wallet', permiso: 'cartera.ver' },
   { ruta: '/solicitudes-credito', texto: 'Solicitudes de crédito', icono: 'approval', permiso: 'ventas.registrar' },
   { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver' },
+  { ruta: '/inventario/conteos', texto: 'Conteos físicos', icono: 'fact_check', permiso: 'inventario.contar' },
+  { ruta: '/inventario/sin-movimiento', texto: 'Inventario quieto', icono: 'hourglass_bottom', permiso: 'reportes.ver' },
+  { ruta: '/compras', texto: 'Compras', icono: 'shopping_cart', permiso: 'compras.gestionar' },
+  { ruta: '/proveedores', texto: 'Proveedores', icono: 'local_shipping', permiso: 'proveedores.gestionar' },
 ];

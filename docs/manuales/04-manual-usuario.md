@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro) y **Solicitudes de crédito**. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras** y **Proveedores**. Faltan en la web la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -149,16 +149,17 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 
 ### Consultar (todos)
 
-- Buscar productos (`GET /api/v1/productos`, `GET /api/v1/productos/buscar`), ver el detalle, el stock por sucursal (`/existencias`) y los vehículos compatibles (`/compatibilidades`).
+- En **Productos**: buscar, filtrar por estado y descargar en Excel (`GET /api/v1/productos`). Al pulsar uno se abre su **ficha**: stock (en rojo si está en el mínimo o por debajo), precio, costo y margen (con permiso), categoría, marca, ubicación, los datos propios de la industria, sus proveedores y el **kardex** con filtro por tipo de movimiento y Excel (`/existencias`, `/kardex`). Los vehículos compatibles se consultan por ahora en la API (`/compatibilidades`).
 - El vendedor no ve costos ni márgenes.
 
 ### Catálogo (Dueño)
 
-- **Crear o editar** productos, categorías (con subcategorías) y marcas. Si faltan datos, el producto queda **pendiente** y se completa luego.
+- **Crear o editar** productos: botón **Producto nuevo** en Productos o **Editar** en la ficha. Las categorías y marcas nuevas se crean con el **+** junto a cada lista. Si faltan datos, el producto queda **pendiente** (la ficha dice qué le falta) y se completa luego.
+- **Inventario valorizado**: botón en Productos, descarga el Excel con stock × costo promedio y a precio de venta (solo con permiso de ver costos).
 - **Precios**: cada cambio de precio o costo queda en el historial (`/historial-precios`). Cambiar precio, nombre o estado avisa a los vendedores.
-- **Proveedores del producto**: varios por producto, uno principal, con su referencia y costo.
+- **Proveedores del producto**: en la ficha, **Agregar proveedor**: varios por producto, uno principal (a quien se le pide), con su referencia, costo y días de entrega. Sin proveedor, el producto no entra en las órdenes de compra.
 - **Compatibilidades** (repuestos): marca, línea, años y motor del vehículo.
-- **Inactivar** retira el producto sin borrar su historia.
+- **Inactivar** (botón en la ficha) retira el producto sin borrar su historia; **Reactivar** lo devuelve.
 
 ### Importar el inventario desde Excel (Dueño)
 
@@ -171,29 +172,40 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 
 ### Conteo físico
 
-1. **El Dueño crea el conteo** (`POST /api/v1/inventario/conteos`): sucursal, nombre, qué se cuenta (todo, una categoría con sus subcategorías, una ubicación como "Estante 1" o una selección de productos) y a quién se le asigna. El sistema guarda el stock de ese momento.
+En el menú, **Conteos físicos**.
+
+1. **El Dueño crea el conteo** con **Nuevo conteo** (`POST /api/v1/inventario/conteos`): sucursal, nombre, qué se cuenta (todo, una categoría con sus subcategorías, una ubicación como "Estante 1" o una selección de productos) y a quién se le asigna. El sistema guarda el stock de ese momento.
 2. **Quien lo tiene asignado cuenta** sin ver el stock del sistema:
-   - en la app, producto por producto (`PUT /api/v1/inventario/conteos/{id}/cantidades`), o
-   - con Excel: descarga la lista (`GET .../excel`), llena la columna "Cantidad contada" y la sube (`POST .../excel`). Lo que no se pudo leer vuelve con el número de fila.
-   - Puede corregir mientras el conteo esté abierto y, al final, lo **termina** (`POST .../terminar`).
-3. **El Dueño revisa** las diferencias (sistema contra contado) y lo **aprueba** (`POST .../aprobar`): cada diferencia queda en el kardex como ajuste de conteo. También puede reabrirlo para contar otra vez o cancelarlo.
+   - en la pantalla del conteo, escribiendo cada cantidad y pulsando **Guardar** (hay un buscador para encontrar el producto) (`PUT /api/v1/inventario/conteos/{id}/cantidades`), o
+   - con Excel: **Lista en Excel** (`GET .../excel`), llena la columna "Cantidad contada" y la sube con **Subir Excel lleno** (`POST .../excel`). Lo que no se pudo leer vuelve con el número de fila.
+   - Puede corregir mientras el conteo esté abierto y, al final, pulsa **Terminé de contar** (`POST .../terminar`).
+3. **El Dueño revisa** las diferencias (sistema contra contado, las filas con diferencia en rojo) y pulsa **Aprobar y ajustar el stock** (`POST .../aprobar`): cada diferencia queda en el kardex como ajuste de conteo. También puede **Contar de nuevo** o **Cancelar el conteo**.
 
 Se puede seguir vendiendo mientras se cuenta: el ajuste es la diferencia entre lo contado y el stock del momento en que se creó el conteo, así que las ventas de ese rato no se pierden.
 
 ### Ajustar el stock (Dueño)
 
-`POST /api/v1/inventario/ajustes` con lo contado (`cantidadFinal`) o la diferencia, y el motivo. Queda en el kardex (`GET /api/v1/productos/{id}/kardex`).
+En la ficha del producto, **Ajustar stock**: **Hay en total** (lo que hay de verdad) o **Sumar o restar** (la diferencia), y el motivo (`POST /api/v1/inventario/ajustes`). No deja el stock en negativo y queda en el kardex.
+
+### Inventario quieto
+
+En el menú, **Inventario quieto**: los productos con stock que no se venden hace 30, 60, 90, 180 o 365 días (o nunca), con cuánta plata hay quieta al costo y el Excel (`GET /api/v1/inventario/sin-movimiento`).
 
 ---
 
-## 7. Compras (Dueño)
+## 7. Compras y proveedores (Dueño)
 
-1. **Faltantes**: productos con stock en el mínimo o por debajo, con la cantidad sugerida y filtros por proveedor, categoría o marca; también en Excel (`/api/v1/compras/faltantes`).
-2. **Órdenes de compra**: una por proveedor, a mano o desde los faltantes; se marcan enviadas y se exportan a Excel.
-3. **Recepción de mercancía**:
-   - A mano: con o sin orden, total o parcial.
-   - **Desde la factura PDF del proveedor**: elegir el proveedor y subir el PDF (`POST /api/v1/compras/recepciones/factura-pdf`). El sistema lee número, fecha, totales y líneas; lo que no pudo leer queda marcado para revisarlo. Las facturas escaneadas o en foto todavía no se leen: se escriben las líneas a mano.
-4. **Revisión**: antes de guardar se revisa cada línea y el **precio de venta**. Nada cambia hasta *Guardar* (`/confirmar`): entonces suma el stock, actualiza el costo promedio y agenda el pago al proveedor según sus días de crédito (60 por defecto).
+**Proveedores** (menú): buscar, **Proveedor nuevo**, editar e inactivar o reactivar (no se borran). Los **días de crédito** de cada uno fijan cuándo se le paga cada compra (0 = de contado).
+
+En el menú, **Compras**, con tres pestañas:
+
+1. **Faltantes**: productos con stock en el mínimo o por debajo, agrupados por proveedor, con la cantidad sugerida. Llegan todos marcados: se desmarca lo que no se quiere pedir y se ajusta la cantidad. **Generar órdenes** crea una orden en borrador por proveedor; **Excel** descarga lo marcado (`/api/v1/compras/faltantes`).
+2. **Órdenes de compra**: también **Orden nueva** a mano (proveedor, productos, cantidades y costo). En la orden: **Marcar como enviada**, **Excel para el proveedor**, **Cancelar la orden** (si no ha llegado nada) y **Recibir mercancía**, que carga lo pendiente de la orden en una recepción en revisión.
+3. **Recepciones** de mercancía:
+   - Desde una orden (botón **Recibir mercancía**), total o parcial.
+   - **Recepción sin orden**: proveedor, número de factura y lo que llegó.
+   - **Cargar factura PDF**: elegir el proveedor y subir el PDF (`POST /api/v1/compras/recepciones/factura-pdf`). El sistema lee número, fecha, totales y líneas; lo que no pudo leer queda marcado para revisarlo. Las facturas escaneadas o en foto todavía no se leen: se escriben las líneas a mano.
+4. **Revisión**: antes de guardar se revisa cada línea: cantidad, costo (en naranja si sube frente al costo promedio de hoy), **precio de venta** (con el anterior debajo si cambia) y margen; se desmarca lo que no llegó, se asigna el producto a las líneas de la factura que no se reconocieron y se pueden agregar productos. **Guardar borrador** guarda sin efecto. Nada cambia hasta **Confirmar recepción** (`/confirmar`): entonces suma el stock, actualiza el costo promedio y los precios, y agenda el pago al proveedor según sus días de crédito (60 por defecto). **Descartar** la borra sin dejar ningún efecto.
 
 ---
 

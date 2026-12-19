@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,8 +12,11 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, startWith } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
+import { Avisos } from '../../core/avisos';
+import { descargar } from '../../core/descargas';
 import { Pagina, Producto } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 
@@ -22,10 +26,21 @@ import { Sesion } from '../../core/sesion';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, CurrencyPipe, DecimalPipe, MatTableModule, MatPaginatorModule, MatFormFieldModule, MatInputModule,
-    MatSelectModule, MatIconModule, MatChipsModule, MatProgressBarModule,
+    MatSelectModule, MatIconModule, MatChipsModule, MatProgressBarModule, MatButtonModule, RouterLink,
   ],
   template: `
-    <h1 class="titulo-pagina">Productos</h1>
+    <div class="encabezado">
+      <h1 class="titulo-pagina">Productos</h1>
+      <div class="botones">
+        <button mat-stroked-button (click)="excel()"><mat-icon>download</mat-icon> Excel</button>
+        @if (verCostos) {
+          <button mat-stroked-button (click)="valorizado()"><mat-icon>request_quote</mat-icon> Inventario valorizado</button>
+        }
+        @if (sesion.tiene('productos.gestionar')) {
+          <a mat-flat-button routerLink="/productos/nuevo"><mat-icon>add</mat-icon> Producto nuevo</a>
+        }
+      </div>
+    </div>
     <div class="fila-filtros">
       <mat-form-field class="buscar">
         <mat-label>Buscar por referencia o nombre</mat-label>
@@ -88,7 +103,7 @@ import { Sesion } from '../../core/sesion';
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columnas; sticky: true"></tr>
-        <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+        <tr mat-row *matRowDef="let fila; columns: columnas" class="fila" (click)="abrir(fila)"></tr>
         <tr class="mat-row" *matNoDataRow>
           <td class="vacio" [attr.colspan]="columnas.length">{{ productos.isLoading() ? 'Cargando…' : 'No hay productos con ese filtro.' }}</td>
         </tr>
@@ -105,6 +120,10 @@ import { Sesion } from '../../core/sesion';
   `,
   styles: `
     .buscar { flex: 1 1 320px; }
+    .encabezado { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .botones { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fila { cursor: pointer; }
+    .fila:hover { background: var(--mat-sys-surface-container-high); }
     .tabla { overflow: auto; }
     table { width: 100%; }
     .bajo { color: var(--mat-sys-error); font-weight: 600; }
@@ -115,7 +134,10 @@ import { Sesion } from '../../core/sesion';
 })
 export class Productos {
   private readonly http = inject(HttpClient);
-  private readonly verCostos = inject(Sesion).tiene('productos.ver_costos');
+  private readonly router = inject(Router);
+  private readonly avisos = inject(Avisos);
+  protected readonly sesion = inject(Sesion);
+  protected readonly verCostos = this.sesion.tiene('productos.ver_costos');
   protected readonly mensaje = mensajeError;
 
   protected readonly buscar = new FormControl('', { nonNullable: true });
@@ -142,6 +164,29 @@ export class Productos {
   constructor() {
     // Una búsqueda nueva vuelve a la primera página.
     this.buscar.valueChanges.subscribe(() => this.pagina.set(0));
+  }
+
+  protected abrir(p: Producto): void {
+    void this.router.navigate(['/productos', p.id]);
+  }
+
+  protected async excel(): Promise<void> {
+    let p = new HttpParams();
+    if (this.buscar.value.trim()) p = p.set('buscar', this.buscar.value.trim());
+    if (this.estado()) p = p.set('estado', this.estado());
+    try {
+      await descargar(this.http, '/api/v1/productos/excel', p, 'productos.xlsx');
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
+
+  protected async valorizado(): Promise<void> {
+    try {
+      await descargar(this.http, '/api/v1/inventario/valorizado/excel', undefined, 'inventario-valorizado.xlsx');
+    } catch (e) {
+      this.avisos.error(e);
+    }
   }
 
   protected cambiarPagina(e: PageEvent): void {

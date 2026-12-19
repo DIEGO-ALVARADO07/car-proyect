@@ -412,3 +412,254 @@ export interface SolicitudCreditoDetalle {
   lineas: { productoId: string; referencia: string; descripcion: string; cantidad: number; precioUnitario: number; descuento: number }[];
   notas: string | null;
 }
+
+// ---------- Catálogo e inventario ----------
+
+export interface ProductoDetalle extends Producto {
+  descripcion: string | null;
+  categoriaId: string | null;
+  marcaId: string | null;
+  stockMaximo: number | null;
+  atributos: Record<string, unknown>;
+  proveedorPrincipalId: string | null;
+  proveedorPrincipalNombre: string | null;
+  creadoEn: string;
+  actualizadoEn: string | null;
+}
+
+export interface Categoria {
+  id: string;
+  nombre: string;
+  categoriaPadreId: string | null;
+  activa: boolean;
+}
+
+export interface Marca {
+  id: string;
+  nombre: string;
+}
+
+export interface DefinicionAtributo {
+  clave: string;
+  etiqueta: string;
+  tipo: 'texto' | 'numero' | 'opcion' | 'lista' | 'si_no';
+  opciones: string[] | null;
+}
+
+export interface PlantillaCatalogo {
+  codigo: string;
+  nombre: string;
+  usaCompatibilidad: boolean;
+  atributos: DefinicionAtributo[];
+}
+
+export interface Existencias {
+  productoId: string;
+  referencia: string;
+  nombre: string | null;
+  unidadMedida: string;
+  total: number;
+  sucursales: { sucursalId: string; sucursalNombre: string; esPrincipal: boolean; cantidad: number }[];
+}
+
+export type TipoMovimientoInventario =
+  | 'carga_inicial' | 'venta' | 'anulacion_venta' | 'devolucion' | 'compra' | 'ajuste_conteo' | 'ajuste_manual';
+
+export interface MovimientoInventario {
+  id: string;
+  sucursalNombre: string;
+  tipo: TipoMovimientoInventario;
+  cantidad: number;
+  costoUnitario: number | null;
+  saldoResultante: number;
+  documentoTipo: string | null;
+  documentoId: string | null;
+  motivo: string | null;
+  fecha: string;
+}
+
+export type EstadoConteo = 'abierto' | 'en_revision' | 'aprobado' | 'cancelado';
+
+export interface ConteoLinea {
+  productoId: string;
+  referencia: string;
+  nombre: string | null;
+  unidadMedida: string;
+  ubicacion: string | null;
+  cantidadSistema: number | null;
+  cantidadContada: number | null;
+  diferencia: number | null;
+  contadoEn: string | null;
+}
+
+export interface Conteo {
+  id: string;
+  numero: string;
+  nombre: string;
+  sucursalNombre: string;
+  alcance: 'total' | 'categoria' | 'ubicacion' | 'seleccion';
+  estado: EstadoConteo;
+  asignadoNombre: string | null;
+  productos: number;
+  contados: number;
+  conDiferencia: number;
+  creadoEn: string;
+  aprobadoEn: string | null;
+  lineas: ConteoLinea[];
+}
+
+export interface InventarioQuieto {
+  dias: number;
+  productos: number;
+  unidades: number;
+  valorInmovilizado: number | null;
+  items: {
+    productoId: string;
+    referencia: string;
+    nombre: string | null;
+    ubicacion: string | null;
+    stock: number;
+    costoPromedio: number | null;
+    valorInmovilizado: number | null;
+    ultimaVenta: string | null;
+    diasSinVender: number | null;
+  }[];
+}
+
+// ---------- Proveedores y compras ----------
+
+export interface Proveedor {
+  id: string;
+  codigo: string | null;
+  nombre: string;
+  nit: string | null;
+  contactoNombre: string | null;
+  telefono: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  direccion: string | null;
+  ciudad: string | null;
+  diasCredito: number;
+  notas: string | null;
+  activo: boolean;
+}
+
+export interface Faltante {
+  productoId: string;
+  referencia: string;
+  nombre: string | null;
+  categoria: string | null;
+  marca: string | null;
+  unidadMedida: string;
+  stockActual: number;
+  stockMinimo: number;
+  stockMaximo: number | null;
+  cantidadSugerida: number;
+  proveedorId: string | null;
+  proveedorNombre: string | null;
+  referenciaProveedor: string | null;
+  costoProveedor: number | null;
+  otrosProveedores: number;
+}
+
+export interface GrupoFaltantes {
+  proveedorId: string | null;
+  proveedorNombre: string;
+  proveedorCodigo: string | null;
+  costoEstimado: number;
+  productos: Faltante[];
+}
+
+export type EstadoOrden = 'borrador' | 'enviada' | 'parcial' | 'recibida' | 'cancelada';
+
+export interface OrdenCompra {
+  id: string;
+  numero: string;
+  fecha: string;
+  fechaEsperada: string | null;
+  estado: EstadoOrden;
+  proveedorId: string;
+  proveedorNombre: string;
+  proveedorCodigo: string | null;
+  totalEstimado: number;
+  notas: string | null;
+  creadoEn: string;
+  enviadaEn: string | null;
+  lineas: {
+    id: string;
+    productoId: string;
+    referencia: string;
+    nombre: string | null;
+    referenciaProveedor: string | null;
+    cantidadPedida: number;
+    cantidadRecibida: number;
+    pendiente: number;
+    costoUnitario: number | null;
+  }[];
+}
+
+export interface OrdenResumen {
+  id: string;
+  numero: string;
+  fecha: string;
+  estado: EstadoOrden;
+  proveedorId: string;
+  proveedorNombre: string;
+  totalEstimado: number;
+  productos: number;
+}
+
+export interface RecepcionLinea {
+  id: string;
+  linea: number;
+  productoId: string | null;
+  referencia: string | null;
+  nombre: string | null;
+  referenciaProveedor: string | null;
+  descripcionFactura: string | null;
+  incluida: boolean;
+  cantidad: number;
+  costoUnitario: number;
+  subtotal: number;
+  costoPromedioActual: number | null;
+  precioVentaAnterior: number | null;
+  precioVentaNuevo: number | null;
+}
+
+export type EstadoRecepcion = 'en_revision' | 'confirmada' | 'descartada';
+
+export interface Recepcion {
+  id: string;
+  estado: EstadoRecepcion;
+  origen: 'manual' | 'factura_pdf';
+  fecha: string;
+  proveedorId: string;
+  proveedorNombre: string;
+  ordenCompraId: string | null;
+  ordenNumero: string | null;
+  numeroFacturaProveedor: string | null;
+  fechaFactura: string | null;
+  total: number;
+  totalFactura: number | null;
+  diasCredito: number | null;
+  fechaVencimientoPago: string | null;
+  recibidoPorNombre: string;
+  confirmadoEn: string | null;
+  notas: string | null;
+  archivoNombre: string | null;
+  advertenciasLectura: string[];
+  lineas: RecepcionLinea[];
+}
+
+export interface RecepcionResumen {
+  id: string;
+  estado: EstadoRecepcion;
+  fecha: string;
+  proveedorId: string;
+  proveedorNombre: string;
+  numeroFacturaProveedor: string | null;
+  total: number;
+  fechaVencimientoPago: string | null;
+  ordenNumero: string | null;
+  origen: 'manual' | 'factura_pdf';
+}

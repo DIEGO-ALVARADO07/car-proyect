@@ -84,3 +84,34 @@ export const ESTADOS_SOLICITUD: Record<string, string> = {
   vencida: 'Vencida',
   cancelada: 'Retirada',
 };
+
+export const MOVIMIENTOS_INVENTARIO: Record<string, string> = {
+  carga_inicial: 'Carga inicial',
+  venta: 'Venta',
+  anulacion_venta: 'Anulación de venta',
+  devolucion: 'Devolución',
+  compra: 'Compra',
+  ajuste_conteo: 'Ajuste por conteo',
+  ajuste_manual: 'Ajuste manual',
+};
+
+export const ESTADOS_CONTEO: Record<string, string> = {
+  abierto: 'Contando',
+  en_revision: 'En revisión',
+  aprobado: 'Aprobado',
+  cancelado: 'Cancelado',
+};
+
+export const ESTADOS_ORDEN: Record<string, string> = {
+  borrador: 'Borrador',
+  enviada: 'Enviada',
+  parcial: 'Recibida en parte',
+  recibida: 'Recibida',
+  cancelada: 'Cancelada',
+};
+
+export const ESTADOS_RECEPCION: Record<string, string> = {
+  en_revision: 'En revisión',
+  confirmada: 'Confirmada',
+  descartada: 'Descartada',
+};
