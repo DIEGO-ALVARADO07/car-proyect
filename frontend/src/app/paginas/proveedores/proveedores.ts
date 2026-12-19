@@ -12,6 +12,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, firstValueFrom, map, startWith } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
@@ -133,7 +134,7 @@ export class DialogoProveedor {
         </ng-container>
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef></th>
-          <td mat-cell *matCellDef="let p" class="numero">
+          <td mat-cell *matCellDef="let p" class="numero" (click)="$event.stopPropagation()">
             <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Opciones"><mat-icon>more_vert</mat-icon></button>
             <mat-menu #menu="matMenu">
               <button mat-menu-item (click)="editar(p)"><mat-icon>edit</mat-icon> Editar</button>
@@ -142,7 +143,7 @@ export class DialogoProveedor {
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-        <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+        <tr mat-row *matRowDef="let fila; columns: columnas" class="fila" (click)="abrir(fila)"></tr>
         <tr class="mat-row" *matNoDataRow><td class="vacio" [attr.colspan]="columnas.length">No hay proveedores.</td></tr>
       </table>
     </div>
@@ -153,10 +154,13 @@ export class DialogoProveedor {
     .buscar { flex: 1 1 320px; max-width: 480px; }
     small { color: var(--mat-sys-on-surface-variant); }
     .vacio { padding: 24px; text-align: center; color: var(--mat-sys-on-surface-variant); }
+    .fila { cursor: pointer; }
+    .fila:hover { background: var(--mat-sys-surface-container-high); }
   `,
 })
 export class Proveedores {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
   protected readonly error = mensajeError;
@@ -183,6 +187,10 @@ export class Proveedores {
 
   protected paginar(e: PageEvent): void {
     this.pagina.set(e.pageIndex);
+  }
+
+  protected abrir(p: Proveedor): void {
+    void this.router.navigate(['/proveedores', p.id]);
   }
 
   protected async editar(p: Proveedor | null): Promise<void> {

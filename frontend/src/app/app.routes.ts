@@ -104,6 +104,12 @@ export const routes: Routes = [
         title: 'Proveedores',
       },
       {
+        path: 'proveedores/:id',
+        canActivate: [conPermiso('proveedores.gestionar')],
+        loadComponent: () => import('./paginas/proveedores/detalle-proveedor').then(m => m.DetalleProveedor),
+        title: 'Proveedor',
+      },
+      {
         path: 'gastos',
         canActivate: [conPermiso('gastos.registrar')],
         loadComponent: () => import('./paginas/gastos/gastos').then(m => m.Gastos),
