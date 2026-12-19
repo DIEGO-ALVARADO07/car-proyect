@@ -14,5 +14,8 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/ventas/nueva', texto: 'Nueva venta', icono: 'point_of_sale', permiso: 'ventas.registrar' },
   { ruta: '/ventas', texto: 'Ventas', icono: 'receipt_long', permiso: 'ventas.registrar', exacto: true },
   { ruta: '/caja', texto: 'Mi caja', icono: 'payments', permiso: 'caja.operar' },
+  { ruta: '/clientes', texto: 'Clientes', icono: 'group', permiso: 'ventas.registrar' },
+  { ruta: '/cartera', texto: 'Cartera', icono: 'account_balance_wallet', permiso: 'cartera.ver' },
+  { ruta: '/solicitudes-credito', texto: 'Solicitudes de crédito', icono: 'approval', permiso: 'ventas.registrar' },
   { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver' },
 ];

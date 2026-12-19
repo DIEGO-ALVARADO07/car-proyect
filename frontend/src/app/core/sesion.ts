@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -34,8 +34,12 @@ export class Sesion {
   }
 
   /** Al abrir la aplicación: si hay sesión guardada, la retoma sin pedir la contraseña. */
+  /** Retoma la sesión guardada. Si el servidor no responde (arrancando, sin red), reintenta un par de veces. */
   async iniciar(): Promise<void> {
-    if (localStorage.getItem(CLAVE_RENOVACION)) await this.renovar();
+    for (let intento = 0; intento < 3 && localStorage.getItem(CLAVE_RENOVACION); intento++) {
+      if (await this.renovar()) return;
+      await new Promise(r => setTimeout(r, 1500));
+    }
   }
 
   async login(email: string, password: string): Promise<void> {
@@ -80,8 +84,10 @@ export class Sesion {
       const tokens = await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/refresh'), { refreshToken }));
       await this.abrir(tokens);
       return true;
-    } catch {
-      this.cerrarLocal();
+    } catch (e) {
+      // Solo se olvida la sesión si el servidor la rechazó; una caída momentánea no debe sacar al usuario.
+      const rechazada = e instanceof HttpErrorResponse && e.status >= 400 && e.status < 500;
+      if (rechazada) this.cerrarLocal();
       return false;
     }
   }

@@ -18,11 +18,11 @@ import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, firstValueFrom, map, of, startWith } from 'rxjs';
 import { api, codigoError, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { fechaIso, sumarDias } from '../../core/fechas';
+import { fechaIso, hoy, sumarDias } from '../../core/fechas';
 import { ClienteResumen, MetodoPago, Pagina, PlanCredito, Producto, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { METODOS_PAGO } from '../../core/textos';
-import { DialogoCliente } from './dialogo-cliente';
+import { DialogoCliente } from '../clientes/dialogo-cliente';
 
 interface LineaCarrito {
   producto: Producto;
@@ -308,7 +308,7 @@ export class NuevaVenta {
 
   protected readonly cop = COP;
   protected readonly metodos = METODOS_PAGO;
-  protected readonly manana = sumarDias(new Date(), 1);
+  protected readonly manana = sumarDias(hoy(), 1);
   protected readonly sinTexto = () => '';
 
   protected readonly cajaAbierta = signal<boolean | null>(null);
@@ -328,7 +328,7 @@ export class NuevaVenta {
     metodoInicial: ['efectivo' as MetodoPago],
     numeroCuotas: [3, [Validators.required, Validators.min(1), Validators.max(60)]],
     frecuencia: ['mensual'],
-    primerVencimiento: [sumarDias(new Date(), 30), Validators.required],
+    primerVencimiento: [sumarDias(hoy(), 30), Validators.required],
   });
 
   private readonly textoProducto = this.texto(this.buscarProducto);

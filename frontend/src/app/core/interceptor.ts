@@ -26,7 +26,8 @@ export const interceptorSesion: HttpInterceptorFn = (req, next) => {
       return from(sesion.renovar()).pipe(
         switchMap(renovada => {
           if (!renovada) {
-            void router.navigateByUrl('/login');
+            // Si el servidor rechazó la sesión, al login; si solo falló la conexión, se muestra el error y ya.
+            if (!sesion.autenticado()) void router.navigateByUrl('/login');
             return throwError(() => error);
           }
           return next(conToken(req, sesion.token));

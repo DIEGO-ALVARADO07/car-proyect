@@ -224,3 +224,191 @@ export interface Devolucion {
   metodoReembolso: MetodoPago | null;
   lineas: { lineaId: string; referencia: string; descripcion: string; cantidad: number; valor: number }[];
 }
+
+// ---------- Clientes y cartera ----------
+
+export interface Cliente {
+  id: string;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  nombre: string;
+  telefono: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  direccion: string | null;
+  ciudad: string | null;
+  autorizaDatos: boolean;
+  autorizaWhatsapp: boolean;
+  fechaAutorizacion: string | null;
+  creditoHabilitado: boolean;
+  cupoCredito: number;
+  notas: string | null;
+  creadoEn: string;
+}
+
+export type EstadoCredito = 'al_dia' | 'vencido' | 'pagado' | 'anulado' | 'incobrable';
+
+export interface CreditoResumen {
+  id: string;
+  ventaId: string;
+  ventaNumero: string;
+  clienteId: string;
+  clienteNombre: string;
+  clienteDocumento: string;
+  responsableNombre: string;
+  valorTotal: number;
+  saldo: number;
+  proximaCuotaFecha: string | null;
+  proximaCuotaValor: number | null;
+  diasMora: number;
+  estado: EstadoCredito;
+  creadoEn: string;
+}
+
+export interface Cuota {
+  numero: number;
+  fechaVencimiento: string;
+  capital: number;
+  interes: number;
+  recargos: number;
+  valor: number;
+  pagado: number;
+  pendiente: number;
+  estado: 'pendiente' | 'parcial' | 'pagada' | 'vencida';
+}
+
+export interface Abono {
+  id: string;
+  numero: string;
+  fecha: string;
+  valor: number;
+  metodoPago: MetodoPago;
+  referencia: string | null;
+  registradoPorNombre: string;
+  estado: 'registrado' | 'anulado';
+  notas: string | null;
+}
+
+export type CanalGestion = 'llamada' | 'whatsapp' | 'presencial_tienda' | 'email' | 'otro';
+export type ResultadoGestion = 'contactado' | 'no_contesta' | 'promesa_pago' | 'pago_realizado' | 'rechaza' | 'numero_errado';
+
+export interface Gestion {
+  id: string;
+  fecha: string;
+  canal: CanalGestion;
+  resultado: ResultadoGestion;
+  fechaPromesaPago: string | null;
+  valorPromesa: number | null;
+  nota: string | null;
+  automatica: boolean;
+  usuarioNombre: string | null;
+  advertencias?: string[] | null;
+}
+
+export interface ClienteCartera {
+  id: string;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  nombre: string;
+  telefono: string | null;
+  whatsapp: string | null;
+  autorizaWhatsapp: boolean;
+  creditoHabilitado: boolean;
+  cupoCredito: number;
+}
+
+export interface Credito {
+  id: string;
+  ventaId: string;
+  ventaNumero: string;
+  cliente: ClienteCartera;
+  responsableNombre: string;
+  valorTotal: number;
+  cuotaInicial: number;
+  capitalFinanciado: number;
+  interesTotal: number;
+  recargosTotal: number;
+  saldo: number;
+  tasaInteresMensualPct: number;
+  tasaEfectivaAnualPct: number;
+  numeroCuotas: number;
+  frecuencia: string;
+  fechaInicio: string;
+  fechaVencimientoFinal: string;
+  estado: EstadoCredito;
+  diasMora: number;
+  creadoEn: string;
+  cuotas: Cuota[];
+  abonos: Abono[];
+  gestiones: Gestion[];
+}
+
+export interface Cargo {
+  id: string;
+  cuotaNumero: number | null;
+  tipo: 'recargo_mora' | 'interes_mora' | 'otro';
+  valor: number;
+  fecha: string;
+  automatico: boolean;
+  estado: 'aplicado' | 'condonado';
+  motivo: string | null;
+  condonadoPorNombre: string | null;
+  condonadoEn: string | null;
+}
+
+export interface FichaCliente {
+  cliente: ClienteCartera;
+  saldoTotal: number;
+  creditosActivos: number;
+  cupoDisponible: number | null;
+  creditos: Credito[];
+}
+
+export interface AgendaCobro {
+  creditoId: string;
+  ventaNumero: string;
+  clienteId: string;
+  clienteNombre: string;
+  telefono: string | null;
+  whatsapp: string | null;
+  autorizaWhatsapp: boolean;
+  responsableNombre: string;
+  motivo: 'promesa_hoy' | 'cuota_vencida';
+  diasMora: number;
+  valorVencido: number;
+  valorPromesa: number | null;
+  saldo: number;
+  ultimaGestionFecha: string | null;
+  ultimaGestionCanal: CanalGestion | null;
+  ultimaGestionResultado: ResultadoGestion | null;
+}
+
+export interface ComprobanteAbono {
+  abonoId: string;
+  numero: string;
+  fecha: string;
+  valor: number;
+  saldoDespues: number | null;
+  texto: string;
+  enlaceWhatsapp: string | null;
+}
+
+export interface SolicitudCreditoDetalle {
+  id: string;
+  cliente: ClienteResumen;
+  solicitadoPor: string;
+  solicitadoPorNombre: string;
+  total: number;
+  cuotaInicial: number;
+  numeroCuotas: number;
+  frecuencia: string;
+  fechaPrimerVencimiento: string;
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'vencida' | 'cancelada';
+  creadoEn: string;
+  expiraEn: string;
+  resueltoEn: string | null;
+  motivoRechazo: string | null;
+  ventaId: string | null;
+  lineas: { productoId: string; referencia: string; descripcion: string; cantidad: number; precioUnitario: number; descuento: number }[];
+  notas: string | null;
+}

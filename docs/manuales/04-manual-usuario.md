@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta** y **Ventas**. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro) y **Solicitudes de crédito**. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -97,7 +97,7 @@ En **Nueva venta**, agregar los productos y elegir **Crédito** arriba del resum
 1. Buscar el **cliente** por nombre o documento, o crearlo con el botón de persona nueva (documento, nombre, teléfono y WhatsApp). Debe **autorizar el tratamiento de sus datos** (Ley 1581); si acepta recordatorios por WhatsApp, marcar esa autorización.
 2. Indicar la cuota inicial (opcional, entra a la caja), el número de cuotas, la frecuencia y la fecha del primer vencimiento. Debajo aparece solo el **plan de cuotas** con el interés y el total a pagar (`POST /api/v1/cartera/simulacion`).
 3. **Registrar venta** (`POST /api/v1/ventas` con `tipo = credito`).
-4. Si es el **primer crédito** del cliente y el Dueño exige aprobación, queda una **solicitud** pendiente: al Dueño le llega el aviso y al vendedor la respuesta. Al aprobarla se registra la venta. El vendedor puede retirar su solicitud mientras esté pendiente.
+4. Si es el **primer crédito** del cliente y el Dueño exige aprobación, queda una **solicitud** pendiente: al Dueño le llega el aviso y al vendedor la respuesta. Al aprobarla se registra la venta. El vendedor puede retirar su solicitud mientras esté pendiente. En la web, **Solicitudes de crédito** muestra las pendientes con el cliente, los productos y el plan: el Dueño pulsa **Aprobar y registrar la venta** o **Rechazar** (con motivo); el vendedor ve las suyas y puede **Retirar la solicitud**.
 5. No se le da otro crédito a un cliente en mora ni por encima de su cupo (el Dueño sí puede).
 
 ### Anular una venta (Dueño)
@@ -125,14 +125,22 @@ Mientras no haya facturación electrónica integrada, la factura se emite por fu
 
 ---
 
-## 5. Cartera (créditos)
+## 5. Clientes y cartera (créditos)
 
-- **Ver la cartera**: saldo, próxima cuota, días de mora y estado, con filtros (`GET /api/v1/cartera/creditos`). **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/cartera/clientes/{id}`).
-- **Registrar un abono**: con la caja abierta, valor y método (`POST /api/v1/cartera/creditos/{id}/abonos`). Se aplica a la cuota más antigua y no puede superar el saldo.
-- **Registrar una gestión de cobro**: canal, resultado (contactado, no contesta, promesa de pago…) y, si promete pagar, fecha y valor (`POST /api/v1/cartera/creditos/{id}/gestiones`). El sistema **advierte** si es fuera del horario de la Ley 2300 (L–V 7 a. m.–7 p. m., sáb. 8 a. m.–3 p. m., nunca domingos ni festivos), si ya hubo un contacto por ese canal en la semana o si el cliente no autorizó WhatsApp. La advertencia no impide guardar.
-- **Agenda de cobro del día** (`GET /api/v1/cartera/agenda`): primero los clientes que prometieron pagar hoy y luego los créditos con cuotas vencidas (más días de mora primero), con su teléfono, el valor vencido y la última gestión.
-- **Comprobante del abono** (`GET /api/v1/cartera/abonos/{id}/comprobante`): texto listo para copiar o imprimir y un enlace que abre WhatsApp en el celular con el comprobante para el cliente.
-- **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven en `GET /api/v1/cartera/creditos/{id}/cargos`. El Dueño puede **condonar** uno que no se haya pagado, con motivo.
+### Clientes
+
+En el menú, **Clientes**: buscar por nombre o documento y **Cliente nuevo** (`GET` y `POST /api/v1/clientes`). Al abrir uno se ven sus datos y autorizaciones (**Editar**, `PUT /api/v1/clientes/{id}`) y, en el recuadro **Crédito**, si puede comprar a crédito y su cupo (0 = sin tope); el Dueño los cambia y pulsa **Guardar crédito** (`PUT /api/v1/clientes/{id}/credito`). Con permiso de cartera aparecen además cuánto debe, sus créditos activos, el cupo disponible y la lista de sus créditos.
+
+### Cartera
+
+En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/12/2026) o se eligen en el calendario.
+
+- **Ver la cartera**: saldo, próxima cuota, días de mora, estado y responsable, con filtros por estado y mora mínima; el botón **Excel** descarga la lista con los mismos filtros (`GET /api/v1/cartera/creditos`). Al pulsar un crédito se abre su detalle: saldo, lo vencido, el plan de cuotas (las vencidas en rojo), los abonos y las gestiones. **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/cartera/clientes/{id}`).
+- **Registrar un abono**: en el crédito, **Registrar abono**, con la caja abierta: valor (el botón **Lo vencido** lo llena con lo que está en mora) y método (`POST /api/v1/cartera/creditos/{id}/abonos`). Se aplica a la cuota más antigua y no puede superar el saldo. Al guardar aparece el **comprobante**.
+- **Registrar una gestión de cobro**: en el crédito, **Registrar gestión**: canal, resultado (contactado, no contesta, promete pagar…) y, si promete pagar, fecha y valor (`POST /api/v1/cartera/creditos/{id}/gestiones`). El sistema **advierte** si es fuera del horario de la Ley 2300 (L–V 7 a. m.–7 p. m., sáb. 8 a. m.–3 p. m., nunca domingos ni festivos), si ya hubo un contacto por ese canal en la semana o si el cliente no autorizó WhatsApp. La advertencia no impide guardar.
+- **Agenda de cobro del día** (botón **Agenda de cobro** en Cartera, `GET /api/v1/cartera/agenda`): primero los clientes que prometieron pagar hoy y luego los créditos con cuotas vencidas (más días de mora primero), con su teléfono, el valor vencido y la última gestión. Cada uno tiene botones para llamar, escribir por WhatsApp (si lo autorizó) y abrir el crédito.
+- **Comprobante del abono** (sale solo al registrar el abono y con el ícono de recibo junto a cada abono; `GET /api/v1/cartera/abonos/{id}/comprobante`): texto con **Copiar** y un botón **WhatsApp** que abre el chat con el cliente y el comprobante listo para enviar.
+- **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven al final del detalle del crédito (`GET /api/v1/cartera/creditos/{id}/cargos`). El Dueño puede **condonar** uno que no se haya pagado, con motivo (botón **Condonar**).
 - **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`).
 
 ---

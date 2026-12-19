@@ -10,3 +10,9 @@ export function sumarDias(fecha: Date, dias: number): Date {
   r.setDate(r.getDate() + dias);
   return r;
 }
+
+/** Hoy a la medianoche local: para los mínimos de los selectores de fecha, que comparan también la hora. */
+export function hoy(): Date {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
