@@ -20,6 +20,7 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/cartera', texto: 'Cartera', icono: 'account_balance_wallet', permiso: 'cartera.ver', grupo: 'Crédito' },
   { ruta: '/solicitudes-credito', texto: 'Solicitudes', icono: 'approval', permiso: 'ventas.registrar', grupo: 'Crédito' },
   { ruta: '/productos', texto: 'Productos', icono: 'inventory_2', permiso: 'productos.ver', grupo: 'Inventario' },
+  { ruta: '/importaciones', texto: 'Importar Excel', icono: 'upload_file', permiso: 'inventario.importar', grupo: 'Inventario' },
   { ruta: '/inventario/conteos', texto: 'Conteos físicos', icono: 'fact_check', permiso: 'inventario.contar', grupo: 'Inventario' },
   { ruta: '/inventario/sin-movimiento', texto: 'Inventario quieto', icono: 'hourglass_bottom', permiso: 'reportes.ver', grupo: 'Inventario' },
   { ruta: '/compras', texto: 'Compras', icono: 'shopping_cart', permiso: 'compras.gestionar', grupo: 'Compras' },

@@ -18,6 +18,7 @@ import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { Categoria, DefinicionAtributo, Marca, PlantillaCatalogo, ProductoDetalle } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
+import { campoFaltante } from '../../core/textos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
 
 /**
@@ -302,7 +303,7 @@ export class FormularioProducto {
       const p = id
         ? await firstValueFrom(this.http.put<ProductoDetalle>(api(`/api/v1/productos/${id}`), cuerpo))
         : await firstValueFrom(this.http.post<ProductoDetalle>(api('/api/v1/productos'), cuerpo));
-      this.avisos.ok(p.estado === 'pendiente' ? `Guardado. Queda pendiente: falta ${p.camposFaltantes.join(', ')}.` : 'Producto guardado.');
+      this.avisos.ok(p.estado === 'pendiente' ? `Guardado. Queda pendiente: falta ${p.camposFaltantes.map(campoFaltante).join(', ')}.` : 'Producto guardado.');
       await this.router.navigate(['/productos', p.id]);
     } catch (e) {
       this.error.set(mensajeError(e));

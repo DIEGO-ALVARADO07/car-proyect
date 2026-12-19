@@ -21,7 +21,7 @@ import { Avisos } from '../../core/avisos';
 import { descargar } from '../../core/descargas';
 import { Existencias, MovimientoInventario, Pagina, PlantillaCatalogo, ProductoDetalle } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
-import { MOVIMIENTOS_INVENTARIO } from '../../core/textos';
+import { MOVIMIENTOS_INVENTARIO, campoFaltante } from '../../core/textos';
 import { SelectorProveedor } from '../../compartido/selector-proveedor';
 
 interface ProveedorDelProducto {
@@ -204,7 +204,7 @@ export class DialogoProveedorProducto {
       </div>
 
       @if (p.estado === 'pendiente') {
-        <p class="aviso">Pendiente: no se puede vender hasta completar {{ p.camposFaltantes.join(', ') }}.</p>
+        <p class="aviso">Pendiente: no se puede vender hasta completar {{ faltan(p) }}.</p>
       } @else if (p.estado === 'inactivo') {
         <p class="aviso">Inactivo: no aparece para vender.</p>
       }
@@ -376,6 +376,10 @@ export class DetalleProducto {
 
   protected paginar(e: PageEvent): void {
     this.pagina.set(e.pageIndex);
+  }
+
+  protected faltan(p: ProductoDetalle): string {
+    return p.camposFaltantes.map(campoFaltante).join(', ');
   }
 
   protected async ajustar(): Promise<void> {

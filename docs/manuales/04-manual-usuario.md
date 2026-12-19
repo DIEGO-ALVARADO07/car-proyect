@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. En el menú, las opciones se agrupan por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración). También están **Gastos** y **Calendario**. Faltan en la web la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
+> **Estado (diciembre de 2026):** en la web ya están entrar y la contraseña, el inicio, **Productos**, **Mi caja**, **Nueva venta**, **Ventas**, **Clientes**, **Cartera** (con la agenda de cobro), **Solicitudes de crédito**, la ficha de cada producto con su kardex, **Conteos físicos**, **Inventario quieto**, **Compras**, **Proveedores**, **Usuarios**, **Ajustes del negocio**, **Mi cuenta** y la **campanita**. En el menú, las opciones se agrupan por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración). También están **Gastos** y **Calendario**. También **Importar Excel** y la bandeja de **Pendientes**. Faltan en la web la configuración de notificaciones de la empresa, la auditoría, la importación desde Excel y las compatibilidades de vehículos. Las demás tareas funcionan en la API y sus pantallas vienen en camino; entre paréntesis va la operación de la API correspondiente.
 
 ---
 
@@ -163,12 +163,16 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 
 ### Importar el inventario desde Excel (Dueño)
 
-1. Descargar la plantilla (`GET /api/v1/importaciones/plantilla`): trae las columnas de la industria.
-2. Llenarla (o usar el Excel propio con sus encabezados) y subirla (`POST /api/v1/importaciones`; máx. 10 MB y 20.000 filas).
-3. Revisar la **vista previa**: filas listas, pendientes (les faltan datos), duplicadas y con error.
-4. Decidir qué hacer con las duplicadas: omitir, actualizar o crear nuevo.
-5. **Confirmar**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial.
-6. Descargar el **reporte** de las filas con problemas y completar los productos pendientes en la bandeja (`PATCH /api/v1/productos/lote`, también en lote).
+En el menú, **Inventario → Importar Excel**.
+
+1. **Plantilla**: descarga el Excel con las columnas de su tipo de negocio (`GET /api/v1/importaciones/plantilla`). También sirve el Excel propio si los encabezados se parecen (Referencia, Nombre, Precio, Cantidad…).
+2. **Subir el Excel** (máx. 10 MB y 20.000 filas; `POST /api/v1/importaciones`). Todavía no se guarda nada.
+3. Revisar la **vista previa**: arriba, cuántas filas están **listas**, **pendientes** (les faltan datos), **repetidas** (la referencia ya existe) y **con error**; al pulsar una tarjeta, la tabla muestra solo esas filas con sus observaciones. Si un proveedor del archivo no existe, se avisa: créelo en Proveedores y pulse **Validar de nuevo**.
+4. Decidir qué hacer con las **repetidas**, todas a la vez o fila por fila: **No importar** (lo que viene por defecto), **Actualizar el existente** o **Crear otro producto**.
+5. **Confirmar e importar**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial. **Descartar** no guarda nada.
+6. Al terminar se ven los productos creados y actualizados, el **Reporte de filas con problemas** (Excel) y el botón **Completar los pendientes**.
+
+**Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con lo que le falta a cada uno y el resumen arriba. Se marcan uno o varios y lo que se llene (categoría, marca, proveedor, precio, costo; el nombre, solo con uno marcado) se aplica a todos; los que quedan completos pasan solos a activos (`PATCH /api/v1/productos/lote`).
 
 ### Conteo físico
 

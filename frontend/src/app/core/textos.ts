@@ -131,3 +131,31 @@ export const ESTADOS_OCURRENCIA: Record<string, string> = {
   vencido: 'Vencido',
   omitido: 'Omitido',
 };
+
+export const ESTADOS_IMPORTACION: Record<string, string> = {
+  vista_previa: 'Sin confirmar',
+  procesando: 'Guardando…',
+  procesada: 'Guardada',
+  cancelada: 'Descartada',
+};
+
+export const RESULTADOS_FILA: Record<string, string> = {
+  ok: 'Lista',
+  pendiente: 'Pendiente',
+  duplicada: 'Repetida',
+  error: 'Con error',
+};
+
+const CAMPOS_FALTANTES: Record<string, string> = {
+  nombre: 'nombre',
+  precio_venta: 'precio',
+  costo: 'costo',
+  categoria: 'categoría',
+  proveedor: 'proveedor',
+  marca: 'marca',
+};
+
+/** "precio_venta" → "precio"; para decir qué le falta a un producto pendiente. */
+export function campoFaltante(campo: string): string {
+  return CAMPOS_FALTANTES[campo] ?? campo.replace(/_/g, ' ');
+}

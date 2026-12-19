@@ -38,6 +38,24 @@ export const routes: Routes = [
         title: 'Productos',
       },
       {
+        path: 'productos/pendientes',
+        canActivate: [conPermiso('productos.gestionar')],
+        loadComponent: () => import('./paginas/productos/pendientes').then(m => m.Pendientes),
+        title: 'Productos pendientes',
+      },
+      {
+        path: 'importaciones',
+        canActivate: [conPermiso('inventario.importar')],
+        loadComponent: () => import('./paginas/importacion/importaciones').then(m => m.Importaciones),
+        title: 'Importar desde Excel',
+      },
+      {
+        path: 'importaciones/:id',
+        canActivate: [conPermiso('inventario.importar')],
+        loadComponent: () => import('./paginas/importacion/detalle-importacion').then(m => m.DetalleImportacion),
+        title: 'Importación',
+      },
+      {
         path: 'productos/nuevo',
         canActivate: [conPermiso('productos.gestionar')],
         loadComponent: () => import('./paginas/productos/formulario-producto').then(m => m.FormularioProducto),

@@ -816,3 +816,55 @@ export interface Calendario {
   totalPagado: number;
   ocurrencias: Ocurrencia[];
 }
+
+// ---------- Importación desde Excel ----------
+
+export interface Importacion {
+  id: string;
+  nombreArchivo: string;
+  estado: 'vista_previa' | 'procesando' | 'procesada' | 'cancelada';
+  totalFilas: number;
+  filasOk: number;
+  filasPendientes: number;
+  filasDuplicadas: number;
+  filasError: number;
+  productosCreados: number;
+  productosActualizados: number;
+  filasOmitidas: number;
+  filasFallidas: number;
+  columnasReconocidas: string[];
+  proveedoresNoEncontrados: string[];
+  creadoEn: string;
+  procesadaEn: string | null;
+}
+
+export type AccionDuplicado = 'omitir' | 'actualizar' | 'crear_nuevo';
+
+export interface FilaImportacion {
+  id: string;
+  numeroFila: number;
+  resultado: 'ok' | 'pendiente' | 'duplicada' | 'error';
+  accionDuplicado: AccionDuplicado | null;
+  productoExistenteId: string | null;
+  datos: {
+    referencia: string | null;
+    referenciaGenerada: boolean;
+    nombre: string | null;
+    categoria: string | null;
+    marca: string | null;
+    costo: number | null;
+    precioVenta: number | null;
+    cantidad: number | null;
+    proveedor: string | null;
+  };
+  observaciones: string[];
+  procesada: boolean;
+  productoId: string | null;
+  estadoProducto: string | null;
+  errorProceso: string | null;
+}
+
+export interface ResumenPendientes {
+  total: number;
+  porCampo: Record<string, number>;
+}

@@ -22,6 +22,7 @@ function ruta(n: Notificacion): unknown[] | null {
     case 'sesion_caja': return ['/caja'];
     case 'finanzas': return ['/inicio'];
     case 'obligacion': return ['/calendario'];
+    case 'importacion': return n.entidadId ? ['/importaciones', n.entidadId] : ['/productos/pendientes'];
     default: return null;
   }
 }

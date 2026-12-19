@@ -37,6 +37,7 @@ import { Sesion } from '../../core/sesion';
           <button mat-stroked-button (click)="valorizado()"><mat-icon>request_quote</mat-icon> Inventario valorizado</button>
         }
         @if (sesion.tiene('productos.gestionar')) {
+          <a mat-stroked-button routerLink="/productos/pendientes"><mat-icon>checklist</mat-icon> Pendientes</a>
           <a mat-flat-button routerLink="/productos/nuevo"><mat-icon>add</mat-icon> Producto nuevo</a>
         }
       </div>
