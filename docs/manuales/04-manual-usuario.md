@@ -2,7 +2,7 @@
 
 Para quienes usan el sistema en el día a día: **vendedores** y **Dueño**. Explica cada tarea paso a paso y sus reglas.
 
-> **Estado (diciembre de 2026):** todo lo de este manual se hace en la web. El menú lateral se agrupa por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración); **Mi cuenta** y **Ajustes del negocio** están en el menú de la cuenta, arriba a la derecha, junto a la **campanita**. Solo los vehículos compatibles de un producto se manejan todavía con la API. El Super Admin tiene su propia sección (Plataforma), descrita en el manual de administrador. Entre paréntesis va la operación de la API correspondiente, útil para soporte o integraciones.
+> **Estado (diciembre de 2026):** todo lo de este manual se hace en la web. El menú lateral se agrupa por secciones (Ventas, Crédito, Inventario, Compras, Dinero, Administración); **Mi cuenta** y **Ajustes del negocio** están en el menú de la cuenta, arriba a la derecha, junto a la **campanita**. El Super Admin tiene su propia sección (Plataforma), descrita en el manual de administrador. Entre paréntesis va la operación de la API correspondiente, útil para soporte o integraciones.
 
 ---
 
@@ -67,6 +67,10 @@ En el menú de la cuenta (arriba a la derecha) → **Mi cuenta** → **Cambiar l
 
 - **Retiro** (por ejemplo, llevar efectivo al banco) u **Otro ingreso** de dinero que no es venta: botones de **Mi caja**, con el valor, el método y el motivo (`POST /api/v1/caja/sesiones/{id}/movimientos`). No se puede retirar más efectivo del que hay.
 - **Consultar la caja**: **Mi caja** muestra la base, el efectivo esperado, lo recibido por cada otro método y el libro con cada movimiento; los que restan salen en rojo (`GET /api/v1/caja/sesiones/actual`).
+
+### Cajas anteriores
+
+En **Mi caja**, el botón **Mis cajas anteriores** (o **Historial de cajas** para quien supervisa, que ve las de todos) lista cada caja con la base, el efectivo esperado, lo contado y la diferencia, con filtros por fechas, estado y usuario. Al abrir una se ven su arqueo, la justificación de la diferencia, los totales por método y el libro de movimientos (`GET /api/v1/caja/sesiones`).
 
 ### Cerrar la caja (arqueo)
 
@@ -141,7 +145,7 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 - **Agenda de cobro del día** (botón **Agenda de cobro** en Cartera, `GET /api/v1/cartera/agenda`): primero los clientes que prometieron pagar hoy y luego los créditos con cuotas vencidas (más días de mora primero), con su teléfono, el valor vencido y la última gestión. Cada uno tiene botones para llamar, escribir por WhatsApp (si lo autorizó) y abrir el crédito.
 - **Comprobante del abono** (sale solo al registrar el abono y con el ícono de recibo junto a cada abono; `GET /api/v1/cartera/abonos/{id}/comprobante`): texto con **Copiar** y un botón **WhatsApp** que abre el chat con el cliente y el comprobante listo para enviar.
 - **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven al final del detalle del crédito (`GET /api/v1/cartera/creditos/{id}/cargos`). El Dueño puede **condonar** uno que no se haya pagado, con motivo (botón **Condonar**).
-- **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`).
+- **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`). En el detalle del crédito, **Recordatorios por WhatsApp** muestra cada uno con su estado y, si no se envió, por qué (sin autorización, fuera de horario, festivo, tope del plan…); el ícono de chat muestra el mensaje.
 
 ---
 
@@ -158,7 +162,10 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 - **Inventario valorizado**: botón en Productos, descarga el Excel con stock × costo promedio y a precio de venta (solo con permiso de ver costos).
 - **Precios**: cada cambio de precio o costo queda en el historial (`/historial-precios`). Cambiar precio, nombre o estado avisa a los vendedores.
 - **Proveedores del producto**: en la ficha, **Agregar proveedor**: varios por producto, uno principal (a quien se le pide), con su referencia, costo y días de entrega. Sin proveedor, el producto no entra en las órdenes de compra.
-- **Compatibilidades** (repuestos): marca, línea, años y motor del vehículo.
+- **Compatibilidades** (repuestos): en la ficha del producto, **Vehículos compatibles → Agregar vehículo** con marca, línea, años y motor; se corrigen o quitan con los íconos. Con ellos el producto aparece al buscar por carro ("pastillas spark 2015").
+- **Historial de precio y costo**: al final de la ficha (con permiso de ver costos), cada cambio con su fecha y si fue a mano, por importación o por una recepción de compra.
+- **Categorías y marcas** (botón en Productos): subcategorías, renombrar, inactivar o reactivar categorías (no se borran) y crear o renombrar marcas.
+- Al **agregar un proveedor** a un producto, la web sugiere los que ya manejan su marca.
 - **Inactivar** (botón en la ficha) retira el producto sin borrar su historia; **Reactivar** lo devuelve.
 
 ### Importar el inventario desde Excel (Dueño)
@@ -199,12 +206,12 @@ En el menú, **Inventario quieto**: los productos con stock que no se venden hac
 
 ## 7. Compras y proveedores (Dueño)
 
-**Proveedores** (menú): buscar, **Proveedor nuevo**, editar e inactivar o reactivar (no se borran). Los **días de crédito** de cada uno fijan cuándo se le paga cada compra (0 = de contado).
+**Proveedores** (menú): buscar, **Proveedor nuevo**, editar e inactivar o reactivar (no se borran). Al pulsar uno se abre su **ficha**: sus datos, las **marcas que maneja** (para sugerirlo en los productos de esas marcas; se cambian y se pulsa **Guardar marcas**) y los **productos que surte**, agrupados por marca. Los **días de crédito** de cada uno fijan cuándo se le paga cada compra (0 = de contado).
 
 En el menú, **Compras**, con tres pestañas:
 
 1. **Faltantes**: productos con stock en el mínimo o por debajo, agrupados por proveedor, con la cantidad sugerida. Llegan todos marcados: se desmarca lo que no se quiere pedir y se ajusta la cantidad. **Generar órdenes** crea una orden en borrador por proveedor; **Excel** descarga lo marcado (`/api/v1/compras/faltantes`).
-2. **Órdenes de compra**: también **Orden nueva** a mano (proveedor, productos, cantidades y costo). En la orden: **Marcar como enviada**, **Excel para el proveedor**, **Cancelar la orden** (si no ha llegado nada) y **Recibir mercancía**, que carga lo pendiente de la orden en una recepción en revisión.
+2. **Órdenes de compra**: también **Orden nueva** a mano (proveedor, productos, cantidades y costo). En la orden en borrador, **Editar** cambia la fecha, las notas, los productos, cantidades y costos. En la orden: **Marcar como enviada**, **Excel para el proveedor**, **Cancelar la orden** (si no ha llegado nada) y **Recibir mercancía**, que carga lo pendiente de la orden en una recepción en revisión.
 3. **Recepciones** de mercancía:
    - Desde una orden (botón **Recibir mercancía**), total o parcial.
    - **Recepción sin orden**: proveedor, número de factura y lo que llegó.
@@ -215,7 +222,7 @@ En el menú, **Compras**, con tres pestañas:
 
 ## 8. Gastos y calendario de pagos
 
-- **Gastos** (menú): la lista del mes en curso con su total; se filtra por fechas y categoría y se descarga en **Excel**. **Registrar gasto**: categoría, descripción, valor, método y fecha (`POST /api/v1/gastos`). En efectivo, **Sale de mi caja abierta** viene marcado: sale de la caja (no más de lo que hay). El Dueño crea categorías nuevas con el **+**. El vendedor ve solo sus gastos.
+- **Gastos** (menú): con permiso de configurar la empresa, el botón **Categorías** crea, renombra, desactiva o reactiva las categorías de gasto. La lista del mes en curso con su total; se filtra por fechas y categoría y se descarga en **Excel**. **Registrar gasto**: categoría, descripción, valor, método y fecha (`POST /api/v1/gastos`). En efectivo, **Sale de mi caja abierta** viene marcado: sale de la caja (no más de lo que hay). El Dueño crea categorías nuevas con el **+**. El vendedor ve solo sus gastos.
 - **Pagos del negocio** (botón en Calendario, Dueño): pagos únicos o recurrentes (arriendo, servicios, nómina…) con categoría, monto, **Se paga** (una vez, cada semana, quince días, mes, dos o tres meses, año), primer vencimiento, fecha final opcional, proveedor, días de aviso y aviso por WhatsApp (`/api/v1/calendario/obligaciones`). Se pueden editar y desactivar (deja de generar vencimientos; lo pagado se conserva). Las facturas de proveedores recibidas a crédito aparecen solas.
 - **Calendario** (menú): **Próximos 30 días** (lo vencido y lo pendiente) o **Por mes** con flechas para cambiar de mes; arriba, lo vencido, lo por pagar y lo pagado; abajo, cada pago agrupado por día, con los vencidos en rojo (`GET /api/v1/calendario?mes=`, `/proximos`).
 - **Pagar** abre el valor, el método y la fecha del pago, y queda como gasto. En los tres puntos: **Cambiar monto o fecha** de ese vencimiento solamente, o **Esta vez no se paga** (queda omitido).
@@ -226,7 +233,7 @@ En el menú, **Compras**, con tres pestañas:
 ## 9. Finanzas (Dueño)
 
 - **Panel** del día, la semana, el mes o un rango: ventas, margen, gastos, utilidad y flujo de efectivo, comparados con el periodo anterior (`GET /api/v1/finanzas/panel`).
-- **Flujo de caja en Excel**: resumen, por día y cada movimiento (`GET /api/v1/finanzas/flujo-caja/excel`).
+- **Flujo de caja en Excel**: botón **Flujo de caja (Excel)** en Inicio, del periodo elegido: resumen, por día y cada movimiento (`GET /api/v1/finanzas/flujo-caja/excel`).
 - Avisos automáticos: **día sin ganancia** y **resumen** semanal o mensual.
 
 ---
@@ -250,6 +257,7 @@ Cada listado se descarga en Excel con **los mismos filtros** que tenga puestos (
 
 | Tarea | Cómo |
 |---|---|
+| Ver todas | En la campanita, **Ver todas**: la lista completa con el filtro **Sin leer**, páginas y **Marcar todas como leídas** |
 | Ver la campanita | El ícono de campana arriba a la derecha muestra un punto rojo si hay sin leer (se revisa cada minuto); al abrirla se ven las últimas 15. Pulsar una la marca como leída y abre lo que avisa (la venta, el crédito, la solicitud, el producto…) (`GET /api/v1/notificaciones`, `/no-leidas`) |
 | Marcar como leída | Al pulsarla, o **Marcar todas como leídas** (`POST /{id}/leida`, `POST /leidas`) |
 | Recibir push en el celular o el navegador | Al iniciar sesión la aplicación registra el dispositivo; al cerrar sesión lo da de baja |
