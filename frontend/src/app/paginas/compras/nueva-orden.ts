@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { api } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { fechaIso, hoy } from '../../core/fechas';
@@ -18,7 +19,11 @@ import { BuscadorProducto } from '../../compartido/buscador-producto';
 import { SelectorProveedor } from '../../compartido/selector-proveedor';
 
 interface LineaOrden {
-  producto: Producto;
+  productoId: string;
+  referencia: string;
+  nombre: string | null;
+  /** Desconocido al editar (la orden no lo trae). */
+  stock: number | null;
   cantidad: number;
   costo: number | null;
 }
@@ -33,12 +38,12 @@ interface LineaOrden {
   ],
   template: `
     <div class="encabezado">
-      <a mat-icon-button routerLink="/compras/ordenes" aria-label="Volver a las órdenes"><mat-icon>arrow_back</mat-icon></a>
-      <h1 class="titulo-pagina">Orden de compra nueva</h1>
+      <a mat-icon-button [routerLink]="id() ? ['/compras/ordenes', id()] : ['/compras/ordenes']" aria-label="Volver"><mat-icon>arrow_back</mat-icon></a>
+      <h1 class="titulo-pagina">{{ id() ? 'Editar la orden ' + (orden.value()?.numero ?? '') : 'Orden de compra nueva' }}</h1>
     </div>
     <mat-card appearance="outlined">
       <mat-card-content class="rejilla">
-        <app-selector-proveedor [(valor)]="proveedorId" />
+        <app-selector-proveedor [(valor)]="proveedorId" [deshabilitado]="!!id()" />
         <mat-form-field>
           <mat-label>Fecha esperada (opcional)</mat-label>
           <input matInput [matDatepicker]="selector" [formControl]="fechaEsperada" [min]="minimo" />
@@ -59,10 +64,10 @@ interface LineaOrden {
         <table class="tabla">
           <thead><tr><th>Producto</th><th class="numero">Stock</th><th class="numero">Cantidad</th><th class="numero">Costo unitario</th><th class="numero">Subtotal</th><th></th></tr></thead>
           <tbody>
-            @for (l of lineas(); track l.producto.id; let i = $index) {
+            @for (l of lineas(); track l.productoId; let i = $index) {
               <tr>
-                <td><strong>{{ l.producto.referencia }}</strong> {{ l.producto.nombre }}</td>
-                <td class="numero">{{ l.producto.stock }}</td>
+                <td><strong>{{ l.referencia }}</strong> {{ l.nombre }}</td>
+                <td class="numero">{{ l.stock ?? '' }}</td>
                 <td class="numero"><input class="celda" type="number" min="1" [value]="l.cantidad" (change)="cambiar(i, 'cantidad', $event)" aria-label="Cantidad" /></td>
                 <td class="numero"><input class="celda" type="number" min="0" [value]="l.costo ?? ''" (change)="cambiar(i, 'costo', $event)" aria-label="Costo unitario" /></td>
                 <td class="numero">{{ (l.costo ?? 0) * l.cantidad | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
@@ -75,8 +80,8 @@ interface LineaOrden {
       </div>
     }
     <div class="acciones">
-      <a mat-button routerLink="/compras/ordenes">Cancelar</a>
-      <button mat-flat-button (click)="crear()" [disabled]="!proveedorId() || lineas().length === 0 || guardando()">Crear orden</button>
+      <a mat-button [routerLink]="id() ? ['/compras/ordenes', id()] : ['/compras/ordenes']">Cancelar</a>
+      <button mat-flat-button (click)="guardar()" [disabled]="!proveedorId() || lineas().length === 0 || guardando()">{{ id() ? 'Guardar cambios' : 'Crear orden' }}</button>
     </div>
   `,
   styles: `
@@ -93,6 +98,9 @@ interface LineaOrden {
   `,
 })
 export class NuevaOrden {
+  /** Con id se edita esa orden (solo en borrador). */
+  readonly id = input<string>();
+
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
@@ -104,9 +112,29 @@ export class NuevaOrden {
   protected readonly guardando = signal(false);
   protected readonly total = computed(() => this.lineas().reduce((s, l) => s + (l.costo ?? 0) * l.cantidad, 0));
 
+  protected readonly orden = rxResource({
+    params: () => this.id(),
+    stream: ({ params }) => (params ? this.http.get<OrdenCompra>(api(`/api/v1/compras/ordenes/${params}`)) : of(undefined)),
+  });
+
+  constructor() {
+    effect(() => {
+      const o = this.orden.value();
+      if (!o) return;
+      this.proveedorId.set(o.proveedorId);
+      this.fechaEsperada.setValue(o.fechaEsperada ? new Date(`${o.fechaEsperada}T00:00:00`) : null);
+      this.notas.setValue(o.notas ?? '');
+      this.lineas.set(
+        o.lineas.map(l => ({
+          productoId: l.productoId, referencia: l.referencia, nombre: l.nombre, stock: null, cantidad: l.cantidadPedida, costo: l.costoUnitario,
+        })),
+      );
+    });
+  }
+
   protected agregar(p: Producto): void {
-    if (this.lineas().some(l => l.producto.id === p.id)) return;
-    this.lineas.update(ls => [...ls, { producto: p, cantidad: 1, costo: p.costo }]);
+    if (this.lineas().some(l => l.productoId === p.id)) return;
+    this.lineas.update(ls => [...ls, { productoId: p.id, referencia: p.referencia, nombre: p.nombre, stock: p.stock, cantidad: 1, costo: p.costo }]);
   }
 
   protected cambiar(i: number, campo: 'cantidad' | 'costo', e: Event): void {
@@ -119,18 +147,19 @@ export class NuevaOrden {
     this.lineas.update(ls => ls.filter((_, j) => j !== i));
   }
 
-  protected async crear(): Promise<void> {
+  protected async guardar(): Promise<void> {
     this.guardando.set(true);
+    const cuerpo = {
+      fechaEsperada: this.fechaEsperada.value ? fechaIso(new Date(this.fechaEsperada.value)) : null,
+      notas: this.notas.value.trim() || null,
+      lineas: this.lineas().map(l => ({ productoId: l.productoId, cantidad: l.cantidad, costoUnitario: l.costo })),
+    };
     try {
-      const o = await firstValueFrom(
-        this.http.post<OrdenCompra>(api('/api/v1/compras/ordenes'), {
-          proveedorId: this.proveedorId(),
-          fechaEsperada: this.fechaEsperada.value ? fechaIso(new Date(this.fechaEsperada.value)) : null,
-          notas: this.notas.value.trim() || null,
-          lineas: this.lineas().map(l => ({ productoId: l.producto.id, cantidad: l.cantidad, costoUnitario: l.costo })),
-        }),
-      );
-      this.avisos.ok(`Orden ${o.numero} creada en borrador.`);
+      const id = this.id();
+      const o = id
+        ? await firstValueFrom(this.http.put<OrdenCompra>(api(`/api/v1/compras/ordenes/${id}`), cuerpo))
+        : await firstValueFrom(this.http.post<OrdenCompra>(api('/api/v1/compras/ordenes'), { ...cuerpo, proveedorId: this.proveedorId() }));
+      this.avisos.ok(id ? 'Orden actualizada.' : `Orden ${o.numero} creada en borrador.`);
       await this.router.navigate(['/compras/ordenes', o.id]);
     } catch (e) {
       this.avisos.error(e);

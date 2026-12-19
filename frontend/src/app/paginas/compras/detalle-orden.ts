@@ -35,6 +35,7 @@ import { ESTADOS_ORDEN } from '../../core/textos';
       @if (o.notas) { <p>{{ o.notas }}</p> }
       <div class="acciones">
         @if (o.estado === 'borrador') {
+          <a mat-stroked-button [routerLink]="['/compras/ordenes', o.id, 'editar']"><mat-icon>edit</mat-icon> Editar</a>
           <button mat-flat-button (click)="accion(o, 'enviada', 'Orden marcada como enviada.')" [disabled]="ocupado()"><mat-icon>send</mat-icon> Marcar como enviada</button>
         }
         @if (o.estado !== 'recibida' && o.estado !== 'cancelada') {

@@ -191,6 +191,12 @@ export const routes: Routes = [
         title: 'Orden de compra',
       },
       {
+        path: 'compras/ordenes/:id/editar',
+        canActivate: [conPermiso('compras.gestionar')],
+        loadComponent: () => import('./paginas/compras/nueva-orden').then(m => m.NuevaOrden),
+        title: 'Editar orden',
+      },
+      {
         path: 'compras/recepciones',
         canActivate: [conPermiso('compras.gestionar')],
         loadComponent: () => import('./paginas/compras/recepciones').then(m => m.Recepciones),
