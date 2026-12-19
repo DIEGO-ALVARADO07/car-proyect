@@ -142,6 +142,13 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Twilio:AuthToken", TwilioAuthToken);
             web.UseSetting("Twilio:UrlPublica", TwilioUrlPublica);
             web.UseSetting("Web:OrigenesPermitidos:0", OrigenWeb);
+            // Configuración web de Firebase (pública) para el push en el navegador; los envíos son falsos.
+            web.UseSetting("Firebase:Web:ApiKey", "clave-web-prueba");
+            web.UseSetting("Firebase:Web:AuthDomain", "prueba.firebaseapp.com");
+            web.UseSetting("Firebase:Web:ProjectId", "prueba");
+            web.UseSetting("Firebase:Web:MessagingSenderId", "123456");
+            web.UseSetting("Firebase:Web:AppId", "1:123456:web:abc");
+            web.UseSetting("Firebase:Web:VapidKey", "vapid-prueba");
             web.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IEnviadorPush>();

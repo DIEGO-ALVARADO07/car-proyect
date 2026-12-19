@@ -1,6 +1,8 @@
 using Inventario.Api.Seguridad;
 using Inventario.Notificaciones.Application;
 using Inventario.Notificaciones.Domain;
+using Inventario.Notificaciones.Infrastructure.Envios;
+using Microsoft.Extensions.Options;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.SharedKernel.Application;
 
@@ -40,6 +42,10 @@ internal static class NotificacionesEndpoints
                 return result.IsSuccess ? Results.NoContent() : result.Error!.ToProblem();
             })
             .WithSummary("Registra este dispositivo para recibir push (token de Firebase; plataforma android, web o ios) al iniciar sesión (RF-NOT-02)");
+
+        propias.MapGet("/push/configuracion", (IOptions<OpcionesFirebase> opciones, IEnviadorPush push) =>
+                Results.Ok(ConfiguracionPushWeb.Desde(opciones.Value.Web, push.Configurado)))
+            .WithSummary("Configuración web de Firebase para el push en el navegador; activo = false si el servidor no la tiene (RF-NOT-02)");
 
         propias.MapPost("/dispositivos/baja", async (BajaDispositivoRequest r, QuitarDispositivoHandler handler, CancellationToken ct) =>
             {

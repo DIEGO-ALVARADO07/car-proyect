@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Inventario.Notificaciones.Application;
 using Inventario.Notificaciones.Infrastructure;
+using Inventario.Notificaciones.Infrastructure.Envios;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -54,6 +55,27 @@ public sealed class NotificacionesTests(ApiFixture fixture)
         await DespacharTodoAsync();
         Assert.Single(fixture.Enviadores.A(token));
         Assert.Equal(1, await NoLeidasAsync(dueno));
+    }
+
+    [Fact]
+    public async Task PushEnNavegador_LaApiEntregaLaConfiguracionWebSoloConSesion()
+    {
+        using var anonimo = fixture.CrearCliente();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.GetAsync("/api/v1/notificaciones/push/configuracion", Ct)).StatusCode);
+
+        var empresa = await fixture.CrearEmpresaAsync("Push web", Ct);
+        using var dueno = await ClienteAsync(empresa.DuenoEmail, empresa);
+        var config = await dueno.GetFromJsonAsync<ConfiguracionPushWeb>("/api/v1/notificaciones/push/configuracion", Ct);
+        Assert.NotNull(config);
+        Assert.True(config.Activo);
+        Assert.Equal(("prueba", "123456", "1:123456:web:abc", "vapid-prueba"), (config.ProjectId, config.MessagingSenderId, config.AppId, config.VapidKey));
+
+        // Sin la cuenta de servicio, o con la configuración web incompleta, la web no ofrece el push.
+        var web = new OpcionesFirebaseWeb { ApiKey = "a", ProjectId = "p", MessagingSenderId = "1", AppId = "x", VapidKey = "v" };
+        Assert.True(ConfiguracionPushWeb.Desde(web, envioConfigurado: true).Activo);
+        Assert.False(ConfiguracionPushWeb.Desde(web, envioConfigurado: false).Activo);
+        Assert.False(ConfiguracionPushWeb.Desde(new OpcionesFirebaseWeb { ApiKey = "a", ProjectId = "p", MessagingSenderId = "1", AppId = "x" }, true).Activo);
+        Assert.Null(ConfiguracionPushWeb.Desde(null, true).VapidKey);
     }
 
     [Fact]

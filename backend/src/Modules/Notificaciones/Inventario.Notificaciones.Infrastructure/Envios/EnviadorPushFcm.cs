@@ -18,6 +18,42 @@ public sealed class OpcionesFirebase
 
     public string? CuentaServicioJson { get; set; }
     public string? CuentaServicioRuta { get; set; }
+
+    /// <summary>Configuración de la app web de Firebase, para el push en el navegador (no es secreta).</summary>
+    public OpcionesFirebaseWeb Web { get; set; } = new();
+}
+
+/// <summary>
+/// Datos de la app web registrada en Firebase y la clave pública Web Push (VAPID). Los recibe cualquier
+/// navegador, así que no son secretos; van junto a la cuenta de servicio para configurarlos en un solo lugar.
+/// </summary>
+public sealed class OpcionesFirebaseWeb
+{
+    public string? ApiKey { get; set; }
+    public string? AuthDomain { get; set; }
+    public string? ProjectId { get; set; }
+    public string? MessagingSenderId { get; set; }
+    public string? AppId { get; set; }
+    public string? VapidKey { get; set; }
+}
+
+/// <summary>
+/// Lo que la web necesita para pedir el token de push. <see cref="Activo"/> = false si falta la
+/// configuración web o la cuenta de servicio (sin ella la API no podría enviar): la web no lo ofrece.
+/// </summary>
+public sealed record ConfiguracionPushWeb(
+    bool Activo, string? ApiKey, string? AuthDomain, string? ProjectId, string? MessagingSenderId, string? AppId, string? VapidKey)
+{
+    public static ConfiguracionPushWeb Desde(OpcionesFirebaseWeb? web, bool envioConfigurado)
+    {
+        var completa = web is not null
+            && !string.IsNullOrWhiteSpace(web.ApiKey) && !string.IsNullOrWhiteSpace(web.ProjectId)
+            && !string.IsNullOrWhiteSpace(web.MessagingSenderId) && !string.IsNullOrWhiteSpace(web.AppId)
+            && !string.IsNullOrWhiteSpace(web.VapidKey);
+        return completa && envioConfigurado
+            ? new(true, web!.ApiKey, web.AuthDomain, web.ProjectId, web.MessagingSenderId, web.AppId, web.VapidKey)
+            : new(false, null, null, null, null, null, null);
+    }
 }
 
 /// <summary>Datos de la cuenta de servicio que se usan para pedir el token de acceso.</summary>
