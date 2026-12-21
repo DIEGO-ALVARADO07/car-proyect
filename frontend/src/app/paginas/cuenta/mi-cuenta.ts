@@ -14,7 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { PreferenciasNotificacion } from '../../core/modelos';
-import { EstadoPush, PushNavegador } from '../../core/push';
+import { ErrorPush, EstadoPush, PushNavegador } from '../../core/push';
 import { Sesion } from '../../core/sesion';
 
 const SEGURA = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -173,7 +173,8 @@ export class MiCuenta {
       }
     } catch (e) {
       await this.push.revisar().catch(() => undefined);
-      this.avisos.error(e);
+      if (e instanceof ErrorPush && e.message) this.avisos.texto(e.message);
+      else this.avisos.error(e instanceof ErrorPush ? e.original : e);
     } finally {
       this.cambiandoPush.set(false);
     }

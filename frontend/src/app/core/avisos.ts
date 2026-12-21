@@ -11,6 +11,11 @@ export class Avisos {
     this.snack.open(mensaje, 'Cerrar', { duration: 4000 });
   }
 
+  /** Error con un texto propio (no de la API). */
+  texto(mensaje: string): void {
+    this.snack.open(mensaje, 'Cerrar', { duration: 15000, panelClass: 'aviso-error' });
+  }
+
   error(error: unknown): void {
     this.snack.open(mensajeError(error), 'Cerrar', { duration: 8000, panelClass: 'aviso-error' });
   }

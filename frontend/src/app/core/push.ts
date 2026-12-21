@@ -87,7 +87,12 @@ export class PushNavegador {
       this.estado.set(permiso === 'denied' ? 'bloqueado' : 'inactivo');
       return;
     }
-    await this.registrar();
+    try {
+      await this.registrar();
+    } catch (e) {
+      console.error('No se pudo activar el push', e);
+      throw new ErrorPush(e);
+    }
     this.estado.set('activo');
   }
 
@@ -222,4 +227,14 @@ function describirNavegador(): string {
   const sistema = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS'
     : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   return sistema ? `${navegador} en ${sistema}` : navegador;
+}
+
+/** Error al activar: si vino de Firebase (no de la API), su código y mensaje ayudan a configurar el proyecto. */
+export class ErrorPush extends Error {
+  constructor(readonly original: unknown) {
+    const firebase = original as { code?: string; message?: string } | null;
+    super(firebase?.code?.startsWith('messaging/') || firebase?.code?.startsWith('installations/')
+      ? `Firebase rechazó el registro (${firebase.code}): ${firebase.message ?? ''}`
+      : '');
+  }
 }
