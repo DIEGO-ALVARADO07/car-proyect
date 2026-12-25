@@ -1,0 +1,10 @@
+# Encabezados de seguridad de la web en Cloudflare Pages.
+# Cambie https://api.midominio.com por la dirección de la API (la misma de environment.production.ts):
+# el navegador solo deja hablar con las direcciones de connect-src.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.midominio.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
