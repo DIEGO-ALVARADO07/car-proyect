@@ -5,13 +5,11 @@ erDiagram
         uuid categoria_padre_id FK
         varchar nombre
         boolean activa
-        timestamptz eliminado_en
     }
     marcas {
         uuid id PK
         uuid tenant_id FK
         varchar nombre
-        timestamptz eliminado_en
     }
     productos {
         uuid id PK
@@ -33,7 +31,6 @@ erDiagram
         uuid creado_por FK
         timestamptz creado_en
         timestamptz actualizado_en
-        timestamptz eliminado_en
     }
     compatibilidades_producto {
         uuid id PK

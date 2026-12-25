@@ -15,8 +15,12 @@
 --     metro, litro o kilo en otras industrias).
 --   * Estados como varchar + CHECK (más portable que ENUM).
 --   * Documentos transaccionales (ventas, abonos, movimientos) NUNCA se borran:
---     se anulan. Maestros (productos, proveedores, clientes) usan borrado lógico
---     con eliminado_en.
+--     se anulan. Los maestros (productos, proveedores, usuarios...) tampoco se
+--     borran: pasan a inactivos y conservan su historia.
+--   * Este archivo describe el modelo. Lo que se ejecuta son las migraciones de
+--     EF Core de cada módulo, que además crean los índices de las llaves foráneas.
+--     Las tablas que dicen "Todavía no se crea" en su comentario están previstas,
+--     pero no existen en la base de datos.
 --   * Las marcas "-- @modulo:" agrupan las tablas por módulo (las usa el
 --     generador del diagrama MER).
 --
@@ -33,16 +37,15 @@ CREATE TABLE planes (
     id                      uuid            PRIMARY KEY,
     codigo                  varchar(30)     NOT NULL UNIQUE,
     nombre                  varchar(80)     NOT NULL,
-    precio_mensual          numeric(14,2)   NOT NULL DEFAULT 0,
+    precio_mensual          numeric(14,2)   NOT NULL DEFAULT 0 CHECK (precio_mensual >= 0),
     max_usuarios            integer,
     max_sucursales          integer,
     max_productos           integer,
     max_whatsapp_mes        integer,
-    caracteristicas         jsonb           NOT NULL DEFAULT '{}'::jsonb,
     activo                  boolean         NOT NULL DEFAULT true,
     creado_en               timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE planes IS 'Planes comerciales del SaaS (Básico, Pro...). caracteristicas = feature flags.';
+COMMENT ON TABLE planes IS 'Planes comerciales del SaaS (Básico, Pro...) con sus límites. Un límite vacío = sin límite.';
 
 CREATE TABLE plantillas_industria (
     id                      uuid            PRIMARY KEY,
@@ -95,12 +98,13 @@ CREATE TABLE usuarios (
     nombre                  varchar(120)    NOT NULL,
     email                   varchar(150)    NOT NULL UNIQUE,
     telefono                varchar(20),
-    password_hash           varchar(255)    NOT NULL,
+    password_hash           varchar(255),
     es_super_admin          boolean         NOT NULL DEFAULT false,
-    descuento_maximo_pct    numeric(5,2)    NOT NULL DEFAULT 0,
+    descuento_maximo_pct    numeric(5,2)    NOT NULL DEFAULT 0 CHECK (descuento_maximo_pct BETWEEN 0 AND 100),
     estado                  varchar(20)     NOT NULL DEFAULT 'activo'
                             CHECK (estado IN ('invitado','activo','bloqueado','inactivo')),
     intentos_fallidos       integer         NOT NULL DEFAULT 0,
+    bloqueado_hasta         timestamptz,
     ultimo_acceso           timestamptz,
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz,
@@ -229,7 +233,6 @@ CREATE TABLE categorias (
     categoria_padre_id      uuid            REFERENCES categorias(id),
     nombre                  varchar(100)    NOT NULL,
     activa                  boolean         NOT NULL DEFAULT true,
-    eliminado_en            timestamptz,
     UNIQUE (tenant_id, categoria_padre_id, nombre)
 );
 
@@ -237,7 +240,6 @@ CREATE TABLE marcas (
     id                      uuid            PRIMARY KEY,
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     nombre                  varchar(100)    NOT NULL,
-    eliminado_en            timestamptz,
     UNIQUE (tenant_id, nombre)
 );
 COMMENT ON TABLE marcas IS 'Marca del producto/repuesto (Bosch, NGK, Gates...).';
@@ -263,8 +265,10 @@ CREATE TABLE productos (
     creado_por              uuid            REFERENCES usuarios(id),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz,
-    eliminado_en            timestamptz,
-    UNIQUE (tenant_id, referencia)
+    UNIQUE (tenant_id, referencia),
+    CHECK (precio_venta IS NULL OR precio_venta > 0),
+    CHECK (costo_promedio IS NULL OR costo_promedio >= 0),
+    CHECK (stock_minimo >= 0 AND (stock_maximo IS NULL OR stock_maximo >= stock_minimo))
 );
 COMMENT ON COLUMN productos.estado IS 'pendiente = importado con datos incompletos (ver campos_faltantes). No se puede vender sin precio.';
 COMMENT ON COLUMN productos.atributos IS 'Atributos según la plantilla de industria (ej. referencia OEM, motor, lado).';
@@ -281,7 +285,8 @@ CREATE TABLE compatibilidades_producto (
     anio_hasta              smallint,
     motor                   varchar(40),
     nota                    varchar(200),
-    CHECK (anio_desde IS NULL OR anio_hasta IS NULL OR anio_desde <= anio_hasta)
+    CHECK ((anio_desde IS NULL OR anio_desde >= 1900) AND (anio_hasta IS NULL OR anio_hasta >= 1900)
+           AND (anio_desde IS NULL OR anio_hasta IS NULL OR anio_desde <= anio_hasta))
 );
 COMMENT ON TABLE compatibilidades_producto IS 'Solo para plantillas con usa_compatibilidad = true (repuestos). Permite buscar "pastillas Spark 2015".';
 CREATE INDEX ix_compat_busqueda ON compatibilidades_producto (tenant_id, upper(marca_vehiculo), upper(linea_modelo));
@@ -299,6 +304,7 @@ CREATE TABLE producto_imagenes (
     url                     varchar(500)    NOT NULL,
     orden                   smallint        NOT NULL DEFAULT 0
 );
+COMMENT ON TABLE producto_imagenes IS 'Todavía no se crea: los productos no tienen fotos por ahora.';
 
 CREATE TABLE historial_precios (
     id                      uuid            PRIMARY KEY,
@@ -335,7 +341,6 @@ CREATE TABLE proveedores (
     notas                   text,
     activo                  boolean         NOT NULL DEFAULT true,
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    eliminado_en            timestamptz,
     UNIQUE (tenant_id, codigo)
 );
 COMMENT ON COLUMN proveedores.codigo IS 'Código o alias interno opcional (numérico o texto: 045, PRV-BOSCH). Único por empresa.';
@@ -350,7 +355,9 @@ CREATE TABLE producto_proveedores (
     costo                   numeric(14,2),
     es_principal            boolean         NOT NULL DEFAULT false,
     tiempo_entrega_dias     integer,
-    UNIQUE (producto_id, proveedor_id)
+    UNIQUE (producto_id, proveedor_id),
+    CHECK (costo IS NULL OR costo >= 0),
+    CHECK (tiempo_entrega_dias IS NULL OR tiempo_entrega_dias BETWEEN 0 AND 365)
 );
 COMMENT ON TABLE producto_proveedores IS 'Un producto tiene un proveedor principal y puede tener alternos, cada uno con su costo y su propia referencia.';
 CREATE UNIQUE INDEX ux_producto_proveedor_principal
@@ -518,7 +525,8 @@ CREATE TABLE sesiones_caja (
     diferencia              numeric(14,2),
     justificacion           varchar(300),
     estado                  varchar(20)     NOT NULL DEFAULT 'abierta'
-                            CHECK (estado IN ('abierta','cerrada'))
+                            CHECK (estado IN ('abierta','cerrada')),
+    CHECK (estado = 'abierta' OR (cerrada_en IS NOT NULL AND efectivo_contado IS NOT NULL AND efectivo_esperado IS NOT NULL))
 );
 COMMENT ON TABLE sesiones_caja IS 'Turno de caja de un vendedor: apertura -> movimientos -> cierre con arqueo.';
 CREATE UNIQUE INDEX ux_sesion_abierta_por_caja ON sesiones_caja (caja_id) WHERE estado = 'abierta';
@@ -567,6 +575,7 @@ CREATE TABLE movimientos_caja (
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     fecha                   timestamptz     NOT NULL DEFAULT now()
 );
+CREATE INDEX ix_movimientos_caja_tenant_id_fecha ON movimientos_caja (tenant_id, fecha);
 COMMENT ON TABLE movimientos_caja IS 'Libro de la caja. valor con signo (+ ingreso, - egreso). Solo REGISTRA: la app no procesa pagos. Inmutable: la API no puede editarlo ni borrarlo.';
 
 CREATE TABLE resumenes_diarios (
@@ -615,7 +624,8 @@ CREATE TABLE clientes (
     notas                   varchar(500),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     actualizado_en          timestamptz,
-    UNIQUE (tenant_id, tipo_documento, numero_documento)
+    UNIQUE (tenant_id, tipo_documento, numero_documento),
+    CHECK (cupo_credito >= 0)
 );
 COMMENT ON TABLE clientes IS 'Registro del comprador para crédito, garantía y facturación. NO es un usuario: no inicia sesión.';
 COMMENT ON COLUMN clientes.credito_habilitado IS 'true cuando el Dueño aprobó su primer crédito; los siguientes créditos no requieren aprobación.';
@@ -652,11 +662,13 @@ CREATE TABLE ventas (
     notas                   varchar(300),
     UNIQUE (tenant_id, sucursal_id, numero),
     CHECK (tipo = 'contado' OR cliente_id IS NOT NULL),
-    CHECK (total >= 0 AND total = subtotal - descuento_total)
+    CHECK (total >= 0 AND total = subtotal - descuento_total),
+    CHECK (estado = 'registrada' OR (motivo_anulacion IS NOT NULL AND anulada_en IS NOT NULL))
 );
 COMMENT ON TABLE ventas IS 'Registro de la venta (la app NO cobra ni factura). costo_total congela el costo del momento para el margen real.';
 COMMENT ON COLUMN ventas.numero_factura_externa IS 'Número de la factura que el negocio emite a mano en su propio sistema.';
 COMMENT ON COLUMN ventas.requiere_factura_electronica IS 'RF-VEN-17: total >= 5 UVT del año de la venta (valores_uvt).';
+CREATE INDEX ix_ventas_tenant_id_fecha ON ventas (tenant_id, fecha);
 CREATE INDEX ix_ventas_fecha ON ventas (tenant_id, sucursal_id, fecha);
 CREATE INDEX ix_ventas_facturacion ON ventas (tenant_id, estado_facturacion);
 
@@ -671,7 +683,8 @@ CREATE TABLE venta_detalles (
     precio_unitario         numeric(14,2)   NOT NULL,
     descuento               numeric(14,2)   NOT NULL DEFAULT 0,
     costo_unitario          numeric(14,2)   NOT NULL,
-    subtotal                numeric(14,2)   NOT NULL
+    subtotal                numeric(14,2)   NOT NULL,
+    CHECK (precio_unitario >= 0 AND descuento >= 0 AND costo_unitario >= 0 AND subtotal >= 0)
 );
 COMMENT ON TABLE venta_detalles IS 'referencia/descripcion/precio/costo son copia del momento: si luego cambia el producto, la venta no cambia. descuento incluye la parte del descuento general que le toca a la línea.';
 
@@ -701,7 +714,9 @@ CREATE TABLE devoluciones (
     metodo_reembolso        varchar(20),
     usuario_id              uuid            NOT NULL REFERENCES usuarios(id),
     sesion_caja_id          uuid            REFERENCES sesiones_caja(id),
-    UNIQUE (tenant_id, numero)
+    UNIQUE (tenant_id, numero),
+    CHECK (total > 0 AND aplicado_credito >= 0 AND reembolsado >= 0 AND costo_devuelto >= 0),
+    CHECK (metodo_reembolso IS NULL OR metodo_reembolso IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro'))
 );
 COMMENT ON TABLE devoluciones IS 'RF-VEN-13: devolución parcial o total. En contado se reembolsa por la caja; a crédito baja el saldo (aplicado_credito) y solo se reembolsa lo pagado de más. costo_devuelto = costo de lo que volvió al stock (0 si no se reintegra). No se edita ni se borra.';
 
@@ -713,7 +728,8 @@ CREATE TABLE devolucion_detalles (
     producto_id             uuid            NOT NULL REFERENCES productos(id),
     cantidad                numeric(12,3)   NOT NULL CHECK (cantidad > 0),
     valor                   numeric(14,2)   NOT NULL,
-    costo_unitario          numeric(14,2)   NOT NULL
+    costo_unitario          numeric(14,2)   NOT NULL,
+    CHECK (valor >= 0 AND costo_unitario >= 0)
 );
 
 
@@ -876,6 +892,7 @@ CREATE TABLE abonos (
     notas                   varchar(200),
     UNIQUE (tenant_id, sucursal_id, numero)
 );
+CREATE INDEX ix_abonos_tenant_id_fecha ON abonos (tenant_id, fecha);
 COMMENT ON TABLE abonos IS 'Pago registrado sobre un crédito (A-000001, consecutivo por sucursal). Se aplica a las cuotas más antiguas primero y entra a la caja de quien lo recibe con su método de pago.';
 
 CREATE TABLE gestiones_cobro (
@@ -1139,7 +1156,8 @@ CREATE TABLE horarios_silencio (
     tenant_id               uuid            NOT NULL REFERENCES tenants(id),
     usuario_id              uuid            NOT NULL UNIQUE REFERENCES usuarios(id),
     desde                   time            NOT NULL,
-    hasta                   time            NOT NULL
+    hasta                   time            NOT NULL,
+    CHECK (desde <> hasta)
 );
 COMMENT ON TABLE horarios_silencio IS 'Horario sin push ni WhatsApp de cada usuario, en la hora de la empresa; puede cruzar la medianoche (22:00 a 06:00). Lo que llega en silencio sale al terminar (RF-NOT-05).';
 
@@ -1179,7 +1197,7 @@ CREATE TABLE envios_notificacion (
     tenant_id               uuid            REFERENCES tenants(id),
     notificacion_id         uuid            NOT NULL REFERENCES notificaciones(id),
     canal                   varchar(10)     NOT NULL
-                            CHECK (canal IN ('push','whatsapp','email')),
+                            CHECK (canal IN ('push','whatsapp')),
     destino                 varchar(500)    NOT NULL,
     dispositivo_id          uuid            REFERENCES dispositivos_usuario(id),
     proveedor_mensaje_id    varchar(200),
@@ -1205,7 +1223,8 @@ CREATE TABLE uso_whatsapp_mensual (
     periodo                 date            NOT NULL,
     mensajes_enviados       integer         NOT NULL DEFAULT 0,
     costo_usd               numeric(12,5)   NOT NULL DEFAULT 0,
-    UNIQUE (tenant_id, periodo)
+    UNIQUE (tenant_id, periodo),
+    CHECK (EXTRACT(DAY FROM periodo) = 1)
 );
 COMMENT ON TABLE uso_whatsapp_mensual IS 'Contador para el tope mensual por plan (planes.max_whatsapp_mes). Suma avisos al empresario y recordatorios a clientes. periodo = primer día del mes.';
 

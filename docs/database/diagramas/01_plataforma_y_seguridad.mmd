@@ -8,7 +8,6 @@ erDiagram
         integer max_sucursales
         integer max_productos
         integer max_whatsapp_mes
-        jsonb caracteristicas
         boolean activo
         timestamptz creado_en
     }
@@ -60,6 +59,7 @@ erDiagram
         numeric descuento_maximo_pct
         varchar estado
         integer intentos_fallidos
+        timestamptz bloqueado_hasta
         timestamptz ultimo_acceso
         timestamptz creado_en
         timestamptz actualizado_en

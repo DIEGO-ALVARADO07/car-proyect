@@ -118,7 +118,7 @@ Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los
 | Vencimiento de solicitudes de crédito | Cada 15 min | Marca como *vencidas* las solicitudes no resueltas y avisa al vendedor |
 | Recargos por mora | Diario | Aplica el recargo configurado a cuotas vencidas fuera de los días de gracia |
 | Recordatorios de pago al cliente | Cada hora (solo L–V 7–19 h y sáb. 8–15 h locales, sin festivos) | Envía los recordatorios informativos programados o los omite con motivo |
-| Cierre diario | Cada hora (evalúa empresas cuya medianoche local pasó) | Calcula `resumenes_diarios`; dispara DIA_SIN_GANANCIA |
+| Cierre diario | Cada hora (evalúa empresas cuya medianoche local pasó) | Suma en vivo las ventas y los gastos del día (la tabla `resumenes_diarios` todavía no se crea); dispara DIA_SIN_GANANCIA |
 | Ocurrencias de obligaciones | Diario | Genera las próximas ocurrencias recurrentes (90 días adelante) |
 | Recordatorios de pago | Diario 8:00 a. m. local | PAGO_PROXIMO y PAGO_VENCIDO |
 | Mora de cartera | Diario | Marca cuotas/créditos vencidos; CREDITO_VENCIDO |

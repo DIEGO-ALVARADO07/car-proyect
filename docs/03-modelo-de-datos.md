@@ -68,7 +68,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `categorias` | Jerárquica (categoría padre). |
 | `marcas` | Marca del repuesto/producto. |
 | `compatibilidades_producto` | Vehículos compatibles (marca, línea, años, motor). Solo si la plantilla lo usa. |
-| `producto_imagenes` | Fotos. |
+| `producto_imagenes` | Fotos. **Todavía no se crea**: los productos no tienen fotos por ahora. |
 | `historial_precios` | Cada cambio de precio o costo, con origen y usuario. |
 
 ### 3.3 Proveedores
@@ -188,11 +188,12 @@ La tabla `recordatorios_cobro` guarda cada recordatorio informativo al cliente p
 | `movimientos_caja` separado de ventas | La caja refleja **dinero** (contado, cuota inicial, abonos); las ventas reflejan **negocio** (incluye crédito). Así se distingue utilidad de flujo de efectivo. |
 | `CHECK` en vez de `ENUM` | Portabilidad a otras herramientas y cambios sin migraciones complejas. |
 | JSONB para atributos por industria | Un mismo esquema sirve a repuestos, ferreterías, farmacias, etc. |
-| Borrado lógico (`eliminado_en`) en maestros, anulación en documentos | No se pierde historia ni se rompen referencias. |
-| `resumenes_diarios` precalculado | Panel rápido y base del aviso "día sin ganancia". |
+| Los maestros pasan a **inactivos** y los documentos se **anulan**; ninguno se borra | No se pierde historia ni se rompen referencias. |
+| Índices que empiezan por `tenant_id` y siguen con lo que filtra la pantalla | La RLS agrega la empresa a toda consulta: un índice que no empieza por ella no evita leer las demás empresas. `(tenant_id, fecha)` en ventas, abonos y movimientos de caja sirve al historial, al panel y al flujo de caja. |
 | Condiciones del crédito copiadas desde `politicas_credito` | Si el Dueño cambia su política, los créditos ya otorgados no cambian. |
 | Solicitud de crédito separada de la venta | El stock y la caja no se tocan hasta que el Dueño aprueba; si rechaza, no queda una venta anulada "basura". |
 
 ## 5. Pendiente de validar
-- El script se revisó manualmente, pero **todavía no se ejecutó en una base de datos** (Docker no estaba en ejecución). Se ejecutará al iniciar la Fase 0 con Testcontainers.
+- `01_schema.sql` describe el modelo y las migraciones de EF Core son las que se ejecutan. El 2026-12-24 se cargó el script en una base vacía y se comparó con la real: columnas y restricciones coinciden, salvo las tres tablas marcadas "todavía no se crea". Al cambiar una tabla se actualizan los dos.
+- `refresh_tokens`, `tokens_cuenta`, `notificaciones`, `envios_notificacion` y `auditoria` crecen sin límite: falta decidir cuánto tiempo se guardan.
 - Índices adicionales se definirán con datos reales (ej. búsqueda por trigramas `pg_trgm` para tolerancia a errores de tipeo).

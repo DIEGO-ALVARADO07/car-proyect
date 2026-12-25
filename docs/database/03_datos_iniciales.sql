@@ -5,9 +5,9 @@
 -- =============================================================================
 
 -- Planes -----------------------------------------------------------------------
-INSERT INTO planes (id, codigo, nombre, precio_mensual, max_usuarios, max_sucursales, max_productos, max_whatsapp_mes, caracteristicas) VALUES
-('00000000-0000-7000-8000-000000000001','BASICO','Básico',0, 3, 1, 3000,  60, '{"whatsapp": true, "multi_sucursal": false, "cartera": true, "roles_personalizados": false}'),
-('00000000-0000-7000-8000-000000000002','PRO',   'Pro',   0,10, 3,20000, 300, '{"whatsapp": true, "multi_sucursal": true,  "cartera": true, "roles_personalizados": true}');
+INSERT INTO planes (id, codigo, nombre, precio_mensual, max_usuarios, max_sucursales, max_productos, max_whatsapp_mes) VALUES
+('00000000-0000-7000-8000-000000000001','BASICO','Básico',0, 3, 1, 3000,  60),
+('00000000-0000-7000-8000-000000000002','PRO',   'Pro',   0,10, 3,20000, 300);
 
 -- Plantillas de industria ------------------------------------------------------
 INSERT INTO plantillas_industria (id, codigo, nombre, descripcion, usa_compatibilidad, esquema_atributos) VALUES
