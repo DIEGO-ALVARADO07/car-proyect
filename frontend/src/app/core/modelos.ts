@@ -938,6 +938,8 @@ export interface Importacion {
   productosActualizados: number;
   filasOmitidas: number;
   filasFallidas: number;
+  /** Avance mientras se guarda: filas ya resueltas de `totalFilas`. */
+  filasProcesadas: number;
   columnasReconocidas: string[];
   proveedoresNoEncontrados: string[];
   creadoEn: string;

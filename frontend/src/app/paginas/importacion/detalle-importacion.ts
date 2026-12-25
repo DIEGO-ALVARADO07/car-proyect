@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -10,7 +10,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, firstValueFrom, timer } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
@@ -42,16 +42,22 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
     @if (importacion.error()) { <p class="negativo">{{ error(importacion.error()) }}</p> }
 
     @if (importacion.value(); as i) {
-      <p class="resumen"><strong>{{ estados[i.estado] }}</strong> · {{ i.totalFilas }} filas · subido {{ i.creadoEn | date: 'medium' }}
+      <p class="resumen"><strong>{{ estados[i.estado] }}</strong> · {{ i.totalFilas | number }} filas · subido {{ i.creadoEn | date: 'medium' }}
         @if (i.procesadaEn) { · guardado {{ i.procesadaEn | date: 'medium' }} }</p>
-      @if (i.estado === 'procesando') { <mat-progress-bar mode="indeterminate" /> }
+      @if (i.estado === 'procesando') {
+        <mat-progress-bar mode="determinate" [value]="(i.filasProcesadas / i.totalFilas) * 100" aria-label="Avance de la importación" />
+        <p class="avance" role="status">
+          Guardando: {{ i.filasProcesadas | number }} de {{ i.totalFilas | number }} filas.
+          Puede salir de esta pantalla o cerrar la aplicación: la importación sigue sola.
+        </p>
+      }
 
       @if (i.estado === 'procesada') {
         <div class="tarjetas">
-          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Productos creados</div><div class="valor">{{ i.productosCreados }}</div></mat-card-content></mat-card>
-          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Actualizados</div><div class="valor">{{ i.productosActualizados }}</div></mat-card-content></mat-card>
-          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">No importadas</div><div class="valor">{{ i.filasOmitidas }}</div></mat-card-content></mat-card>
-          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Fallaron</div><div class="valor" [class.negativo]="i.filasFallidas > 0">{{ i.filasFallidas }}</div></mat-card-content></mat-card>
+          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Productos creados</div><div class="valor">{{ i.productosCreados | number }}</div></mat-card-content></mat-card>
+          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Actualizados</div><div class="valor">{{ i.productosActualizados | number }}</div></mat-card-content></mat-card>
+          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">No importadas</div><div class="valor">{{ i.filasOmitidas | number }}</div></mat-card-content></mat-card>
+          <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Fallaron</div><div class="valor" [class.negativo]="i.filasFallidas > 0">{{ i.filasFallidas | number }}</div></mat-card-content></mat-card>
         </div>
         <div class="acciones">
           <a mat-flat-button routerLink="/productos/pendientes"><mat-icon>checklist</mat-icon> Completar los pendientes</a>
@@ -63,7 +69,7 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
             <mat-card appearance="outlined" class="tarjeta" [class.elegida]="filtro() === t.resultado" (click)="filtrar(t.resultado)">
               <mat-card-content>
                 <div class="etiqueta">{{ t.texto }}</div>
-                <div class="valor" [class.negativo]="t.resultado === 'error' && t.cantidad > 0">{{ t.cantidad }}</div>
+                <div class="valor" [class.negativo]="t.resultado === 'error' && t.cantidad > 0">{{ t.cantidad | number }}</div>
                 <small>{{ t.ayuda }}</small>
               </mat-card-content>
             </mat-card>
@@ -135,7 +141,7 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
   styles: `
     .encabezado { display: flex; align-items: center; gap: 8px; }
     .encabezado h1 { margin: 0; word-break: break-all; }
-    .resumen, .columnas { color: var(--mat-sys-on-surface-variant); }
+    .resumen, .columnas, .avance { color: var(--mat-sys-on-surface-variant); }
     .tarjeta { cursor: pointer; }
     .tarjeta.elegida { outline: 2px solid var(--mat-sys-primary); }
     .aviso { padding: 8px 12px; border-radius: 8px; background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
@@ -184,17 +190,22 @@ export class DetalleImportacion {
   });
 
   constructor() {
-    // Mientras guarda, se consulta cada 2 segundos hasta que termine.
-    let espera: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      if (this.importacion.value()?.estado !== 'procesando') return;
-      clearTimeout(espera);
-      espera = setTimeout(() => {
-        this.importacion.reload();
-        this.filas.reload();
-      }, 2000);
+    // El servidor guarda en segundo plano: mientras tanto se consulta el avance cada 2 segundos. Si una
+    // consulta falla (la red se cayó un momento) no se borra lo que hay en pantalla: se intenta en la siguiente.
+    const guardando = computed(() => this.importacion.value()?.estado === 'procesando');
+    effect(alSalir => {
+      if (!guardando()) return;
+      const ruta = api(`/api/v1/importaciones/${this.id()}`);
+      const avance = timer(2000, 2000)
+        .pipe(exhaustMap(() => this.http.get<Importacion>(ruta).pipe(catchError(() => EMPTY))))
+        .subscribe(i => {
+          this.importacion.set(i);
+          if (i.estado === 'procesando') return;
+          this.filas.reload();
+          this.avisos.ok('Importación guardada.');
+        });
+      alSalir(() => avance.unsubscribe());
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(espera));
   }
 
   protected tarjetas(i: Importacion) {
@@ -259,7 +270,7 @@ export class DetalleImportacion {
         .afterClosed(),
     );
     if (!si) return;
-    await this.hacer(() => firstValueFrom(this.http.post<Importacion>(api(`/api/v1/importaciones/${i.id}/confirmar`), {})), 'Importación guardada.');
+    await this.hacer(() => firstValueFrom(this.http.post<Importacion>(api(`/api/v1/importaciones/${i.id}/confirmar`), {})));
   }
 
   protected async cancelar(i: Importacion): Promise<void> {

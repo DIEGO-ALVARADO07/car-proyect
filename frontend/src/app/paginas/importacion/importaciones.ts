@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,7 +18,7 @@ import { ESTADOS_IMPORTACION } from '../../core/textos';
 @Component({
   selector: 'app-importaciones',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule],
+  imports: [RouterLink, DatePipe, DecimalPipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule],
   template: `
     <h1 class="titulo-pagina">Importar desde Excel</h1>
     <mat-card appearance="outlined" class="pasos">
@@ -44,10 +44,11 @@ import { ESTADOS_IMPORTACION } from '../../core/textos';
     <h2 class="subtitulo">Importaciones anteriores</h2>
     @for (i of historial.value()?.items ?? []; track i.id) {
       <a class="importacion" [routerLink]="['/importaciones', i.id]">
-        <div class="crece"><strong>{{ i.nombreArchivo }}</strong><br /><small>{{ i.creadoEn | date: 'medium' }} · {{ i.totalFilas }} filas</small></div>
+        <div class="crece"><strong>{{ i.nombreArchivo }}</strong><br /><small>{{ i.creadoEn | date: 'medium' }} · {{ i.totalFilas | number }} filas</small></div>
         <div>
-          @if (i.estado === 'procesada') { {{ i.productosCreados }} creados · {{ i.productosActualizados }} actualizados }
-          @else { {{ i.filasOk }} listas · {{ i.filasPendientes }} pendientes · {{ i.filasDuplicadas }} repetidas · {{ i.filasError }} con error }
+          @if (i.estado === 'procesada') { {{ i.productosCreados | number }} creados · {{ i.productosActualizados | number }} actualizados }
+          @else if (i.estado === 'procesando') { {{ i.filasProcesadas | number }} de {{ i.totalFilas | number }} filas guardadas }
+          @else { {{ i.filasOk | number }} listas · {{ i.filasPendientes | number }} pendientes · {{ i.filasDuplicadas | number }} repetidas · {{ i.filasError | number }} con error }
         </div>
         <div class="estado">{{ estados[i.estado] }}</div>
       </a>
