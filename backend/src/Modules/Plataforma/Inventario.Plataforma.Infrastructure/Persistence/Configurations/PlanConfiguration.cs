@@ -8,7 +8,7 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
 {
     public void Configure(EntityTypeBuilder<Plan> builder)
     {
-        builder.ToTable("planes");
+        builder.ToTable("planes", t => t.HasCheckConstraint("ck_planes_precio", "precio_mensual >= 0"));
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Codigo).HasMaxLength(30).IsRequired();

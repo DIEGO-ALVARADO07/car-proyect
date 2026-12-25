@@ -105,6 +105,9 @@ namespace Inventario.Cartera.Infrastructure.Persistence.Migrations
                     b.HasIndex("SucursalId")
                         .HasDatabaseName("ix_abonos_sucursal_id");
 
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_abonos_tenant_id_fecha");
+
                     b.HasIndex("TenantId", "SucursalId", "Numero")
                         .IsUnique()
                         .HasDatabaseName("ix_abonos_tenant_id_sucursal_id_numero");

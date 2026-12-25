@@ -15,6 +15,7 @@ internal sealed class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             t.HasCheckConstraint("ck_usuarios_estado", "estado IN ('invitado','activo','bloqueado','inactivo')");
             // Solo el Super Admin puede no tener empresa.
             t.HasCheckConstraint("ck_usuarios_tenant", "es_super_admin OR tenant_id IS NOT NULL");
+            t.HasCheckConstraint("ck_usuarios_descuento_maximo", "descuento_maximo_pct BETWEEN 0 AND 100");
         });
 
         builder.HasKey(u => u.Id);

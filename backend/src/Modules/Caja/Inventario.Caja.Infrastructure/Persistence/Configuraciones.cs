@@ -88,6 +88,8 @@ internal sealed class MovimientoCajaConfiguration : IEntityTypeConfiguration<Mov
         builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(m => m.UsuarioId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_movimientos_caja_usuarios_usuario_id");
         builder.HasIndex(m => new { m.SesionCajaId, m.Fecha });
+        // El panel y el flujo de caja suman los movimientos de toda la empresa por fecha (RF-FIN-01).
+        builder.HasIndex(m => new { m.TenantId, m.Fecha });
         builder.HasIndex(m => new { m.DocumentoTipo, m.DocumentoId });
     }
 }

@@ -275,6 +275,9 @@ namespace Inventario.Caja.Infrastructure.Persistence.Migrations
                     b.HasIndex("SesionCajaId", "Fecha")
                         .HasDatabaseName("ix_movimientos_caja_sesion_caja_id_fecha");
 
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_movimientos_caja_tenant_id_fecha");
+
                     b.ToTable("movimientos_caja", null, t =>
                         {
                             t.HasCheckConstraint("ck_movimientos_caja_metodo_pago", "metodo_pago IN ('efectivo','transferencia','nequi','daviplata','tarjeta','otro')");

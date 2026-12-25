@@ -252,6 +252,9 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_devoluciones");
 
+                    b.HasIndex("SesionCajaId")
+                        .HasDatabaseName("ix_devoluciones_sesion_caja_id");
+
                     b.HasIndex("UsuarioId")
                         .HasDatabaseName("ix_devoluciones_usuario_id");
 
@@ -325,6 +328,8 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.ToTable("devolucion_detalles", null, t =>
                         {
                             t.HasCheckConstraint("ck_devolucion_detalles_cantidad", "cantidad > 0");
+
+                            t.HasCheckConstraint("ck_devolucion_detalles_valores", "valor >= 0 AND costo_unitario >= 0");
                         });
                 });
 
@@ -733,6 +738,9 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "EstadoFacturacion")
                         .HasDatabaseName("ix_ventas_facturacion");
 
+                    b.HasIndex("TenantId", "Fecha")
+                        .HasDatabaseName("ix_ventas_tenant_id_fecha");
+
                     b.HasIndex("VendedorId", "Fecha")
                         .HasDatabaseName("ix_ventas_vendedor_id_fecha");
 
@@ -822,9 +830,6 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VentaId")
                         .HasDatabaseName("ix_venta_detalles_venta_id");
-
-                    b.HasIndex("TenantId", "ProductoId")
-                        .HasDatabaseName("ix_venta_detalles_tenant_id_producto_id");
 
                     b.ToTable("venta_detalles", null, t =>
                         {

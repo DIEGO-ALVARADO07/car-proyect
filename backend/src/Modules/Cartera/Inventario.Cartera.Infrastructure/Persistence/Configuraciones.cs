@@ -147,6 +147,7 @@ internal sealed class AbonoConfiguration : IEntityTypeConfiguration<Abono>
 
         // RN-17: el número es consecutivo por empresa y sucursal.
         builder.HasIndex(a => new { a.TenantId, a.SucursalId, a.Numero }).IsUnique();
+        builder.HasIndex(a => new { a.TenantId, a.Fecha });
         builder.HasIndex(a => a.CreditoId);
         builder.HasIndex(a => a.SesionCajaId);
     }

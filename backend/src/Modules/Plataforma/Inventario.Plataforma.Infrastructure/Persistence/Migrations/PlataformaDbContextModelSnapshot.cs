@@ -333,7 +333,10 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_planes_codigo");
 
-                    b.ToTable("planes", (string)null);
+                    b.ToTable("planes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_planes_precio", "precio_mensual >= 0");
+                        });
 
                     b.HasData(
                         new
@@ -863,6 +866,8 @@ namespace Inventario.Plataforma.Infrastructure.Persistence.Migrations
 
                     b.ToTable("usuarios", null, t =>
                         {
+                            t.HasCheckConstraint("ck_usuarios_descuento_maximo", "descuento_maximo_pct BETWEEN 0 AND 100");
+
                             t.HasCheckConstraint("ck_usuarios_estado", "estado IN ('invitado','activo','bloqueado','inactivo')");
 
                             t.HasCheckConstraint("ck_usuarios_tenant", "es_super_admin OR tenant_id IS NOT NULL");

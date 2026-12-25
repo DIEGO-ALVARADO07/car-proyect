@@ -84,6 +84,8 @@ internal sealed class VentaConfiguration : IEntityTypeConfiguration<Venta>
 
         // RN-17: el número es consecutivo por empresa y sucursal.
         builder.HasIndex(v => new { v.TenantId, v.SucursalId, v.Numero }).IsUnique();
+        // El historial y el panel piden las ventas de toda la empresa por fecha; con una sucursal elegida sirve el segundo.
+        builder.HasIndex(v => new { v.TenantId, v.Fecha });
         builder.HasIndex(v => new { v.TenantId, v.SucursalId, v.Fecha }).HasDatabaseName("ix_ventas_fecha");
         builder.HasIndex(v => new { v.TenantId, v.EstadoFacturacion }).HasDatabaseName("ix_ventas_facturacion");
         builder.HasIndex(v => new { v.VendedorId, v.Fecha });
@@ -112,7 +114,6 @@ internal sealed class VentaDetalleConfiguration : IEntityTypeConfiguration<Venta
         builder.Property(l => l.Subtotal).HasPrecision(14, 2);
         builder.HasOne<ProductoRef>().WithMany().HasForeignKey(l => l.ProductoId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_venta_detalles_productos_producto_id");
-        builder.HasIndex(l => new { l.TenantId, l.ProductoId });
     }
 }
 
@@ -136,6 +137,7 @@ internal sealed class DevolucionConfiguration : IEntityTypeConfiguration<Devoluc
         builder.Property(d => d.MetodoReembolso).ComoTexto(20);
         builder.HasIndex(d => new { d.TenantId, d.Numero }).IsUnique();
         builder.HasIndex(d => new { d.TenantId, d.Fecha });
+        builder.HasIndex(d => d.SesionCajaId);
         builder.HasOne<Venta>().WithMany().HasForeignKey(d => d.VentaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(d => d.UsuarioId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_devoluciones_usuarios_usuario_id");
@@ -149,7 +151,11 @@ internal sealed class DevolucionDetalleConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<DevolucionDetalle> builder)
     {
-        builder.ToTable("devolucion_detalles", t => t.HasCheckConstraint("ck_devolucion_detalles_cantidad", "cantidad > 0"));
+        builder.ToTable("devolucion_detalles", t =>
+        {
+            t.HasCheckConstraint("ck_devolucion_detalles_cantidad", "cantidad > 0");
+            t.HasCheckConstraint("ck_devolucion_detalles_valores", "valor >= 0 AND costo_unitario >= 0");
+        });
         builder.HasKey(d => d.Id);
         builder.Property(d => d.Id).ValueGeneratedNever();
         builder.Property(d => d.Cantidad).HasPrecision(12, 3);
