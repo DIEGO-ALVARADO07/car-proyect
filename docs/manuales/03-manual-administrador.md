@@ -17,7 +17,7 @@ Para quienes administran el sistema. Hay dos niveles:
 | Contraseña errada | Tras 5 intentos seguidos la cuenta se bloquea 15 minutos |
 | Demasiados intentos | Más de 10 intentos por minuto desde la misma conexión reciben "demasiadas solicitudes"; esperar un minuto |
 | Cerrar sesión | `POST /api/v1/auth/logout`. Si alguien reutiliza un token de renovación robado, el sistema cierra **todas** las sesiones de ese usuario |
-| Mis datos | `GET /api/v1/auth/yo`: nombre, empresa, roles y permisos de la sesión |
+| Mis datos | Nombre, empresa, roles y permisos llegan con el inicio de sesión; en la web se ven en **Mi cuenta** |
 
 Recomendaciones: contraseñas de 12 caracteres o más, una cuenta por persona (nunca compartida) y cerrar sesión en equipos compartidos.
 
@@ -128,12 +128,11 @@ En la web, menú **Usuarios**: la lista con rol, sucursales y estado (y cuándo 
 | Tarea | Cómo (API) |
 |---|---|
 | Ver los usuarios con su estado, rol y sucursales | `GET /api/v1/usuarios` · `GET /api/v1/usuarios/{id}` |
-| Roles disponibles y sus permisos | `GET /api/v1/roles` |
+| Usuarios, roles disponibles con sus permisos y sucursales, en una sola consulta | `GET /api/v1/usuarios/gestion` |
 | **Crear un usuario** | `POST /api/v1/usuarios` con nombre, correo, teléfono, `rol` (`DUENO` o `VENDEDOR`), `sucursales` (vacío = todas) y, si se quiere, `descuentoMaximoPct` |
-| Editar nombre, teléfono, rol y sucursales | `PUT /api/v1/usuarios/{id}` |
+| Editar nombre, teléfono, rol, sucursales y el **% máximo de descuento** | `PUT /api/v1/usuarios/{id}` (sin `descuentoMaximoPct`, el descuento no cambia) |
 | **Bloquear** / desbloquear | `POST /api/v1/usuarios/{id}/bloquear` · `/desbloquear` |
 | Reenviar la invitación | `POST /api/v1/usuarios/{id}/invitacion` |
-| Fijar el **% máximo de descuento** de un vendedor | `PUT /api/v1/usuarios/{id}/descuento-maximo` |
 | Ver las sucursales | `GET /api/v1/sucursales` |
 | Crear, editar, inactivar y reactivar sucursales | `POST` · `PUT /api/v1/sucursales[/{id}]` · `POST /api/v1/sucursales/{id}/inactivar` · `/activar` (permiso `sucursales.gestionar`). El plan limita las sucursales **activas** (Básico 1, Pro 3); el nombre no se repite; la principal no se inactiva |
 
@@ -156,7 +155,7 @@ En la web, menú de la cuenta (arriba a la derecha) → **Ajustes del negocio**,
 | Configuración | Endpoint | Detalle |
 |---|---|---|
 | Vender sin stock | `PUT /api/v1/empresa/configuracion` (`permitirStockNegativo`) | Si se permite, el stock puede quedar negativo y se ve en el kardex |
-| Política de crédito | `GET` · `PUT /api/v1/cartera/politica` | Aprobación del primer crédito de cada cliente, bloqueo si está en mora, horas de validez de la solicitud, tipo y tasa de interés (nunca por encima de la usura), recargo por mora, días de gracia y **recordatorios por WhatsApp** (activar, días antes, el día del vencimiento, cada cuántos días en mora) |
+| Política de crédito | `PUT /api/v1/cartera/politica` (se consulta con `GET /api/v1/empresa/ajustes`) | Aprobación del primer crédito de cada cliente, bloqueo si está en mora, horas de validez de la solicitud, tipo y tasa de interés (nunca por encima de la usura), recargo por mora, días de gracia y **recordatorios por WhatsApp** (activar, días antes, el día del vencimiento, cada cuántos días en mora) |
 | Cupo de un cliente | `PUT /api/v1/clientes/{id}/credito` | Cupo (0 = sin tope) y si tiene el crédito habilitado |
 | Condonar un recargo por mora | `POST /api/v1/cartera/creditos/{id}/cargos/{cargoId}/condonar` con `motivo` (permiso `cartera.condonar`) | Solo si el recargo no se ha pagado; baja de la cuota y del saldo y queda en la auditoría. Los recargos los aplica el sistema cada día según la política **con la que se creó el crédito** |
 | Categorías de gasto | `GET` · `POST` · `PUT /api/v1/gastos/categorias` | Vienen unas por defecto (arriendo, servicios, transporte…) |
@@ -170,7 +169,7 @@ En la web, **Ajustes del negocio → Avisos**: arriba, el consumo de WhatsApp de
 | Ver y cambiar qué eventos avisan y por qué canal | `GET` · `PUT /api/v1/notificaciones/reglas` |
 | Parámetros | Stock bajo: `horas_agrupacion` (1–168). Día sin ganancia: `umbral_margen_pct` (0–100). Resumen: `frecuencia` (`semanal`, `mensual` o `ambas`) |
 | Ver los envíos (push y WhatsApp) con su estado, error y costo | `GET /api/v1/notificaciones/envios?estado=&canal=` |
-| Consumo de WhatsApp del mes contra el tope del plan | `GET /api/v1/notificaciones/whatsapp/uso` |
+| Consumo de WhatsApp del mes contra el tope del plan | Viene con las reglas (`GET /api/v1/notificaciones/reglas`, en `whatsapp`) |
 
 El WhatsApp solo está disponible para pagos del negocio (próximo y vencido), día sin ganancia, resumen periódico y recordatorios al cliente, porque cuestan y necesitan plantilla aprobada por Meta.
 
@@ -182,7 +181,7 @@ Si se activan en la política de crédito, el sistema le escribe por WhatsApp al
 - Solo salen de **lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m.**, nunca domingos ni festivos.
 - En mora sale como máximo **uno cada 7 días**, y no sale si ya hubo un contacto por WhatsApp en la semana.
 - Si el cliente responde NO o BAJA, se le quita la autorización de WhatsApp.
-- Cada recordatorio enviado queda como **gestión de cobro automática** en el crédito. El que no sale queda omitido con su motivo: `GET /api/v1/cartera/creditos/{id}/recordatorios`.
+- Cada recordatorio enviado queda como **gestión de cobro automática** en el crédito. El que no sale queda omitido con su motivo; se ven en el detalle del crédito.
 - Cuentan para el tope de WhatsApp del plan.
 
 Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) si es fuera del horario legal, si ya hubo un contacto por el mismo canal en la semana o si el cliente no autorizó WhatsApp.

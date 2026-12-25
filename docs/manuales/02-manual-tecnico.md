@@ -110,6 +110,9 @@ Piezas:
 - **Ids** UUIDv7 generados en la aplicación (`Entity`).
 - **Enums** como texto `snake_case` en la base de datos (`.ComoTexto()`) y en JSON (`JsonStringEnumConverter` con `SnakeCaseLower`). Las columnas tienen `CHECK` con los valores válidos.
 - **Errores**: los handlers devuelven `Result<T>`; un `AppError` se convierte en *ProblemDetails* con `code` (por ejemplo `caja.sin_sesion`). Las reglas de dominio lanzan `DomainException` y el handler la traduce.
+- **Una pantalla, una petición**: si una pantalla necesita datos de varios casos de uso, un endpoint de `PantallasEndpoints.cs` los reúne, y cada parte llega solo si el usuario tiene su permiso (si no, `null`). Una acción que cambia varias cosas es **un** endpoint en una transacción, no varias llamadas de la web.
+- **Acciones simultáneas**: un handler que cambia el estado de algo bloquea primero la fila y después la lee; si no, dos clics a la vez pasan los dos la validación. Un duplicado real responde 409 (`datos.duplicado`). Pruebas en `SimultaneidadTests`.
+- **Listados**: un número fijo de consultas, nunca una por fila; el filtro va por empresa y fecha, con un índice que empiece por `tenant_id`.
 - **Fechas**: se guarda UTC (`timestamptz`); "hoy" es el de la zona horaria de la empresa (`FechaEmpresa.Hoy/Local`).
 - **Dinero**: `numeric(14,2)`; los textos de los avisos con `Formato.Pesos` ($1.234.567).
 - Idioma: el dominio, los mensajes y los comentarios van en español.
@@ -214,7 +217,7 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 1. **Dominio**: la entidad y sus reglas en `<Módulo>.Domain` (métodos que validan y lanzan `DomainException`).
 2. **Aplicación**: un handler (`XHandler.HandleAsync`) que devuelve `Result<T>`; registrarlo en el `DependencyInjection.cs` del módulo. Si toca varios módulos o avisa, usar `IUnidadDeTrabajo.EjecutarAsync`.
 3. **Persistencia**: `DbSet` en la interfaz y el contexto, `IEntityTypeConfiguration` y migración (sección 8).
-4. **Endpoint**: en `Api/Endpoints/<Módulo>Endpoints.cs` con `.RequirePermiso(...)` y `.WithSummary(...)`.
+4. **Endpoint**: en `Api/Endpoints/<Módulo>Endpoints.cs` con `.RequirePermiso(...)` y `.WithSummary(...)`. Antes de crear otro, ver si el dato cabe en el de la pantalla (`PantallasEndpoints.cs`).
 5. **Pruebas**: una prueba de integración en `tests/` que cubra la regla y el aislamiento entre empresas cuando aplique.
 6. **Documentación**: requisito o decisión en el SRS, README (tabla de endpoints), `Inventario.Api.http` y diagramas si cambió el modelo.
 
@@ -240,7 +243,7 @@ frontend/src/
     └── paginas/         # Una carpeta por pantalla; cada una se carga solo cuando se abre
 ```
 
-- Angular 22 sin zone.js: el estado de las pantallas va en **señales**; las consultas con `rxResource` (se recargan solas al cambiar un filtro).
+- Angular 22 sin zone.js: el estado de las pantallas va en **señales**; las consultas con `consulta()` de `core/consulta.ts` (se recargan solas al cambiar un filtro). No usar `rxResource` directamente: leer su valor después de un error lanza una excepción y deja la pantalla en blanco. Los filtros de los listados van con `core/filtros.ts`.
 - **Sesión** (`core/sesion.ts`): token de acceso en memoria, el de renovación en `localStorage`; `provideAppInitializer` retoma la sesión al abrir (reintenta si la API no responde). El **interceptor** agrega el token y renueva una sola vez ante un 401. El token de renovación rota en cada uso y lo comparten las pestañas: las renovaciones se hacen de a una con `navigator.locks` y se lee el token dentro del turno (si dos pestañas usaran el mismo, la API lo tomaría por robado y cerraría todas las sesiones). Solo un 400, 401 o 403 borran la sesión; un 429 o una caída no.
 - **Permisos**: `sesion.tiene('productos.ver')` decide qué se muestra y `conPermiso(...)` protege la ruta; la API siempre vuelve a validar.
 - **Errores**: `mensajeError(e)` muestra el `title` del ProblemDetails de la API; `codigoError(e)` da el código (`caja.sin_sesion`…).

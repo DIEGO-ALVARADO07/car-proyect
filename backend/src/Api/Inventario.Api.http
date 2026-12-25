@@ -16,10 +16,6 @@ Content-Type: application/json
   "password": "<SuperAdmin:Password de user-secrets>"
 }
 
-### Usuario de la sesión
-GET {{Api}}/api/v1/auth/yo
-Authorization: Bearer {{login.response.body.$.accessToken}}
-
 ### Crear empresa (solo Super Admin)
 POST {{Api}}/api/v1/admin/empresas
 Authorization: Bearer {{login.response.body.$.accessToken}}
@@ -145,8 +141,8 @@ Content-Type: application/json
   "atributos": { "referencia_oem": "96549", "lado": "Delantero", "origen": "Homologado", "garantia_meses": 6 }
 }
 
-### Atributos extra de la plantilla de industria de mi empresa (para armar el formulario)
-GET {{Api}}/api/v1/catalogo/plantilla
+### Listas para armar los formularios de producto: categorías, marcas, atributos de la plantilla y proveedores
+GET {{Api}}/api/v1/catalogo/opciones
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Agregar vehículo compatible (sin anioHasta = "desde 2010 en adelante")
@@ -157,8 +153,8 @@ Content-Type: application/json
 
 { "marcaVehiculo": "Chevrolet", "lineaModelo": "Spark GT", "anioDesde": 2010, "anioHasta": 2017, "motor": "1.2" }
 
-### Vehículos compatibles del producto
-GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/compatibilidades
+### Ficha del producto: datos, stock por sucursal, proveedores, vehículos compatibles e historial de precios
+GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/ficha
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Quitar vehículo compatible (PUT a la misma ruta para corregirlo)
@@ -183,10 +179,6 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "productoId": "{{producto.response.body.$.id}}", "cantidadFinal": 12, "motivo": "Conteo inicial" }
-
-### Stock del producto por sucursal
-GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/existencias
-Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Plantilla de importación (.xlsx): en VS Code usar "Save Response Body"
 GET {{Api}}/api/v1/importaciones/plantilla
@@ -239,10 +231,6 @@ Content-Type: application/json
 GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/kardex?pagina=1&tamano=20
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
-### Historial de precios y costos
-GET {{Api}}/api/v1/productos/{{producto.response.body.$.id}}/historial-precios
-Authorization: Bearer {{dueno.response.body.$.accessToken}}
-
 ### Marcas que maneja el proveedor (reemplaza la lista; dos proveedores pueden tener la misma marca)
 PUT {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/marcas
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
@@ -261,8 +249,8 @@ Content-Type: application/json
 
 { "referenciaProveedor": "BO-0986AB1234", "costo": 72000, "esPrincipal": true, "tiempoEntregaDias": 2 }
 
-### Productos del proveedor agrupados por marca
-GET {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/productos
+### Ficha del proveedor: datos, marcas y sus productos agrupados por marca
+GET {{Api}}/api/v1/proveedores/{{proveedor.response.body.$.id}}/ficha
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Reglas del negocio: permitir vender sin stock (por defecto no)
@@ -403,8 +391,8 @@ Content-Type: application/json
 
 { "canal": "llamada", "resultado": "promesa_pago", "fechaPromesaPago": "2027-01-20", "valorPromesa": 30000, "nota": "Paga el lunes" }
 
-### Ficha del cliente: créditos, cuotas, abonos, gestiones y saldo total
-GET {{Api}}/api/v1/cartera/clientes/{{ventaCredito.response.body.$.cliente.id}}
+### Ficha del cliente: sus datos y su cartera (créditos, cuotas, abonos, gestiones y saldo total)
+GET {{Api}}/api/v1/clientes/{{ventaCredito.response.body.$.cliente.id}}/ficha
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Cupo y habilitación de crédito del cliente (0 = sin tope)
@@ -419,8 +407,11 @@ GET {{Api}}/api/v1/compras/faltantes?proveedor=PRV-BOSCH
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Faltantes en Excel (con código y referencia del proveedor)
-GET {{Api}}/api/v1/compras/faltantes/excel?proveedor=PRV-BOSCH
+POST {{Api}}/api/v1/compras/faltantes/excel
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "proveedor": "PRV-BOSCH" }
 
 ### Una orden por proveedor con los faltantes seleccionados (sin cantidad = la sugerida)
 # @name ordenes
@@ -577,8 +568,8 @@ Content-Type: application/json
 GET {{Api}}/api/v1/notificaciones/envios?canal=whatsapp
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
-### WhatsApp del mes contra el tope del plan
-GET {{Api}}/api/v1/notificaciones/whatsapp/uso
+### Reglas de avisos y WhatsApp del mes contra el tope del plan
+GET {{Api}}/api/v1/notificaciones/reglas
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Festivos de Colombia de un año (Super Admin): los cargados o los calculados
@@ -592,12 +583,12 @@ Content-Type: application/json
 
 {}
 
-### Recordatorios por WhatsApp de un crédito (reemplace el id)
-GET {{Api}}/api/v1/cartera/creditos/00000000-0000-0000-0000-000000000000/recordatorios
+### Crédito con cuotas, abonos, gestiones, recargos y recordatorios por WhatsApp (reemplace el id)
+GET {{Api}}/api/v1/cartera/creditos/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
-### Roles que el Dueño puede asignar
-GET {{Api}}/api/v1/roles
+### Pantalla de usuarios: los usuarios, los roles que se pueden asignar y las sucursales
+GET {{Api}}/api/v1/usuarios/gestion
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Crear un vendedor (queda invitado; sin correo configurado, la respuesta trae enlaceInvitacion)

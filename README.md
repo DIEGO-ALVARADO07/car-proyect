@@ -26,6 +26,7 @@ La documentación completa está en [docs/README.md](docs/README.md).
 | [Manual de usuario](docs/manuales/04-manual-usuario.md) | Vendedores y Dueño: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones |
 | [Despliegue](docs/manuales/05-despliegue.md) | Quien instala en producción: imagen Docker, variables de entorno, HTTPS, Twilio, actualizaciones y copias de seguridad |
 | [Informe de seguridad](docs/seguridad/2026-12-24-revision-seguridad.md) | Revisión de diciembre de 2026: qué se probó, qué se corrigió y qué queda pendiente |
+| [Auditoría de código](docs/auditoria/2026-12-24-auditoria-codigo.md) | Endpoints, backend, web y base de datos: fallos corregidos y lo que se recomienda hacer |
 
 ## Requisitos para desarrollar
 
@@ -99,20 +100,19 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 
 | Endpoint | Quién | Para qué |
 |---|---|---|
-| `POST /api/v1/auth/login` | Cualquiera (máx. 10/min por IP) | Iniciar sesión; bloqueo de 15 min tras 5 intentos fallidos |
+| `POST /api/v1/auth/login` | Cualquiera (máx. 10/min por IP) | Iniciar sesión: la respuesta trae los tokens y el usuario con sus roles y permisos (también al activar y al renovar); bloqueo de 15 min tras 5 intentos fallidos |
 | `POST /api/v1/auth/refresh` | Cualquiera | Renovar la sesión (el token se rota; reusarlo cierra todas las sesiones) |
 | `POST /api/v1/auth/logout` | Cualquiera | Cerrar sesión |
 | `POST /api/v1/auth/activar` | Cualquiera (con el enlace) | El usuario invitado crea su contraseña (enlace de 72 h, un solo uso) y queda con la sesión iniciada |
 | `POST /api/v1/auth/recuperar` · `/restablecer` | Cualquiera | Olvidé mi contraseña: enlace de 1 hora por correo (responde igual exista o no el correo); restablecer cierra todas las sesiones |
 | `POST /api/v1/auth/cambiar-password` | Usuario con sesión | Cambiar la contraseña con la actual; cierra sus sesiones |
-| `GET /api/v1/auth/yo` | Usuario con sesión | Datos, roles y permisos de la sesión |
 | `POST /api/v1/admin/empresas` | Super Admin | Crear empresa + sucursal principal + Dueño |
 | `GET /api/v1/admin/empresas?buscar=&estado=` | Super Admin | Empresas con plan, estado, usuarios y sucursales activas frente al tope del plan |
 | `POST /api/v1/admin/empresas/{id}/suspender` · `/reactivar` | Super Admin | Suspendida: nadie de la empresa entra y se cierran sus sesiones; los datos se conservan |
 | `GET /api/v1/sucursales` | Usuario con sesión | Sucursales de **su** empresa |
 | `POST` · `PUT /api/v1/sucursales[/{id}]` · `POST /{id}/inactivar` · `/activar` | Permiso `sucursales.gestionar` | Crear y editar sucursales (tope de activas según el plan); la principal no se inactiva |
 | `GET /api/v1/proveedores?buscar=&activo=&pagina=&tamano=` | Permiso `proveedores.gestionar` | Buscar por nombre o código/alias, paginado |
-| `GET /api/v1/proveedores/{id}` | Permiso `proveedores.gestionar` | Detalle de un proveedor |
+| `GET /api/v1/proveedores/{id}` · `/{id}/ficha` | Permiso `proveedores.gestionar` | Detalle de un proveedor; la ficha agrega sus marcas y sus productos agrupados por marca |
 | `POST /api/v1/proveedores` | Permiso `proveedores.gestionar` | Crear proveedor (código/alias opcional, único por empresa) |
 | `PUT /api/v1/proveedores/{id}` | Permiso `proveedores.gestionar` | Editar proveedor |
 | `POST /api/v1/proveedores/{id}/inactivar` · `/activar` | Permiso `proveedores.gestionar` | Inactivar o reactivar (no se borra) |
@@ -120,14 +120,11 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST`/`PUT /api/v1/categorias`, `/api/v1/marcas` | Permiso `productos.gestionar` | Crear, renombrar, mover o inactivar; nombres únicos sin importar mayúsculas |
 | `GET /api/v1/productos?buscar=&categoriaId=&marcaId=&estado=&pagina=&tamano=` | Permiso `productos.ver` | Buscar productos; costo y margen solo con `productos.ver_costos` |
 | `GET /api/v1/productos/buscar?q=&limite=` | Permiso `productos.ver` | Búsqueda rápida para vender y autocompletar: tolera errores de tipeo y tildes, busca en referencia, nombre, marca, categoría, vehículos, referencias de proveedor y atributos; un año coincide con el rango de los vehículos ("pastillas spark 2015") |
-| `GET /api/v1/productos/{id}` | Permiso `productos.ver` | Detalle del producto |
-| `GET /api/v1/catalogo/plantilla` | Permiso `productos.ver` | Atributos extra de la plantilla de industria de la empresa y si usa compatibilidad vehicular |
-| `GET /api/v1/productos/{id}/compatibilidades` | Permiso `productos.ver` | Vehículos compatibles (marca, línea, años desde-hasta, motor) |
+| `GET /api/v1/productos/{id}` · `/{id}/ficha` | Permiso `productos.ver` | Detalle del producto; la ficha agrega stock por sucursal, proveedores, vehículos compatibles y, con `productos.ver_costos`, el historial de precios y costos |
+| `GET /api/v1/catalogo/opciones` | Permiso `productos.ver` | Las listas de los formularios de producto: categorías, marcas, atributos de la plantilla de industria y, con `proveedores.gestionar`, los proveedores |
 | `POST` · `PUT` · `DELETE /api/v1/productos/{id}/compatibilidades[/{compatibilidadId}]` | Permiso `productos.gestionar` | Agregar, corregir o quitar un vehículo compatible (solo plantillas que lo usan; sin repetir vehículo) |
 | `POST /api/v1/productos` · `PUT /api/v1/productos/{id}` | Permiso `productos.gestionar` | Crear o editar; si faltan datos queda `pendiente`. `atributos` se valida contra la plantilla de industria (al editar, sin `atributos` se conservan) |
 | `POST /api/v1/productos/{id}/inactivar` · `/activar` | Permiso `productos.gestionar` | Inactivar o reactivar (no se borra) |
-| `GET /api/v1/productos/{id}/historial-precios` | Permiso `productos.ver_costos` | Cambios de precio y costo (quién, cuándo, antes y después) |
-| `GET /api/v1/productos/{id}/existencias` | Permiso `productos.ver` | Stock del producto en cada sucursal y el total (el detalle y la búsqueda de productos ya traen `stock`) |
 | `GET /api/v1/productos/{id}/kardex?sucursalId=&desde=&hasta=&tipo=&pagina=&tamano=` | Permiso `productos.ver` | Movimientos del producto, más reciente primero; costo solo con `productos.ver_costos` |
 | `POST /api/v1/inventario/conteos` · `/{id}/aprobar` · `/reabrir` · `/cancelar` | Permiso `inventario.ajustar` | Conteo físico por sucursal (todo, categoría, ubicación o selección) asignado a un usuario; aprobar lleva cada diferencia (contado − foto) al kardex |
 | `GET /api/v1/inventario/conteos[/{id}]` · `PUT /{id}/cantidades` · `GET` · `POST /{id}/excel` · `POST /{id}/terminar` | Permiso `inventario.contar` | El asignado cuenta a ciegas, en la app o con el Excel, y lo termina |
@@ -141,16 +138,14 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/importaciones/{id}/reporte` | Permiso `inventario.importar` | Excel con las filas con problemas y el motivo |
 | `GET /api/v1/productos/pendientes/resumen` | Permiso `productos.ver` | Contador de productos pendientes y qué les falta |
 | `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo |
-| `GET /api/v1/productos/{id}/proveedores` | Permiso `productos.ver` | Proveedores del producto, principal primero (costo solo con `productos.ver_costos`) |
 | `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
 | `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
-| `GET` · `PUT /api/v1/proveedores/{id}/marcas` | Permiso `proveedores.gestionar` | Marcas que maneja el proveedor (el PUT reemplaza la lista) |
-| `GET /api/v1/proveedores/{id}/productos` | Permiso `proveedores.gestionar` | Productos del proveedor agrupados por marca |
-| `GET` · `PUT /api/v1/empresa/configuracion` | Usuario con sesión · permiso `empresa.configurar` | Reglas del negocio: `permitirStockNegativo` (por defecto no se vende sin stock) |
+| `PUT /api/v1/proveedores/{id}/marcas` | Permiso `proveedores.gestionar` | Marcas que maneja el proveedor (reemplaza la lista) |
+| `GET /api/v1/proveedores/opciones` | Permiso `proveedores.gestionar` | Todos los proveedores activos (id, nombre y código) para elegir uno |
+| `GET /api/v1/empresa/ajustes` · `PUT /api/v1/empresa/configuracion` | Según cada parte · permiso `empresa.configurar` | La pantalla de ajustes (reglas, sucursales y política de crédito, cada una si el usuario tiene el permiso); `permitirStockNegativo` (por defecto no se vende sin stock) |
 | `GET` · `POST /api/v1/usuarios` · `GET` · `PUT /api/v1/usuarios/{id}` | Permiso `usuarios.gestionar` | Usuarios de la empresa; crear (rol DUENO o VENDEDOR, sucursales; queda invitado y recibe el enlace por correo; tope del plan) y editar nombre, teléfono, rol y sucursales |
 | `POST /api/v1/usuarios/{id}/bloquear` · `/desbloquear` · `/invitacion` | Permiso `usuarios.gestionar` | Bloquear (cierra sus sesiones) o desbloquear; reenviar la invitación. Siempre queda un Dueño activo |
-| `GET /api/v1/roles` | Permiso `usuarios.gestionar` | Roles que se pueden asignar, con sus permisos |
-| `PUT /api/v1/usuarios/{id}/descuento-maximo` | Permiso `usuarios.gestionar` | % máximo de descuento del vendedor (el Dueño tiene `ventas.descuento_libre`) |
+| `GET /api/v1/usuarios/gestion` | Permiso `usuarios.gestionar` | La pantalla de usuarios: usuarios, roles que se pueden asignar con sus permisos y sucursales |
 | `GET /api/v1/admin/uvt` · `PUT /api/v1/admin/uvt/{anio}` | Super Admin | Valor de la UVT por año; marca las ventas de 5 UVT o más como "requiere factura electrónica" |
 | `GET /api/v1/productos/excel` · `/api/v1/inventario/valorizado/excel` · `/api/v1/productos/{id}/kardex/excel` · `/api/v1/ventas/excel` · `/api/v1/cartera/creditos/excel` · `/api/v1/gastos/excel` | Mismos permisos de cada listado (valorizado: `productos.ver_costos`) | Excel con los mismos filtros del listado, hasta 50.000 filas; la cartera trae la hoja por edades de mora |
 | `GET /api/v1/finanzas/panel?periodo=dia\|semana\|mes&fecha=` (o `desde`, `hasta`) `&sucursalId=` | Permiso `finanzas.ver` | Panel del Dueño: ventas de contado y crédito, costo, margen, gastos, utilidad, abonos y flujo de efectivo; por día, método de pago, vendedor, top 10 de productos y gastos por categoría; comparado con el periodo anterior |
@@ -175,19 +170,18 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/solicitudes-credito?estado=&clienteId=` · `GET /{id}` | Permiso `ventas.registrar` | Solicitudes del primer crédito; el vendedor ve las suyas, `cartera.aprobar` (Dueño) ve todas |
 | `POST /api/v1/solicitudes-credito/{id}/aprobar` · `/rechazar` | Permiso `cartera.aprobar` | Aprobar registra la venta a crédito y habilita al cliente; rechazar exige motivo |
 | `POST /api/v1/solicitudes-credito/{id}/cancelar` | Permiso `ventas.registrar` | El vendedor retira su solicitud pendiente |
-| `GET /api/v1/cartera/politica` · `PUT` | `cartera.ver` · `cartera.politicas` | Aprobación del primer crédito, bloqueo por mora, interés (ninguno, sobre saldo, fijo), recargos y recordatorios; la tasa no supera la usura vigente |
+| `PUT /api/v1/cartera/politica` | Permiso `cartera.politicas` | Aprobación del primer crédito, bloqueo por mora, interés (ninguno, sobre saldo, fijo), recargos y recordatorios; la tasa no supera la usura vigente |
 | `POST /api/v1/cartera/simulacion` | Permiso `ventas.registrar` | Plan de cuotas con capital, interés y tasa efectiva anual antes de vender |
 | `GET /api/v1/cartera/creditos?clienteId=&estado=&responsableId=&moraMinima=&moraMaxima=` | Permiso `cartera.ver` | Cartera con saldo, próxima cuota, días de mora y estado; primero los de más mora |
-| `GET /api/v1/cartera/creditos/{id}` · `GET /api/v1/cartera/clientes/{id}` | Permiso `cartera.ver` | Crédito con cuotas, abonos y gestiones; ficha del cliente con su saldo total y cupo disponible |
+| `GET /api/v1/cartera/creditos/{id}` · `GET /api/v1/clientes/{id}/ficha` | Permiso `cartera.ver` · `ventas.registrar` | Crédito con cuotas, abonos, gestiones, recargos por mora y recordatorios por WhatsApp; ficha del cliente con sus datos y, con `cartera.ver`, sus créditos, saldo total y cupo disponible |
 | `POST /api/v1/cartera/creditos/{id}/abonos` | Permiso `cartera.abonar` | Abono (A-000001) a la cuota más antigua; no supera el saldo y entra a la caja abierta |
 | `POST /api/v1/cartera/creditos/{id}/gestiones` | Permiso `cartera.abonar` | Gestión de cobro: canal, resultado y promesa de pago |
-| `GET /api/v1/cartera/creditos/{id}/cargos` · `POST /{id}/cargos/{cargoId}/condonar` | `cartera.ver` · `cartera.condonar` | Recargos por mora (automáticos, con las condiciones del crédito); condonar uno no pagado con motivo |
+| `POST /api/v1/cartera/creditos/{id}/cargos/{cargoId}/condonar` | Permiso `cartera.condonar` | Condonar, con motivo, un recargo por mora no pagado |
 | `GET /api/v1/cartera/agenda?responsableId=` | Permiso `cartera.ver` | Agenda de cobro de hoy: promesas para hoy y cuotas vencidas, con contacto y última gestión |
 | `GET /api/v1/cartera/abonos/{id}/comprobante` | Permiso `cartera.ver` | Comprobante del abono: texto para copiar o imprimir y enlace para enviarlo por WhatsApp desde el celular |
-| `GET /api/v1/cartera/creditos/{id}/recordatorios` | Permiso `cartera.ver` | Recordatorios por WhatsApp al cliente: enviados, entregados, leídos u omitidos con su motivo |
 | `POST /api/v1/webhooks/twilio/estado` · `/entrante` | Twilio (firma `X-Twilio-Signature`) | Estado de entrega de cada WhatsApp; "NO" o "BAJA" del cliente quita su autorización |
 | `GET /api/v1/compras/faltantes?sucursalId=&proveedorId=&proveedor=&categoriaId=&marcaId=&agrupado=` | Permiso `compras.gestionar` | Productos con stock ≤ mínimo y cantidad sugerida; `proveedor` busca por nombre o alias; `agrupado=true` los agrupa por proveedor |
-| `GET /api/v1/compras/faltantes/excel` · `POST` (seleccionados) | Permiso `compras.gestionar` | Excel de faltantes con código y referencia del proveedor |
+| `POST /api/v1/compras/faltantes/excel` (los mismos filtros o los seleccionados) | Permiso `compras.gestionar` | Excel de faltantes con código y referencia del proveedor |
 | `POST /api/v1/compras/ordenes/desde-faltantes` · `POST /api/v1/compras/ordenes` | Permiso `compras.gestionar` | Una orden por proveedor desde los faltantes seleccionados (cantidad sugerida por defecto) o una orden a mano (OC-000001) |
 | `GET` · `PUT /api/v1/compras/ordenes[/{id}]` · `POST /{id}/enviada` · `/cancelar` · `GET /{id}/excel` | Permiso `compras.gestionar` | Consultar, editar en borrador, marcar enviada, cancelar y exportar la orden para el proveedor |
 | `POST /api/v1/compras/recepciones` · `PUT /{id}` | Permiso `compras.gestionar` | Recepción en revisión (con orden: lo pendiente por defecto); se corrigen cantidades, costos, precio de venta y líneas que no llegaron. Una factura se carga una sola vez |

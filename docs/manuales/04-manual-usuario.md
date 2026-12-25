@@ -139,13 +139,13 @@ En el menú, **Clientes**: buscar por nombre o documento y **Cliente nuevo** (`G
 
 En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/12/2026) o se eligen en el calendario.
 
-- **Ver la cartera**: saldo, próxima cuota, días de mora, estado y responsable, con filtros por estado y mora mínima; el botón **Excel** descarga la lista con los mismos filtros (`GET /api/v1/cartera/creditos`). Al pulsar un crédito se abre su detalle: saldo, lo vencido, el plan de cuotas (las vencidas en rojo), los abonos y las gestiones. **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/cartera/clientes/{id}`).
+- **Ver la cartera**: saldo, próxima cuota, días de mora, estado y responsable, con filtros por estado y mora mínima; el botón **Excel** descarga la lista con los mismos filtros (`GET /api/v1/cartera/creditos`). Al pulsar un crédito se abre su detalle: saldo, lo vencido, el plan de cuotas (las vencidas en rojo), los abonos y las gestiones. **Ficha del cliente**: todos sus créditos, cuotas, abonos y gestiones (`GET /api/v1/clientes/{id}/ficha`).
 - **Registrar un abono**: en el crédito, **Registrar abono**, con la caja abierta: valor (el botón **Lo vencido** lo llena con lo que está en mora) y método (`POST /api/v1/cartera/creditos/{id}/abonos`). Se aplica a la cuota más antigua y no puede superar el saldo. Al guardar aparece el **comprobante**.
 - **Registrar una gestión de cobro**: en el crédito, **Registrar gestión**: canal, resultado (contactado, no contesta, promete pagar…) y, si promete pagar, fecha y valor (`POST /api/v1/cartera/creditos/{id}/gestiones`). El sistema **advierte** si es fuera del horario de la Ley 2300 (L–V 7 a. m.–7 p. m., sáb. 8 a. m.–3 p. m., nunca domingos ni festivos), si ya hubo un contacto por ese canal en la semana o si el cliente no autorizó WhatsApp. La advertencia no impide guardar.
 - **Agenda de cobro del día** (botón **Agenda de cobro** en Cartera, `GET /api/v1/cartera/agenda`): primero los clientes que prometieron pagar hoy y luego los créditos con cuotas vencidas (más días de mora primero), con su teléfono, el valor vencido y la última gestión. Cada uno tiene botones para llamar, escribir por WhatsApp (si lo autorizó) y abrir el crédito.
 - **Comprobante del abono** (sale solo al registrar el abono y con el ícono de recibo junto a cada abono; `GET /api/v1/cartera/abonos/{id}/comprobante`): texto con **Copiar** y un botón **WhatsApp** que abre el chat con el cliente y el comprobante listo para enviar.
-- **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven al final del detalle del crédito (`GET /api/v1/cartera/creditos/{id}/cargos`). El Dueño puede **condonar** uno que no se haya pagado, con motivo (botón **Condonar**).
-- **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). Se consultan en el crédito (`GET /api/v1/cartera/creditos/{id}/recordatorios`). En el detalle del crédito, **Recordatorios por WhatsApp** muestra cada uno con su estado y, si no se envió, por qué (sin autorización, fuera de horario, festivo, tope del plan…); el ícono de chat muestra el mensaje.
+- **Recargos por mora**: si la política los tiene, el sistema los aplica solo cuando una cuota pasa los días de gracia (y cada mes si son mensuales); suben la cuota y el saldo. Se ven al final del detalle del crédito. El Dueño puede **condonar** uno que no se haya pagado, con motivo (botón **Condonar**).
+- **Recordatorios automáticos**: si el Dueño los activó, el sistema le escribe al cliente por WhatsApp antes del vencimiento, el día del vencimiento y en mora (uno por semana como máximo). En el detalle del crédito, **Recordatorios por WhatsApp** muestra cada uno con su estado y, si no se envió, por qué (sin autorización, fuera de horario, festivo, tope del plan…); el ícono de chat muestra el mensaje.
 
 ---
 
@@ -153,14 +153,14 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 
 ### Consultar (todos)
 
-- En **Productos**: buscar, filtrar por estado y descargar en Excel (`GET /api/v1/productos`). Al pulsar uno se abre su **ficha**: stock (en rojo si está en el mínimo o por debajo), precio, costo y margen (con permiso), categoría, marca, ubicación, los datos propios de la industria, sus proveedores y el **kardex** con filtro por tipo de movimiento y Excel (`/existencias`, `/kardex`). Los vehículos compatibles se consultan por ahora en la API (`/compatibilidades`).
+- En **Productos**: buscar, filtrar por estado y descargar en Excel (`GET /api/v1/productos`). Al pulsar uno se abre su **ficha**: stock (en rojo si está en el mínimo o por debajo), precio, costo y margen (con permiso), categoría, marca, ubicación, los datos propios de la industria, sus proveedores y el **kardex** con filtro por tipo de movimiento y Excel. En repuestos, también los vehículos compatibles.
 - El vendedor no ve costos ni márgenes.
 
 ### Catálogo (Dueño)
 
 - **Crear o editar** productos: botón **Producto nuevo** en Productos o **Editar** en la ficha. Las categorías y marcas nuevas se crean con el **+** junto a cada lista. Si faltan datos, el producto queda **pendiente** (la ficha dice qué le falta) y se completa luego.
 - **Inventario valorizado**: botón en Productos, descarga el Excel con stock × costo promedio y a precio de venta (solo con permiso de ver costos).
-- **Precios**: cada cambio de precio o costo queda en el historial (`/historial-precios`). Cambiar precio, nombre o estado avisa a los vendedores.
+- **Precios**: cada cambio de precio o costo queda en el historial. Cambiar precio, nombre o estado avisa a los vendedores.
 - **Proveedores del producto**: en la ficha, **Agregar proveedor**: varios por producto, uno principal (a quien se le pide), con su referencia, costo y días de entrega. Sin proveedor, el producto no entra en las órdenes de compra.
 - **Compatibilidades** (repuestos): en la ficha del producto, **Vehículos compatibles → Agregar vehículo** con marca, línea, años y motor; se corrigen o quitan con los íconos. Con ellos el producto aparece al buscar por carro ("pastillas spark 2015").
 - **Historial de precio y costo**: al final de la ficha (con permiso de ver costos), cada cambio con su fecha y si fue a mano, por importación o por una recepción de compra.

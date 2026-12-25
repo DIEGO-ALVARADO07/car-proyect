@@ -2,7 +2,7 @@
 
 Plataforma SaaS multiempresa de **inventario, ventas (contado y crédito), cartera, caja, proveedores, calendario de pagos y notificaciones**. Primer cliente: almacén de repuestos de carro (Colombia), una sucursal.
 
-> Estado: backend en construcción (Fase 1); la interfaz web todavía no existe. La documentación se actualiza con cada entrega.
+> Estado: API y web funcionando en desarrollo; falta publicarlas. La documentación se actualiza con cada entrega.
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -20,11 +20,12 @@ Plataforma SaaS multiempresa de **inventario, ventas (contado y crédito), carte
 | [Manual de usuario](manuales/04-manual-usuario.md) | Tareas del día a día por rol: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones. |
 | [Despliegue](manuales/05-despliegue.md) | Producción con Docker: base de datos, migraciones, variables, HTTPS, Twilio, actualizaciones, copias de seguridad y seguridad. |
 | [Informe de seguridad](seguridad/2026-12-24-revision-seguridad.md) | Revisión de diciembre de 2026: qué se probó, qué se corrigió y qué queda pendiente. |
+| [Auditoría de código](auditoria/2026-12-24-auditoria-codigo.md) | Endpoints, backend, web y base de datos: fallos corregidos y lo que se recomienda hacer. |
 
 ## Base de datos
 | Archivo | Uso |
 |---|---|
-| [database/01_schema.sql](database/01_schema.sql) | Esquema completo (67 tablas). Importable en dbdiagram.io, DBeaver, pgModeler, DataGrip. |
+| [database/01_schema.sql](database/01_schema.sql) | Esquema completo (68 tablas; tres están previstas y todavía no se crean). Importable en dbdiagram.io, DBeaver, pgModeler, DataGrip. |
 | [database/02_seguridad_rls.sql](database/02_seguridad_rls.sql) | Aislamiento por empresa con Row Level Security. |
 | [database/03_datos_iniciales.sql](database/03_datos_iniciales.sql) | Planes, plantillas, permisos, roles y eventos. |
 | [database/diagramas/](database/diagramas/) | PNG, SVG y fuente Mermaid de cada diagrama. |
