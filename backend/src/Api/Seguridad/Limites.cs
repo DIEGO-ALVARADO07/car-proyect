@@ -6,7 +6,7 @@ namespace Inventario.Api.Seguridad;
 /// <summary>RNF-SEG-06: a quién se le cuentan las peticiones.</summary>
 internal static class Limites
 {
-    /// <summary>Política de los endpoints que reciben archivos: leerlos cuesta mucho más que una consulta.</summary>
+    /// <summary>Endpoints que reciben o generan archivos (Excel de hasta 50.000 filas): cuestan mucho más que una consulta.</summary>
     public const string Archivos = "archivos";
 
     /// <summary>El usuario de la sesión o, sin sesión, la IP.</summary>

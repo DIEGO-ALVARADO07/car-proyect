@@ -128,7 +128,8 @@ internal static class VentasEndpoints
                 return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("ventas", clock.GetUtcNow())) : result.Error!.ToProblem();
             })
             .RequirePermiso(Permisos.VentasRegistrar)
-            .WithSummary("Ventas en Excel con los mismos filtros del historial; el vendedor, solo las suyas (RF-REP-01)");
+            .WithSummary("Ventas en Excel con los mismos filtros del historial; el vendedor, solo las suyas (RF-REP-01)")
+            .RequireRateLimiting(Limites.Archivos);
 
         ventas.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerVentaHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, VerTodas(user), VerCostos(user), ct)))

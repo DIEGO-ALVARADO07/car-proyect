@@ -53,12 +53,14 @@ internal static class ComprasEndpoints
         compras.MapGet("/faltantes/excel", async (Guid? sucursalId, Guid? proveedorId, string? proveedor, Guid? categoriaId, Guid? marcaId,
                 ClaimsPrincipal user, ExportarFaltantesHandler handler, CancellationToken ct) =>
                 Archivo(await handler.HandleAsync(new FaltantesQuery(sucursalId, proveedorId, proveedor, categoriaId, marcaId, null, VerCostos(user)), ct)))
-            .WithSummary("Excel de los faltantes filtrados, con código y referencia del proveedor (RF-COM-03)");
+            .WithSummary("Excel de los faltantes filtrados, con código y referencia del proveedor (RF-COM-03)")
+            .RequireRateLimiting(Limites.Archivos);
 
         compras.MapPost("/faltantes/excel", async (ExportarFaltantesRequest r, ClaimsPrincipal user, ExportarFaltantesHandler handler, CancellationToken ct) =>
                 Archivo(await handler.HandleAsync(new FaltantesQuery(
                     r.SucursalId, r.ProveedorId, r.Proveedor, r.CategoriaId, r.MarcaId, r.ProductoIds, VerCostos(user)), ct)))
-            .WithSummary("Excel solo de los faltantes seleccionados (RF-COM-03)");
+            .WithSummary("Excel solo de los faltantes seleccionados (RF-COM-03)")
+            .RequireRateLimiting(Limites.Archivos);
 
         // ---------- Órdenes de compra ----------
 
@@ -106,7 +108,8 @@ internal static class ComprasEndpoints
 
         compras.MapGet("/ordenes/{id:guid}/excel", async (Guid id, ClaimsPrincipal user, ExportarOrdenHandler handler, CancellationToken ct) =>
                 Archivo(await handler.HandleAsync(id, VerCostos(user), ct)))
-            .WithSummary("La orden en Excel para enviársela al proveedor (RF-COM-05)");
+            .WithSummary("La orden en Excel para enviársela al proveedor (RF-COM-05)")
+            .RequireRateLimiting(Limites.Archivos);
 
         // ---------- Recepciones ----------
 

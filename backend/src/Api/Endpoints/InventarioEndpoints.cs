@@ -57,7 +57,8 @@ internal static class InventarioEndpoints
                 return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("kardex", clock.GetUtcNow())) : result.Error!.ToProblem();
             })
             .RequirePermiso(Permisos.ProductosVer)
-            .WithSummary("Kardex del producto en Excel con los mismos filtros (RF-REP-01)");
+            .WithSummary("Kardex del producto en Excel con los mismos filtros (RF-REP-01)")
+            .RequireRateLimiting(Limites.Archivos);
 
         app.MapGet("/api/v1/inventario/valorizado/excel", async (string? buscar, Guid? categoriaId, Guid? marcaId, string? estado,
                 ExportarInventarioValorizadoHandler handler, TimeProvider clock, CancellationToken ct) =>
@@ -69,7 +70,8 @@ internal static class InventarioEndpoints
             })
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ProductosVerCostos)
-            .WithSummary("Inventario valorizado en Excel: stock × costo promedio y a precio de venta, con totales (RF-REP-01)");
+            .WithSummary("Inventario valorizado en Excel: stock × costo promedio y a precio de venta, con totales (RF-REP-01)")
+            .RequireRateLimiting(Limites.Archivos);
 
         app.MapPost("/api/v1/inventario/ajustes", async (AjusteRequest r, ClaimsPrincipal user,
                 AjustarInventarioHandler handler, CancellationToken ct) =>
@@ -96,7 +98,8 @@ internal static class InventarioEndpoints
             })
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ReportesVer)
-            .WithSummary("Inventario quieto en Excel (RF-REP-02)");
+            .WithSummary("Inventario quieto en Excel (RF-REP-02)")
+            .RequireRateLimiting(Limites.Archivos);
 
         var conteos = app.MapGroup("/api/v1/inventario/conteos").WithTags("Inventario");
 
@@ -138,7 +141,8 @@ internal static class InventarioEndpoints
                     : result.Error!.ToProblem();
             })
             .RequirePermiso(Permisos.InventarioContar)
-            .WithSummary("Lista para contar en Excel, sin el stock del sistema (RF-INV-07)");
+            .WithSummary("Lista para contar en Excel, sin el stock del sistema (RF-INV-07)")
+            .RequireRateLimiting(Limites.Archivos);
 
         conteos.MapPost("/{id:guid}/excel", async (Guid id, IFormFile archivo, ClaimsPrincipal user, ImportarConteoHandler handler,
                 CancellationToken ct) =>

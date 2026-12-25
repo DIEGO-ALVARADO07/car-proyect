@@ -153,7 +153,8 @@ internal static class CatalogoEndpoints
                 return Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo("productos", clock.GetUtcNow()));
             })
             .RequirePermiso(Permisos.ProductosVer)
-            .WithSummary("Productos en Excel con los mismos filtros del listado; costo y margen solo con permiso (RF-REP-01)");
+            .WithSummary("Productos en Excel con los mismos filtros del listado; costo y margen solo con permiso (RF-REP-01)")
+            .RequireRateLimiting(Limites.Archivos);
 
         grupo.MapGet("/pendientes/resumen", async (ResumenPendientesHandler handler, CancellationToken ct) =>
                 Results.Ok(await handler.HandleAsync(ct)))

@@ -31,7 +31,8 @@ internal static class FinanzasEndpoints
                 var result = await handler.HandleAsync(new PanelQuery(filtro, fecha, desde, hasta, sucursalId), ct);
                 return result.IsSuccess ? Results.File(result.Value.Contenido, TipoExcel, result.Value.Nombre) : result.Error!.ToProblem();
             })
-            .WithSummary("Flujo de caja del periodo en Excel: resumen, por día y cada movimiento de dinero (RF-FIN-06)");
+            .WithSummary("Flujo de caja del periodo en Excel: resumen, por día y cada movimiento de dinero (RF-FIN-06)")
+            .RequireRateLimiting(Limites.Archivos);
 
         return app;
     }

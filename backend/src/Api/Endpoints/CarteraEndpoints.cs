@@ -77,7 +77,8 @@ internal static class CarteraEndpoints
                 return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("cartera", clock.GetUtcNow())) : result.Error!.ToProblem();
             })
             .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Cartera en Excel con los mismos filtros, y una hoja con el saldo por edades de mora (RF-REP-01, RF-CAR-14)");
+            .WithSummary("Cartera en Excel con los mismos filtros, y una hoja con el saldo por edades de mora (RF-REP-01, RF-CAR-14)")
+            .RequireRateLimiting(Limites.Archivos);
 
         cartera.MapGet("/creditos/{id:guid}", async (Guid id, ObtenerCreditoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
