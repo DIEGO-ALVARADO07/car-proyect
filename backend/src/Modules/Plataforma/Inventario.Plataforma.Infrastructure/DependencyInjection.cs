@@ -16,6 +16,8 @@ public static class DependencyInjection
         services.AddScoped<IPlataformaDbContext>(sp => sp.GetRequiredService<PlataformaDbContext>());
         services.AddSingleton<IPasswordHasher, PasswordHasherService>();
         services.AddScoped<IConsecutivos, Consecutivos>();
+        services.AddScoped<ITareaMantenimiento, BorradoDeAccesos>();
+        services.AddScoped<ITareaMantenimiento, BorradoDeAuditoria>();
 
         return services;
     }

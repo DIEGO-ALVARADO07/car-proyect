@@ -1,6 +1,7 @@
 using Inventario.Notificaciones.Application;
 using Inventario.Notificaciones.Infrastructure.Envios;
 using Inventario.Notificaciones.Infrastructure.Persistence;
+using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddHttpClient(nameof(CredencialFirebase), c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<CredencialFirebase>();
 
+        services.AddScoped<ITareaMantenimiento, BorradoDeAvisos>();
         services.AddSingleton<PlanificadorTareas>();
         services.AddHostedService<ServicioNotificaciones>();
         return services;

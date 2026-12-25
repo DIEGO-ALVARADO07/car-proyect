@@ -88,6 +88,18 @@ public interface ITareaProgramada
 }
 
 /// <summary>
+/// Tarea que corre una vez al día para toda la plataforma, no para una empresa (borrar registros viejos).
+/// Puede repetirse sin problema: corre también cada vez que arranca la API.
+/// </summary>
+public interface ITareaMantenimiento
+{
+    string Nombre { get; }
+
+    /// <returns>Cuántos registros borró (queda en el registro del servidor).</returns>
+    Task<int> EjecutarAsync(CancellationToken ct);
+}
+
+/// <summary>
 /// Empresa en la que corre un trabajo en segundo plano (sin petición HTTP). El contexto de empresa
 /// lo usa cuando no hay usuario autenticado.
 /// </summary>

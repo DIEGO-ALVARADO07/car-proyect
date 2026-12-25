@@ -75,13 +75,48 @@ public sealed partial class PlanificadorTareas(IServiceScopeFactory fabrica, Tim
         }
     }
 
+    /// <summary>Corre cada <see cref="ITareaMantenimiento"/> en su propio alcance. Si una falla, las demás siguen.</summary>
+    public async Task EjecutarMantenimientoAsync(CancellationToken ct)
+    {
+        List<string> nombres;
+        await using (var alcance = fabrica.CreateAsyncScope())
+            nombres = [.. alcance.ServiceProvider.GetServices<ITareaMantenimiento>().Select(t => t.Nombre)];
+
+        foreach (var nombre in nombres)
+        {
+            await using var alcance = fabrica.CreateAsyncScope();
+            var tarea = alcance.ServiceProvider.GetServices<ITareaMantenimiento>().First(t => t.Nombre == nombre);
+            try
+            {
+                var borrados = await tarea.EjecutarAsync(ct);
+                if (borrados > 0) RegistrosBorrados(log, nombre, borrados);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // Un mantenimiento que falla no detiene los demás; queda en el registro y se repite al otro día.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                MantenimientoFallido(log, ex, nombre);
+            }
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "La tarea {Tarea} falló para la empresa {TenantId}")]
     private static partial void TareaFallida(ILogger logger, Exception ex, string tarea, Guid tenantId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Mantenimiento {Tarea}: {Borrados} registros viejos borrados")]
+    private static partial void RegistrosBorrados(ILogger logger, string tarea, int borrados);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "El mantenimiento {Tarea} falló")]
+    private static partial void MantenimientoFallido(ILogger logger, Exception ex, string tarea);
 }
 
 /// <summary>
-/// En segundo plano: despacha la cola de envíos cada pocos segundos y corre las tareas programadas
-/// cada media hora (idempotentes: un aviso con clave no se repite).
+/// En segundo plano: despacha la cola de envíos cada pocos segundos, corre las tareas programadas cada
+/// media hora (idempotentes: un aviso con clave no se repite) y borra los registros viejos una vez al día.
 /// </summary>
 public sealed partial class ServicioNotificaciones(
     IServiceScopeFactory fabrica, PlanificadorTareas planificador, IOptions<OpcionesTrabajos> opciones, TimeProvider clock,
@@ -93,6 +128,7 @@ public sealed partial class ServicioNotificaciones(
         if (!o.Activo) return;
 
         var ultimaTarea = DateTimeOffset.MinValue;
+        var ultimoMantenimiento = DateTimeOffset.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -110,6 +146,12 @@ public sealed partial class ServicioNotificaciones(
                 {
                     ultimaTarea = clock.GetUtcNow();
                     await planificador.EjecutarTodasAsync(stoppingToken);
+                }
+
+                if (clock.GetUtcNow() - ultimoMantenimiento >= TimeSpan.FromDays(1))
+                {
+                    ultimoMantenimiento = clock.GetUtcNow();
+                    await planificador.EjecutarMantenimientoAsync(stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

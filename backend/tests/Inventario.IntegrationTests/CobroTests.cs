@@ -135,6 +135,45 @@ public sealed class CobroTests(ApiFixture fixture)
         return lista.EnumerateArray().Single(c => c.GetProperty("ventaId").GetGuid() == venta.Id).GetProperty("id").GetGuid();
     }
 
+    /// <summary>D-40: el aviso viejo de un crédito abierto se conserva, porque es lo que evita avisar dos veces lo mismo.</summary>
+    [Fact]
+    public async Task AvisoDeCreditoVencido_NoSeRepiteAlBorrarLosAvisosViejos()
+    {
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        using var dueno = await ClienteAsync(empresa.DuenoEmail, empresa.DuenoPassword);
+        await PoliticaAsync(dueno, recargoTipo: "ninguno", recargoValor: 0m, periodicidad: "mensual", diasGracia: 0);
+        var credito = await CreditoAsync(dueno, "RET-1", 100_000m, "3001234567");
+        await FijarVencimientosAsync(credito, HoyBogota.AddDays(-10));
+        var planificador = fixture.Servicios.GetRequiredService<PlanificadorTareas>();
+        await planificador.EjecutarEmpresaAsync(empresa.TenantId, HoyBogota, Ct);
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync(Ct);
+        await using (var envejecer = new NpgsqlCommand("UPDATE notificaciones SET creado_en = now() - interval '7 months' WHERE entidad_id = @c", conn))
+        {
+            envejecer.Parameters.AddWithValue("c", credito);
+            Assert.Equal(1, await envejecer.ExecuteNonQueryAsync(Ct));
+        }
+
+        await planificador.EjecutarMantenimientoAsync(Ct);
+        await planificador.EjecutarEmpresaAsync(empresa.TenantId, HoyBogota, Ct);
+        Assert.Equal((1, 1), await AvisosAsync());
+
+        // Pagado el crédito ya no se vuelve a avisar: el aviso viejo se puede borrar.
+        await AbonarAsync(dueno, credito, 100_000m);
+        await planificador.EjecutarMantenimientoAsync(Ct);
+        Assert.Equal((0, 0), await AvisosAsync());
+
+        async Task<(int Todos, int Viejos)> AvisosAsync()
+        {
+            await using var cmd = new NpgsqlCommand(
+                "SELECT count(*)::int, (count(*) FILTER (WHERE creado_en < now() - interval '6 months'))::int FROM notificaciones WHERE entidad_id = @c", conn);
+            cmd.Parameters.AddWithValue("c", credito);
+            await using var lector = await cmd.ExecuteReaderAsync(Ct);
+            await lector.ReadAsync(Ct);
+            return (lector.GetInt32(0), lector.GetInt32(1));
+        }
+    }
+
     private async Task FijarVencimientosAsync(Guid creditoId, DateOnly primera)
     {
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
