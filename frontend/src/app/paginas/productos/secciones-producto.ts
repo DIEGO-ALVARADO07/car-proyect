@@ -87,7 +87,7 @@ export class DialogoCompatibilidad {
         }
       </div>
     } @empty {
-      <p class="vacio">Sin vehículos: agréguelos para que el producto aparezca al buscar por carro.</p>
+      <p class="vacio">{{ puedeGestionar() ? 'Sin vehículos: agréguelos para que el producto aparezca al buscar por carro.' : 'Sin vehículos registrados.' }}</p>
     }
   `,
   styles: `
