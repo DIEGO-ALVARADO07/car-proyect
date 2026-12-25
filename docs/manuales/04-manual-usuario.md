@@ -159,6 +159,7 @@ En el menú, **Cartera**. Las fechas se escriben día/mes/año (por ejemplo 18/1
 ### Catálogo (Dueño)
 
 - **Crear o editar** productos: botón **Producto nuevo** en Productos o **Editar** en la ficha. Las categorías y marcas nuevas se crean con el **+** junto a cada lista. Si faltan datos, el producto queda **pendiente** (la ficha dice qué le falta) y se completa luego.
+- **Si el producto cambió mientras usted lo editaba** (otra persona o una recepción de mercancía), al guardar aparece un aviso con lo que cambió y todavía no se guarda nada. Lo que usted escribió sigue ahí y los demás datos ya aparecen actualizados. Si los dos cambiaron lo mismo, por ejemplo el precio, queda el suyo; el botón **Usar** pone el otro. Revise y pulse **Guardar** de nuevo.
 - **Inventario valorizado**: botón en Productos, descarga el Excel con stock × costo promedio y a precio de venta (solo con permiso de ver costos).
 - **Precios**: cada cambio de precio o costo queda en el historial. Cambiar precio, nombre o estado avisa a los vendedores.
 - **Proveedores del producto**: en la ficha, **Agregar proveedor**: varios por producto, uno principal (a quien se le pide), con su referencia, costo y días de entrega. Sin proveedor, el producto no entra en las órdenes de compra.

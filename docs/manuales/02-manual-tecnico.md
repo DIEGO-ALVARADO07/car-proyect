@@ -95,6 +95,7 @@ Piezas:
 
 - Una petición **nunca** recibe lo que decide el servidor (empresa, usuario, precio de venta, totales, estado, permisos): sale del token o de la base de datos. `SeguridadTests.Peticiones_NingunaRecibeUnDatoQuePoneElServidor` revisa todos los cuerpos de la API; si una función nueva rompe la regla, la prueba falla.
 - Lo que depende del rol se decide en el handler: costos y márgenes con `VerCostos`; ventas y devoluciones ajenas con `VerTodas` (un vendedor recibe 404).
+- **Editar un producto exige su `version`** (la trae la consulta). `ActualizarProductoHandler` bloquea la fila, la compara y responde 409 `producto.cambiado` si el producto cambió. El formulario de la web resuelve ese 409 en `traerCambios` (`formulario-producto.ts`). Todo cambio de `Producto` debe actualizar `ActualizadoEn`: de ahí sale la versión.
 - `EncabezadosSeguridad` pone `nosniff`, CSP, `X-Frame-Options` y `no-store` en todas las respuestas. Los de la web están en `frontend/public/_headers`.
 - Revisión completa: [informe de seguridad](../seguridad/2026-12-24-revision-seguridad.md).
 
