@@ -225,6 +225,19 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 
 ---
 
+### Búsqueda rápida de productos
+
+`GET /productos/buscar` usa la tabla `busqueda_productos`: una fila por producto con todo lo que se puede buscar, en mayúsculas, sin tildes y sin palabras repetidas (migración `BusquedaConIndice` del Catálogo).
+
+- **Los disparadores mantienen el texto** cuando cambian el producto, sus vehículos, las referencias de sus proveedores, su marca o su categoría. El código no escribe esa tabla ni tiene permiso para hacerlo.
+- **Para buscar por un dato nuevo** se cambian dos cosas en una migración: el texto que arma `app_actualizar_busqueda_productos` y las columnas que vigila su disparador. Después se recalculan los productos existentes:
+
+  ```sql
+  SELECT app_actualizar_busqueda_productos(ARRAY(SELECT id FROM productos));
+  ```
+- **Primero lo exacto.** `app_buscar_productos` busca los productos que contienen todas las palabras. Solo si no llenan la lista la completa con los parecidos (errores de tipeo).
+- **Cambiar el nombre de una marca o de una categoría** recalcula todos sus productos en la misma transacción: con miles de productos ese guardado tarda un poco más.
+
 ## 9. Cómo agregar una funcionalidad
 
 1. **Dominio**: la entidad y sus reglas en `<Módulo>.Domain` (métodos que validan y lanzan `DomainException`).

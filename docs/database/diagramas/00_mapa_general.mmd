@@ -26,6 +26,7 @@ flowchart LR
         marcas["marcas"]
         productos["productos"]
         compatibilidades_producto["compatibilidades_producto"]
+        busqueda_productos["busqueda_productos"]
         producto_imagenes["producto_imagenes"]
         historial_precios["historial_precios"]
     end
@@ -126,6 +127,7 @@ flowchart LR
     categorias --> productos
     marcas --> productos
     productos --> compatibilidades_producto
+    productos --> busqueda_productos
     productos --> producto_imagenes
     productos --> historial_precios
     productos --> producto_proveedores

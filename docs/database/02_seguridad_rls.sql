@@ -119,6 +119,12 @@ $$;
 REVOKE ALL ON FUNCTION app_buscar_usuario_login(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_buscar_usuario_login(text) TO app_user;
 
+-- busqueda_productos: la API no la lee ni la escribe. La mantienen los disparadores del Catálogo y se
+-- consulta con app_buscar_productos (SECURITY DEFINER), que solo mira la empresa de la sesión. Es la
+-- única forma de usar el índice de texto: con RLS, PostgreSQL revisa antes la política de cada fila.
+-- Las migraciones no usan FORCE ROW LEVEL SECURITY: esa función necesita que el dueño lea la tabla.
+REVOKE ALL ON busqueda_productos FROM app_user;
+
 -- tenants: cada empresa solo ve su propio registro
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenants FORCE ROW LEVEL SECURITY;

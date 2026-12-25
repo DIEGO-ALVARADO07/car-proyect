@@ -43,6 +43,11 @@ erDiagram
         varchar motor
         varchar nota
     }
+    busqueda_productos {
+        uuid producto_id PK
+        uuid tenant_id FK
+        text texto
+    }
     producto_imagenes {
         uuid id PK
         uuid tenant_id FK
@@ -70,6 +75,7 @@ erDiagram
     marcas |o--o{ productos : "marca_id"
     usuarios |o--o{ productos : "creado_por"
     productos ||--o{ compatibilidades_producto : "producto_id"
+    productos ||--o| busqueda_productos : "producto_id"
     productos ||--o{ producto_imagenes : "producto_id"
     productos ||--o{ historial_precios : "producto_id"
     usuarios |o--o{ historial_precios : "usuario_id"

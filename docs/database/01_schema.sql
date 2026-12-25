@@ -293,9 +293,17 @@ CREATE INDEX ix_compat_busqueda ON compatibilidades_producto (tenant_id, upper(m
 -- El mismo vehículo una sola vez por producto, sin importar mayúsculas.
 CREATE UNIQUE INDEX ux_compat_vehiculo ON compatibilidades_producto
     (producto_id, upper(marca_vehiculo), upper(linea_modelo), anio_desde, anio_hasta, upper(motor)) NULLS NOT DISTINCT;
--- RF-CAT-04: la búsqueda tolerante a errores usa las extensiones pg_trgm (word_similarity) y
--- unaccent (sin tildes). Las crea la migración del Catálogo; no se incluyen aquí para que el
--- script se pueda importar en herramientas de modelado.
+
+CREATE TABLE busqueda_productos (
+    producto_id             uuid            PRIMARY KEY REFERENCES productos(id),
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    texto                   text            NOT NULL
+);
+COMMENT ON TABLE busqueda_productos IS 'Texto de búsqueda de cada producto (referencia, nombre, marca, categorías, vehículos, referencias de proveedor y atributos), en mayúsculas y sin tildes. Lo mantienen disparadores; la API solo lo consulta con app_buscar_productos.';
+-- RF-CAT-04: la búsqueda tolerante a errores usa las extensiones pg_trgm (parecido entre palabras),
+-- unaccent (sin tildes) y btree_gin (la empresa en el índice de texto). Las extensiones, el índice
+-- GIN (tenant_id, texto gin_trgm_ops), las funciones y los disparadores los crean las migraciones del
+-- Catálogo; no se incluyen aquí para que el script se pueda importar en herramientas de modelado.
 
 CREATE TABLE producto_imagenes (
     id                      uuid            PRIMARY KEY,

@@ -100,16 +100,24 @@ Fallos de sintaxis no hay: el proyecto compila con las advertencias como errores
 
 **Hecho después de la auditoría:** las importaciones grandes se guardan en segundo plano (decisión D-37). Antes, 20.000 filas se guardaban dentro de una sola petición de varios minutos, y Cloudflare corta las que pasan de unos 100 segundos.
 
-**Encontrado al probar la importación:** la búsqueda rápida de productos, la que se usa al vender, tarda de 1,1 a 1,7 segundos con 20.000 productos; el requisito RNF-REN-01 es menos de 0,3. Cada búsqueda arma y compara el texto de todos los productos, sin índice. La auditoría no lo detectó porque midió con muchas ventas pero pocos productos.
+**Corregido el 2026-12-25:** la búsqueda rápida de productos, la que se usa al vender (decisión D-38). Armaba y comparaba el texto de todo el catálogo en cada búsqueda. La auditoría no lo detectó porque midió con muchas ventas pero pocos productos. Medido con cinco empresas de 20.000 productos, con vehículos y referencias de proveedor:
+
+| Consulta | Antes | Después |
+|---|---|---|
+| "pastillas spark 2012" | 4.657 ms | 4 ms |
+| "bujía" | 2.005 ms | 15 ms |
+| "pastilas freno sprak" (errores de tipeo) | 5.398 ms | 7 ms |
+| "amortiguador logan trasera" | 4.897 ms | 5 ms |
+
+Por la API, 436 búsquedas variadas: mediana de 22 ms, el 95 % en 59 ms o menos y la peor en 222 ms. Con ocho búsquedas a la vez, el 95 % en 72 ms o menos y la peor en 283 ms. El requisito RNF-REN-01 es 300 ms. Quince búsquedas comparadas con la consulta anterior dieron los mismos productos, en el mismo orden.
 
 **Sin hacer**, en orden de importancia:
 
-1. **Búsqueda rápida con índice**, por lo anterior. Se nota desde unos miles de productos.
-2. **Aviso al editar un producto que otro cambió.** Hoy, si una recepción actualiza el costo mientras alguien edita la ficha, gana el último que guarda.
-3. **Cuánto tiempo se guardan** los avisos, los envíos, los tokens vencidos y la auditoría. Crecen sin límite.
-4. **Tope de filas** en inventario quieto y en la agenda de cobro.
-5. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
-6. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
+1. **Aviso al editar un producto que otro cambió.** Hoy, si una recepción actualiza el costo mientras alguien edita la ficha, gana el último que guarda.
+2. **Cuánto tiempo se guardan** los avisos, los envíos, los tokens vencidos y la auditoría. Crecen sin límite.
+3. **Tope de filas** en inventario quieto y en la agenda de cobro.
+4. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
+5. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
 
 La lectura de la zona horaria y de la sucursal se repite en varios módulos a propósito: cada módulo no depende de los demás.
 

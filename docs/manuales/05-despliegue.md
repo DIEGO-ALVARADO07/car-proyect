@@ -109,7 +109,7 @@ docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccio
 
 ### 3.1 Base de datos
 
-1. Crear la base de datos `inventario` y un usuario administrador, dueño de la base (en un servicio administrado, el que entrega el proveedor).
+1. Crear la base de datos `inventario` y un usuario administrador, dueño de la base (en un servicio administrado, el que entrega el proveedor). No tiene que ser superusuario. El servicio debe permitir las extensiones `pg_trgm`, `unaccent` y `btree_gin`, que vienen con PostgreSQL y las crean las migraciones.
 2. Guardar su cadena de conexión: será `ConnectionStrings__InventarioMigraciones`. Usar `SSL Mode=Require` si el proveedor lo exige:
    `Host=<servidor>;Port=5432;Database=inventario;Username=<admin>;Password=<clave>;SSL Mode=Require`
 

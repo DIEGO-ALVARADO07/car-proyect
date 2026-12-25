@@ -68,6 +68,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 | `categorias` | Jerárquica (categoría padre). |
 | `marcas` | Marca del repuesto/producto. |
 | `compatibilidades_producto` | Vehículos compatibles (marca, línea, años, motor). Solo si la plantilla lo usa. |
+| `busqueda_productos` | Texto de búsqueda de cada producto, con índice de trigramas (RF-CAT-04). Se calcula solo: ver la decisión en la sección 4. |
 | `producto_imagenes` | Fotos. **Todavía no se crea**: los productos no tienen fotos por ahora. |
 | `historial_precios` | Cada cambio de precio o costo, con origen y usuario. |
 
@@ -190,10 +191,10 @@ La tabla `recordatorios_cobro` guarda cada recordatorio informativo al cliente p
 | JSONB para atributos por industria | Un mismo esquema sirve a repuestos, ferreterías, farmacias, etc. |
 | Los maestros pasan a **inactivos** y los documentos se **anulan**; ninguno se borra | No se pierde historia ni se rompen referencias. |
 | Índices que empiezan por `tenant_id` y siguen con lo que filtra la pantalla | La RLS agrega la empresa a toda consulta: un índice que no empieza por ella no evita leer las demás empresas. `(tenant_id, fecha)` en ventas, abonos y movimientos de caja sirve al historial, al panel y al flujo de caja. |
+| Texto de búsqueda guardado por producto, mantenido por **disparadores** | Buscar arma y compara el texto de todo el catálogo si no está guardado (D-38). El texto sale de cinco tablas y lo pueden cambiar varios módulos: con disparadores ninguno tiene que acordarse. |
 | Condiciones del crédito copiadas desde `politicas_credito` | Si el Dueño cambia su política, los créditos ya otorgados no cambian. |
 | Solicitud de crédito separada de la venta | El stock y la caja no se tocan hasta que el Dueño aprueba; si rechaza, no queda una venta anulada "basura". |
 
 ## 5. Pendiente de validar
 - `01_schema.sql` describe el modelo y las migraciones de EF Core son las que se ejecutan. El 2026-12-24 se cargó el script en una base vacía y se comparó con la real: columnas y restricciones coinciden, salvo las tres tablas marcadas "todavía no se crea". Al cambiar una tabla se actualizan los dos.
 - `refresh_tokens`, `tokens_cuenta`, `notificaciones`, `envios_notificacion` y `auditoria` crecen sin límite: falta decidir cuánto tiempo se guardan.
-- Índices adicionales se definirán con datos reales (ej. búsqueda por trigramas `pg_trgm` para tolerancia a errores de tipeo).
