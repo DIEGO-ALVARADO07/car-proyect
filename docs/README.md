@@ -19,6 +19,7 @@ Plataforma SaaS multiempresa de **inventario, ventas (contado y crédito), carte
 | [Manual del administrador](manuales/03-manual-administrador.md) | Super Admin (empresas, usura, UVT, festivos, soporte) y Dueño (roles, reglas, notificaciones, auditoría). |
 | [Manual de usuario](manuales/04-manual-usuario.md) | Tareas del día a día por rol: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones. |
 | [Despliegue](manuales/05-despliegue.md) | Producción con Docker: base de datos, migraciones, variables, HTTPS, Twilio, actualizaciones, copias de seguridad y seguridad. |
+| [Informe de seguridad](seguridad/2026-12-24-revision-seguridad.md) | Revisión de diciembre de 2026: qué se probó, qué se corrigió y qué queda pendiente. |
 
 ## Base de datos
 | Archivo | Uso |

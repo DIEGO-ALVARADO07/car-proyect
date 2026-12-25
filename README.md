@@ -25,6 +25,7 @@ La documentación completa está en [docs/README.md](docs/README.md).
 | [Manual del administrador](docs/manuales/03-manual-administrador.md) | Super Admin y Dueño: empresas, datos legales (usura, UVT, festivos), roles, reglas y auditoría |
 | [Manual de usuario](docs/manuales/04-manual-usuario.md) | Vendedores y Dueño: caja, ventas, cartera, inventario, compras, calendario, finanzas y notificaciones |
 | [Despliegue](docs/manuales/05-despliegue.md) | Quien instala en producción: imagen Docker, variables de entorno, HTTPS, Twilio, actualizaciones y copias de seguridad |
+| [Informe de seguridad](docs/seguridad/2026-12-24-revision-seguridad.md) | Revisión de diciembre de 2026: qué se probó, qué se corrigió y qué queda pendiente |
 
 ## Requisitos para desarrollar
 

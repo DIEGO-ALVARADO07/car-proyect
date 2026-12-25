@@ -74,7 +74,8 @@ Cada tabla de negocio tiene `tenant_id`. El aislamiento tiene **dos capas**:
 
 Piezas:
 
-- La API se conecta como **`inventario_app`** (sin superusuario ni `BYPASSRLS`). Las migraciones corren como administrador.
+- La API se conecta como **`inventario_app`** (sin superusuario ni `BYPASSRLS`). Las migraciones corren como administrador. `GuardiaBaseDatos` lo comprueba al arrancar: con un usuario privilegiado, la API no arranca.
+- `inventario_app` tampoco puede cambiar `roles` ni `rol_permisos`, ni borrar empresas, usuarios, sucursales o tokens (migración `PermisosMinimos`). Una función nueva que lo necesite debe devolver el permiso en su migración.
 - `RlsSessionInterceptor` fija `app.tenant_id` y `app.bypass` en la sesión de PostgreSQL antes de cada comando (y los vuelve a fijar si el contexto cambió).
 - `ITenantContext.ElevarAccesoSistema()` activa el *bypass* solo para procesos del sistema (despachador de envíos, webhooks, Super Admin) y se cierra con `using`.
 - Las migraciones escriben **a mano** la llave a `tenants`, la política RLS y los `REVOKE` (por ejemplo, el kardex y la auditoría son de solo inserción; las tablas de historia no se borran).
@@ -83,11 +84,19 @@ Piezas:
 ### Autenticación y autorización
 
 - JWT HMAC-SHA256 de 15 minutos con claims `sub`, `tenant_id`, `role` y `permiso`. Token de renovación de 7 días, **rotativo**: reusar uno ya usado revoca todas las sesiones del usuario.
-- 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; el login, la activación y la recuperación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`) y la renovación de la sesión uno propio de 60 (`Seguridad:RenovacionesPorMinuto`), porque todos los empleados de una tienda suelen salir por la misma IP.
+- 5 contraseñas erradas seguidas bloquean la cuenta 15 minutos; el login, la activación y la recuperación tienen un límite de 10 por minuto por IP (`Seguridad:LoginIntentosPorMinuto`) y la renovación de la sesión uno propio de 60 (`Seguridad:RenovacionesPorMinuto`), porque todos los empleados de una tienda suelen salir por la misma IP. Además hay un límite general por usuario (`Seguridad:PeticionesPorMinuto`) y otro para subir archivos (`Seguridad:ArchivosPorMinuto`, política `Limites.Archivos`).
+- El login responde **igual** si el correo no existe, la contraseña está errada o la cuenta está bloqueada, y hace el mismo trabajo en los tres casos; así no revela qué correos están registrados.
 - Los endpoints piden **permisos**, no roles: `.RequirePermiso(Permisos.X)`; el Super Admin usa `.RequireSuperAdmin()`. El catálogo de permisos está en `Plataforma.Domain/Seguridad/Permisos.cs` y los roles base son DUEÑO (todos) y VENDEDOR (`Permisos.DeVendedor`).
 - Contraseñas con `PasswordHasher` de ASP.NET Core Identity (mínimo 8 caracteres con letras y números).
 - Cuentas: el Dueño crea usuarios **invitados**; el enlace de invitación (72 h) y el de recuperación (1 h) son de un solo uso y solo se guarda su hash (`tokens_cuenta`, `EmisorTokensCuenta`). Bloquear, restablecer o cambiar la contraseña revoca los tokens de renovación. Ver D-17.
 - Correo: `IEnviadorCorreo` (SharedKernel) con MailKit (`EnviadorCorreoSmtp`). Nunca tumba la operación: devuelve `false` si no salió.
+
+### Entradas y respuestas
+
+- Una petición **nunca** recibe lo que decide el servidor (empresa, usuario, precio de venta, totales, estado, permisos): sale del token o de la base de datos. `SeguridadTests.Peticiones_NingunaRecibeUnDatoQuePoneElServidor` revisa todos los cuerpos de la API; si una función nueva rompe la regla, la prueba falla.
+- Lo que depende del rol se decide en el handler: costos y márgenes con `VerCostos`; ventas y devoluciones ajenas con `VerTodas` (un vendedor recibe 404).
+- `EncabezadosSeguridad` pone `nosniff`, CSP, `X-Frame-Options` y `no-store` en todas las respuestas. Los de la web están en `frontend/public/_headers`.
+- Revisión completa: [informe de seguridad](../seguridad/2026-12-24-revision-seguridad.md).
 
 ### Auditoría
 
@@ -134,6 +143,13 @@ Para agregar un aviso: crear la constante en `EventosNotificacion`, agregarlo al
 Excel: `IGeneradorExcel` (SharedKernel, implementado con ClosedXML) arma libros de una o varias `HojaExcel`. Para leer un Excel subido (por ejemplo, el del conteo físico) está `ILectorExcel` (`TablaExcel.Columna("encabezado")` ubica la columna sin importar mayúsculas ni tildes). Para exportar un listado, su consulta tiene `Exportar = true` (página 1 con hasta `Exportacion.MaxFilas` = 50.000 filas) y el handler de exportación arma las filas desde los mismos DTO; las fechas se pasan a la hora de la empresa con `IZonaHorariaEmpresa`.
 
 
+**Todo archivo subido** pasa por dos revisiones antes de leerse:
+
+1. `NombreArchivoSubido.Problema(nombre, ".xlsx")`: una sola extensión permitida, sin otra peligrosa antes (`archivo.php.xlsx`), sin rutas ni caracteres invisibles.
+2. El contenido: `RevisorExcel` (dentro de `ILectorExcel` y `IArchivosExcel`) exige un libro `.xlsx` real, sin macros ni objetos incrustados y de máximo 100 MB descomprimido; el PDF, la firma `%PDF-`.
+
+Un endpoint nuevo que reciba archivos debe usar las dos y `.RequireRateLimiting(Limites.Archivos)`.
+
 `IAlmacenArchivos` guarda los archivos que suben los usuarios (hoy, las facturas PDF). La implementación actual es en disco (`AlmacenArchivosLocal`, carpeta `Almacenamiento:Ruta`) con claves `{tenant}/{carpeta}/{uuid}.ext` y escritura sin sobrescribir. Cambiar a Cloudflare R2 u otro almacenamiento es implementar esa interfaz.
 
 ---
@@ -152,6 +168,9 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `SuperAdmin:Email` / `SuperAdmin:Password` / `SuperAdmin:Nombre` | Primera vez | — | Crea el primer Super Admin al arrancar si no hay ninguno |
 | `Seguridad:LoginIntentosPorMinuto` | No | 10 | Límite por IP para login, activación y recuperación de contraseña |
 | `Seguridad:RenovacionesPorMinuto` | No | 60 | Límite por IP para renovar la sesión |
+| `Seguridad:PeticionesPorMinuto` | No | 600 | Límite general por usuario (o por IP sin sesión) |
+| `Seguridad:ArchivosPorMinuto` | No | 20 | Archivos que puede subir un usuario por minuto |
+| `AllowedHosts` | Producción | `*` | Nombres con los que responde la API |
 | `Email:SmtpUser` / `Email:SmtpPassword` | Para correo | — | Cuenta SMTP (Gmail con contraseña de aplicación) (**secretos**) |
 | `Email:SmtpHost` / `Email:SmtpPort` | No | `smtp.gmail.com` / 587 | 587 = STARTTLS; 465 = SSL |
 | `Email:Remitente` / `Email:NombreRemitente` | No | la cuenta SMTP / `Inventario` | Remitente que ve el destinatario |

@@ -69,7 +69,7 @@ Estructura:
    |---|---|
    | `POSTGRES_USER` / `POSTGRES_PASSWORD` | Administrador (`inventario_admin`): dueño de las tablas; solo para migraciones |
    | `APP_DB_USER` / `APP_DB_PASSWORD` | Usuario de la API (`inventario_app`): sin privilegios y sujeto a Row Level Security. **El nombre debe ser `inventario_app`** |
-   | `POSTGRES_PORT` | Puerto en el computador (5432 por defecto) |
+   | `POSTGRES_PORT` | Puerto en el computador (5432 por defecto). Solo responde en `localhost`: desde otros equipos de la red no se llega a la base |
 
 2. Encender la base de datos:
 
