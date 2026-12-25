@@ -55,6 +55,23 @@ Estructura:
 | `infra/` | `docker-compose.yml` de desarrollo, `api.Dockerfile` y scripts |
 | `docs/` | Requisitos (SRS), arquitectura, modelo de datos, diagramas y estos manuales |
 
+### Arrancar todo con un solo comando
+
+Desde la raíz del repositorio:
+
+```powershell
+./iniciar.ps1
+```
+
+Enciende Docker Desktop si está apagado, enciende la base de datos, aplica las migraciones que falten, instala los paquetes de la web si hace falta y arranca la API y la web, cada una en su ventana. Al terminar abre `http://localhost:4200`.
+
+- **La primera vez** crea `infra/.env` y los secretos de la API con contraseñas al azar. Nunca cambia los que ya existen. El usuario y la contraseña del Super Admin se ven con `dotnet user-secrets list --project backend/src/Api`.
+- **Después de un `git pull`** es el mismo comando.
+- **Para detener**, cerrar las dos ventanas.
+- `./iniciar.ps1 -SoloPreparar` deja todo listo sin arrancar la API ni la web.
+
+Las secciones 3 a 7 explican cada paso por separado, por si algo falla o se quiere cambiar.
+
 ---
 
 ## 3. Base de datos de desarrollo (PostgreSQL 18 en Docker)
@@ -154,18 +171,11 @@ dotnet user-secrets list --project src/Api
 
 ## 5. Crear las tablas (migraciones)
 
-Cada módulo tiene sus propias migraciones y deben aplicarse **en este orden** (Plataforma primero: crea las empresas y las funciones de seguridad por empresa). Se ejecutan con el usuario administrador (`InventarioMigraciones`).
-
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-foreach ($m in "Plataforma","Proveedores","Catalogo","Existencias","Importacion","Caja","Ventas","Cartera","Compras","Calendario","Notificaciones") {
-  dotnet ef database update --project "src/Modules/$m/Inventario.$m.Infrastructure" --startup-project src/Api --context "${m}DbContext"
-}
+dotnet run --project src/Api --no-launch-profile -- migrar
 ```
 
-`ASPNETCORE_ENVIRONMENT = "Development"` es necesario para que `dotnet ef` lea los *user-secrets*. Cada módulo termina con `Done.`; si ya estaba al día dice `No migrations were applied`.
-
-Cuando lleguen cambios nuevos del repositorio (`git pull`), se vuelve a ejecutar el mismo bloque: solo aplica lo que falte.
+Aplica las migraciones que falten de todos los módulos, en orden, con el usuario administrador (`InventarioMigraciones`), y termina sin arrancar la API. Si no falta ninguna dice `La base de datos ya estaba al día.` Cuando lleguen cambios nuevos del repositorio (`git pull`) se repite el mismo comando.
 
 ---
 
@@ -233,7 +243,7 @@ Necesitan Docker encendido: cada corrida levanta un PostgreSQL 18 temporal, apli
 dotnet test --solution Inventario.slnx
 ```
 
-Al final muestra `total`, `correcto` y `error` (hoy: 157 pruebas). Para correr una sola clase y ver el detalle de los errores:
+Al final muestra `total`, `correcto` y `error` (hoy: 231 pruebas). Para correr una sola clase y ver el detalle de los errores:
 
 ```powershell
 dotnet test --solution Inventario.slnx -- --filter-class "Inventario.IntegrationTests.CarteraTests" --output Detailed
@@ -258,7 +268,7 @@ Ejecuta `docs/database/01_schema.sql`, `02_seguridad_rls.sql` y `03_datos_inicia
 | Síntoma | Causa y solución |
 |---|---|
 | `Falta la cadena de conexión 'Inventario'` | No están los *user-secrets* o falta `ASPNETCORE_ENVIRONMENT=Development`. Revisar con `dotnet user-secrets list --project src/Api`. |
-| `42501: permission denied for schema public` al migrar | `dotnet ef` usó la conexión de la API. Verificar el secreto `ConnectionStrings:InventarioMigraciones` y la variable `ASPNETCORE_ENVIRONMENT`. |
+| `42501: permission denied for schema public` al migrar | El secreto `ConnectionStrings:InventarioMigraciones` tiene el usuario de la API en vez del administrador. |
 | `password authentication failed for user "inventario_app"` | La contraseña del secreto no coincide con `APP_DB_PASSWORD`. Si se cambió `.env` después de crear el volumen, el usuario conserva la clave anterior: ver la última fila. |
 | La API no arranca: `SigningKey` | La llave JWT tiene menos de 32 caracteres. |
 | `Bind for 0.0.0.0:5432 failed: port is already allocated` | Hay otro PostgreSQL en el puerto. Cambiar `POSTGRES_PORT` en `infra/.env` y el puerto en las dos cadenas de conexión. |

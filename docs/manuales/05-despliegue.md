@@ -42,7 +42,7 @@ Requisitos:
 
 - PostgreSQL **18**. El usuario administrador debe poder **crear roles** (`CREATEROLE`): la primera migración crea `inventario_app`.
 - Docker 24 o superior en el servidor (o un servicio que ejecute imágenes de Docker).
-- Una máquina con el repositorio y el **.NET SDK 10** para aplicar las migraciones (puede ser el computador del desarrollador o el mismo servidor).
+- Git en el servidor. No hace falta el .NET SDK: la imagen se construye dentro de Docker. Conviene tener 4 GB de memoria para construirla.
 - Dominio para la API, por ejemplo `api.midominio.com`.
 
 ---
@@ -51,55 +51,47 @@ Requisitos:
 
 Hay dos caminos. En los dos, los pasos 3.5 y 3.7 a 3.11 son iguales:
 
-- **A. Todo en un servidor** (recomendado): `infra/docker-compose.produccion.yml` trae la base de datos, la API y el túnel. Seguir el paso 3.0; reemplaza los pasos 3.1 a 3.3 y 3.6.
+- **A. Todo en un servidor** (recomendado): un solo comando, `bash infra/desplegar.sh`, para instalar y para actualizar. Seguir el paso 3.0; reemplaza los pasos 3.1 a 3.4 y 3.6.
 - **B. Base de datos administrada** o servicios sueltos: pasos 3.1 a 3.6.
 
 ### 3.0 Todo en un servidor con Docker Compose
 
-1. En el servidor, clonar el repositorio y crear los archivos de secretos (Git los ignora):
+**1. Una sola vez**, clonar el repositorio en el servidor y llenar los archivos de secretos (Git los ignora):
 
-   ```bash
-   cp infra/produccion.env.example infra/produccion.env
-   cp infra/api.produccion.env.example infra/api.produccion.env
-   chmod 600 infra/produccion.env infra/api.produccion.env
-   mkdir -p infra/secretos
-   ```
+```bash
+cp infra/produccion.env.example infra/produccion.env
+cp infra/api.produccion.env.example infra/api.produccion.env
+chmod 600 infra/produccion.env infra/api.produccion.env
+mkdir -p infra/secretos
+```
 
-   | Archivo | Qué lleva |
-   |---|---|
-   | `infra/produccion.env` | Contraseñas de PostgreSQL (`openssl rand -hex 32` para cada una), versión de la imagen y token del túnel (paso 3.7) |
-   | `infra/api.produccion.env` | Variables de la API (paso 3.5), **sin** las conexiones a la base: la de la API la pone Compose y la del administrador no debe estar ahí |
-   | `infra/secretos/` | `firebase.json`, si se usan los avisos push |
+| Archivo | Qué lleva |
+|---|---|
+| `infra/produccion.env` | Contraseñas de PostgreSQL (`openssl rand -hex 32` para cada una) y token del túnel (paso 3.7) |
+| `infra/api.produccion.env` | Variables de la API (paso 3.5), **sin** las conexiones a la base: la de la API la pone Compose y la del administrador no debe estar ahí |
+| `infra/secretos/` | `firebase.json`, si se usan los avisos push |
 
-2. Construir la imagen (paso 3.4) y encender solo la base de datos:
+**2. Instalar.** Es el mismo comando que después se usa para actualizar:
 
-   ```bash
-   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env up -d --wait postgres
-   ```
+```bash
+bash infra/desplegar.sh
+```
 
-3. Aplicar las migraciones. El administrador **no puede entrar por la red**, ni siquiera con la contraseña correcta; por eso se genera un archivo SQL en una máquina con el .NET SDK 10 y se aplica desde dentro del contenedor:
+| Paso | Qué hace | Si falla |
+|---|---|---|
+| 1 | Construye la imagen de la API | No cambia nada |
+| 2 | Enciende la base, guarda una copia y aplica las migraciones que falten | La API anterior sigue atendiendo. La migración que falló se deshace; las que ya se aplicaron quedan, y al repetir continúa desde ahí |
+| 3 | Cambia la API, enciende el túnel y espera a que responda | Muestra los últimos mensajes de la API |
 
-   ```bash
-   bash infra/scripts/generar-sql-migraciones.sh
-   ```
+Las migraciones entran como administrador por el socket local de PostgreSQL, desde un contenedor sin red que se apaga al terminar. El administrador **no puede entrar por la red**, ni siquiera con la contraseña correcta, y la API nunca tiene su conexión.
 
-   Copiar `artifacts/migraciones.sql` al servidor y aplicarlo (se puede repetir: cada migración revisa si ya está):
+No usar `docker compose up` para actualizar: quita la API antes de migrar, y si una migración falla el sistema queda caído.
 
-   ```bash
-   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env exec -T postgres psql -q -v ON_ERROR_STOP=1 -U inventario_admin -d inventario < artifacts/migraciones.sql
-   ```
+**3. Comprobar** que ningún servicio publica puertos: en la columna *PORTS* no debe aparecer `0.0.0.0` ni `->`.
 
-4. Encender lo demás:
-
-   ```bash
-   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env up -d
-   ```
-
-5. Comprobar que ningún servicio publica puertos: en la columna *PORTS* no debe aparecer `0.0.0.0` ni `->`.
-
-   ```bash
-   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env ps
-   ```
+```bash
+docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env ps
+```
 
 **Entrar a la base como administrador** (mantenimiento): por SSH al servidor y desde el contenedor, nunca abriendo el puerto.
 
@@ -115,27 +107,13 @@ docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccio
 
 ### 3.2 Migraciones
 
-Desde `backend/` en la máquina con el SDK, con la conexión del administrador en una variable de entorno (no queda guardada en ningún archivo):
-
-```powershell
-$env:ConnectionStrings__InventarioMigraciones = "Host=<servidor>;Port=5432;Database=inventario;Username=<admin>;Password=<clave>;SSL Mode=Require"
-dotnet tool restore
-foreach ($m in "Plataforma","Proveedores","Catalogo","Existencias","Importacion","Caja","Ventas","Cartera","Compras","Calendario","Notificaciones") {
-  dotnet ef database update --project "src/Modules/$m/Inventario.$m.Infrastructure" --startup-project src/Api --context "${m}DbContext"
-}
-Remove-Item Env:ConnectionStrings__InventarioMigraciones
-```
-
-En Linux o macOS (bash):
+Con la imagen construida (paso 3.4) y la conexión del administrador, desde una máquina que llegue a la base:
 
 ```bash
-export ConnectionStrings__InventarioMigraciones="Host=<servidor>;Port=5432;Database=inventario;Username=<admin>;Password=<clave>;SSL Mode=Require"
-dotnet tool restore
-for m in Plataforma Proveedores Catalogo Existencias Importacion Caja Ventas Cartera Compras Calendario Notificaciones; do
-  dotnet ef database update --project "src/Modules/$m/Inventario.$m.Infrastructure" --startup-project src/Api --context "${m}DbContext"
-done
-unset ConnectionStrings__InventarioMigraciones
+docker run --rm -e ConnectionStrings__InventarioMigraciones="Host=<servidor>;Port=5432;Database=inventario;Username=<admin>;Password=<clave>;SSL Mode=Require" inventario-api:1.0.0 migrar
 ```
+
+Aplica las migraciones que falten de todos los módulos y termina. Si devuelve un error, no cambiar la API.
 
 **Siempre con el mismo usuario administrador:** los permisos que reciben las tablas nuevas dependen de quién las crea.
 
@@ -343,18 +321,30 @@ Comprobarlo:
 
 ## 4. Actualizar a una versión nueva
 
-1. **Copia de seguridad** de la base de datos (sección 6).
-2. `git pull` en la máquina de migraciones y aplicar las migraciones (paso 3.2). Hasta hoy las migraciones solo agregan tablas, columnas e índices, así que la versión anterior sigue funcionando mientras tanto; si una versión trae una migración que cambia o quita algo, su nota lo dirá y habrá que detener la API antes de migrar.
-3. Construir la imagen nueva con otra etiqueta (`inventario-api:1.1.0`).
-4. Reemplazar el contenedor:
+**Con Docker Compose** (paso 3.0), en el servidor:
 
-   ```bash
-   docker stop inventario-api && docker rm inventario-api
-   docker run -d --name inventario-api ... inventario-api:1.1.0
-   ```
+```bash
+git pull && bash infra/desplegar.sh
+```
 
-   (los mismos parámetros del paso 3.6). Con Docker Compose: cambiar `VERSION_API` en `infra/produccion.env` y repetir el `up -d` del paso 3.0.
-5. Verificar `/salud`. Para volver atrás, arrancar la etiqueta anterior.
+Antes de migrar guarda una copia en el volumen `inventario-produccion_respaldos`, donde quedan las 10 últimas. **No reemplaza la copia diaria** fuera del servidor (sección 6): si se pierde el servidor, se pierden las dos.
+
+Para volver atrás se pone el código anterior y se repite el comando. Las migraciones ya aplicadas quedan; hasta hoy casi todas solo agregan cosas y la versión anterior funciona con ellas. Si una versión trae una que cambia o quita algo, su nota lo dirá.
+
+```bash
+git switch --detach <commit anterior> && bash infra/desplegar.sh
+```
+
+Cada versión deja una imagen de unos 390 MB. `docker image prune -a` borra las que no se usan.
+
+**Con servicios sueltos** (camino B): copia de seguridad (sección 6), construir la imagen nueva (3.4), migrar (3.2) y reemplazar el contenedor:
+
+```bash
+docker stop inventario-api && docker rm inventario-api
+docker run -d --name inventario-api ... inventario-api:1.1.0
+```
+
+(los mismos parámetros del paso 3.6). Verificar `/salud`. Para volver atrás, arrancar la etiqueta anterior.
 
 ---
 

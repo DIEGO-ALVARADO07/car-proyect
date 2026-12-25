@@ -211,8 +211,9 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 ## 8. Base de datos y migraciones
 
 - Cada módulo tiene su `ModuleDbContext` y su tabla de historial `__ef_migraciones_<modulo>`.
+- **`Inventario.Api migrar`** (`Api/Persistencia/Migrador.cs`) aplica las que falten de todos los módulos y termina. Es el mismo camino en `iniciar.ps1`, en `infra/desplegar.sh` y en las pruebas.
 - Orden de aplicación: Plataforma → Proveedores → Catálogo → Existencias → Importación → Caja → Ventas → Cartera → Compras → Calendario → Notificaciones.
-- Las fábricas de diseño (`Api/Persistencia/DesignTimeFactories.cs`) hacen que `dotnet ef` use `InventarioMigraciones`. **Un módulo nuevo necesita su fábrica.**
+- Las fábricas de diseño (`Api/Persistencia/DesignTimeFactories.cs`) hacen que `dotnet ef` use `InventarioMigraciones`. **Un módulo nuevo necesita su fábrica y su línea en `Migrador`.**
 
 Crear una migración (desde `backend/`):
 
@@ -223,7 +224,7 @@ dotnet ef migrations add NombreDelCambio --project src/Modules/Cartera/Inventari
 
 Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: llave a `tenants`, `ENABLE ROW LEVEL SECURITY` + política `p_tenant`, llaves hacia tablas de otros módulos y `REVOKE`. Luego:
 
-1. Aplicarla en la base de desarrollo (`dotnet ef database update …`).
+1. Aplicarla en la base de desarrollo (`dotnet run --project src/Api --no-launch-profile -- migrar`). Una migración ya publicada no se edita ni se une con otra: cada base recuerda cuáles tiene.
 2. Comprobar que no quedan cambios sin migrar: `dotnet ef migrations has-pending-model-changes …`.
 3. Actualizar `docs/database/01_schema.sql` (y `02`/`03` si aplica), el diagrama del módulo y el modelo de datos, y validar con `infra/scripts/validar-esquema.ps1`.
 

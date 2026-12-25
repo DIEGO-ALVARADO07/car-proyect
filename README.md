@@ -37,6 +37,22 @@ La documentación completa está en [docs/README.md](docs/README.md).
 | Node.js | 24 LTS | Frontend |
 | Git | reciente | Control de versiones |
 
+## Arrancar y desplegar con un solo comando
+
+En el computador (enciende la base, la pone al día y arranca la API y la web; la primera vez crea las contraseñas):
+
+```powershell
+./iniciar.ps1
+```
+
+En el servidor, para instalar y para actualizar (construye, guarda una copia, migra y cambia la API; ver el [manual de despliegue](docs/manuales/05-despliegue.md)):
+
+```bash
+bash infra/desplegar.sh
+```
+
+Lo que sigue son los mismos pasos por separado.
+
 ## Backend
 
 Primera vez (con PostgreSQL de desarrollo encendido, ver abajo):
@@ -76,18 +92,8 @@ dotnet user-secrets set "SuperAdmin:Password" "<contraseña con letras y número
 #   Orígenes que pueden llamar a la API desde el navegador (CORS). En desarrollo, http://localhost:4200 por defecto.
 #     dotnet user-secrets set "Web:OrigenesPermitidos:0" "http://localhost:4200" --project src/Api
 $env:ASPNETCORE_ENVIRONMENT = "Development"
-# Cada módulo tiene sus propias migraciones. Plataforma va primero (crea tenants y las funciones de RLS).
-dotnet ef database update --project src/Modules/Plataforma/Inventario.Plataforma.Infrastructure --startup-project src/Api --context PlataformaDbContext
-dotnet ef database update --project src/Modules/Proveedores/Inventario.Proveedores.Infrastructure --startup-project src/Api --context ProveedoresDbContext
-dotnet ef database update --project src/Modules/Catalogo/Inventario.Catalogo.Infrastructure --startup-project src/Api --context CatalogoDbContext
-dotnet ef database update --project src/Modules/Existencias/Inventario.Existencias.Infrastructure --startup-project src/Api --context ExistenciasDbContext
-dotnet ef database update --project src/Modules/Importacion/Inventario.Importacion.Infrastructure --startup-project src/Api --context ImportacionDbContext
-dotnet ef database update --project src/Modules/Caja/Inventario.Caja.Infrastructure --startup-project src/Api --context CajaDbContext
-dotnet ef database update --project src/Modules/Ventas/Inventario.Ventas.Infrastructure --startup-project src/Api --context VentasDbContext
-dotnet ef database update --project src/Modules/Cartera/Inventario.Cartera.Infrastructure --startup-project src/Api --context CarteraDbContext
-dotnet ef database update --project src/Modules/Compras/Inventario.Compras.Infrastructure --startup-project src/Api --context ComprasDbContext
-dotnet ef database update --project src/Modules/Calendario/Inventario.Calendario.Infrastructure --startup-project src/Api --context CalendarioDbContext
-dotnet ef database update --project src/Modules/Notificaciones/Inventario.Notificaciones.Infrastructure --startup-project src/Api --context NotificacionesDbContext
+# Aplica las migraciones que falten de todos los módulos, en orden, y termina.
+dotnet run --project src/Api --no-launch-profile -- migrar
 ```
 
 Ejecutar:
