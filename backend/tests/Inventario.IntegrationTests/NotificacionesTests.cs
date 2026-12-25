@@ -129,7 +129,7 @@ public sealed class NotificacionesTests(ApiFixture fixture)
         await RegistrarDispositivoAsync(dueno, token);
 
         // Solo quien tiene el permiso configura las reglas de la empresa.
-        var reglas = await dueno.GetFromJsonAsync<List<ReglaNotificacionDto>>("/api/v1/notificaciones/reglas", Ct);
+        var reglas = await dueno.SeccionAsync<List<ReglaNotificacionDto>>("/api/v1/notificaciones/reglas", "reglas", Ct);
         Assert.Equal(16, reglas!.Count);
         Assert.False(reglas.Single(r => r.Evento == "VENTA_REGISTRADA").AdmiteWhatsapp);
         Assert.Equal(HttpStatusCode.Forbidden, (await vendedor.GetAsync("/api/v1/notificaciones/reglas", Ct)).StatusCode);
@@ -208,7 +208,7 @@ public sealed class NotificacionesTests(ApiFixture fixture)
         // RF-NOT-06: el primer WhatsApp completa el tope; el segundo se omite y el Dueño queda avisado.
         await DespacharTodoAsync();
         Assert.Single(fixture.Enviadores.A(telefono));
-        var uso = await dueno.GetFromJsonAsync<UsoWhatsappNotificacionDto>("/api/v1/notificaciones/whatsapp/uso", Ct);
+        var uso = await dueno.SeccionAsync<UsoWhatsappNotificacionDto>("/api/v1/notificaciones/reglas", "whatsapp", Ct);
         Assert.Equal((tope, (int?)tope), (uso!.MensajesEnviados, uso.Tope));
         var omitidos = await dueno.GetFromJsonAsync<PaginaDto<EnvioNotificacionDto>>("/api/v1/notificaciones/envios?estado=omitido&canal=whatsapp", Ct);
         Assert.Contains("tope mensual", Assert.Single(omitidos!.Items).Error, StringComparison.Ordinal);

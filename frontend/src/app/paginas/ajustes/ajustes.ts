@@ -15,7 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { PoliticaCredito, Sucursal } from '../../core/modelos';
+import { AjustesEmpresa, PoliticaCredito, Sucursal } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { AvisosEmpresa, Envios } from './avisos';
 
@@ -79,6 +79,7 @@ export class DialogoSucursal {
   ],
   template: `
     <h1 class="titulo-pagina">Ajustes del negocio</h1>
+    @if (ajustes.error()) { <p class="negativo">{{ error(ajustes.error()) }}</p> }
     <mat-tab-group animationDuration="0ms">
       @if (sesion.tiene('empresa.configurar')) {
         <mat-tab label="Reglas">
@@ -98,7 +99,7 @@ export class DialogoSucursal {
         <mat-tab label="Sucursales">
           <div class="pestana">
             <button mat-flat-button (click)="sucursal(null)" class="boton"><mat-icon>add</mat-icon> Sucursal nueva</button>
-            @for (s of sucursales.value() ?? []; track s.id) {
+            @for (s of ajustes.value()?.sucursales; track s.id) {
               <div class="sucursal" [class.inactiva]="!s.activa">
                 <div class="crece">
                   <strong>{{ s.nombre }}</strong> @if (s.esPrincipal) { <span class="principal">principal</span> } @if (!s.activa) { · inactiva }
@@ -118,7 +119,7 @@ export class DialogoSucursal {
       @if (sesion.tiene('cartera.politicas')) {
         <mat-tab label="Crédito">
           <div class="pestana">
-            @if (politica.value(); as p) {
+            @if (politica(); as p) {
               @if (p.advertencia) { <p class="aviso">{{ p.advertencia }}</p> }
               <form [formGroup]="credito" class="secciones">
                 <mat-card appearance="outlined">
@@ -207,8 +208,6 @@ export class DialogoSucursal {
                 </mat-card>
               </form>
               <button mat-flat-button (click)="guardarPolitica()" [disabled]="credito.invalid || ocupado()" class="boton">Guardar la política</button>
-            } @else if (politica.error()) {
-              <p class="negativo">{{ error(politica.error()) }}</p>
             }
           </div>
         </mat-tab>
@@ -248,18 +247,13 @@ export class Ajustes {
   protected readonly ocupado = signal(false);
   protected readonly stockNegativo = new FormControl(false, { nonNullable: true });
 
-  private readonly configuracion = rxResource({
-    params: () => this.sesion.tiene('empresa.configurar') || undefined,
-    stream: () => this.http.get<{ permitirStockNegativo: boolean }>(api('/api/v1/empresa/configuracion')),
+  protected readonly ajustes = rxResource({
+    // Quien solo configura avisos entra a esta pantalla sin ninguna de estas secciones.
+    params: () => ['empresa.configurar', 'sucursales.gestionar', 'cartera.politicas'].some(p => this.sesion.tiene(p)) || undefined,
+    stream: () => this.http.get<AjustesEmpresa>(api('/api/v1/empresa/ajustes')),
   });
-  protected readonly sucursales = rxResource({
-    params: () => this.sesion.tiene('sucursales.gestionar') || undefined,
-    stream: () => this.http.get<Sucursal[]>(api('/api/v1/sucursales')),
-  });
-  protected readonly politica = rxResource({
-    params: () => this.sesion.tiene('cartera.politicas') || undefined,
-    stream: () => this.http.get<PoliticaCredito>(api('/api/v1/cartera/politica')),
-  });
+  private readonly configuracion = computed(() => this.ajustes.value()?.configuracion);
+  protected readonly politica = computed(() => this.ajustes.value()?.politica);
 
   protected readonly credito = inject(FormBuilder).nonNullable.group({
     requiereAprobacionPrimerCredito: [true],
@@ -280,11 +274,11 @@ export class Ajustes {
 
   constructor() {
     effect(() => {
-      const c = this.configuracion.value();
+      const c = this.configuracion();
       if (c) this.stockNegativo.setValue(c.permitirStockNegativo);
     });
     effect(() => {
-      const p = this.politica.value();
+      const p = this.politica();
       if (p) this.credito.patchValue(p);
     });
   }
@@ -298,7 +292,8 @@ export class Ajustes {
 
   protected async guardarPolitica(): Promise<void> {
     await this.hacer(async () => {
-      this.politica.set(await firstValueFrom(this.http.put<PoliticaCredito>(api('/api/v1/cartera/politica'), this.credito.getRawValue())));
+      const politica = await firstValueFrom(this.http.put<PoliticaCredito>(api('/api/v1/cartera/politica'), this.credito.getRawValue()));
+      this.ajustes.update(a => a && { ...a, politica });
       this.avisos.ok('Política de crédito guardada. Aplica a los créditos nuevos.');
     });
   }
@@ -307,14 +302,21 @@ export class Ajustes {
     const r = await firstValueFrom(this.dialogo.open<DialogoSucursal, Sucursal | null, Sucursal>(DialogoSucursal, { data: s }).afterClosed());
     if (!r) return;
     this.avisos.ok(s ? 'Sucursal actualizada.' : 'Sucursal creada.');
-    this.sucursales.reload();
+    this.reemplazar(r);
+  }
+
+  /** Cambia solo la lista de sucursales: volver a pedir los ajustes borraría lo que esté sin guardar en las otras pestañas. */
+  private reemplazar(s: Sucursal): void {
+    this.ajustes.update(a => {
+      const lista = a?.sucursales ?? [];
+      return a && { ...a, sucursales: lista.some(x => x.id === s.id) ? lista.map(x => (x.id === s.id ? s : x)) : [...lista, s] };
+    });
   }
 
   protected async estadoSucursal(s: Sucursal): Promise<void> {
     await this.hacer(async () => {
-      await firstValueFrom(this.http.post(api(`/api/v1/sucursales/${s.id}/${s.activa ? 'inactivar' : 'activar'}`), {}));
+      this.reemplazar(await firstValueFrom(this.http.post<Sucursal>(api(`/api/v1/sucursales/${s.id}/${s.activa ? 'inactivar' : 'activar'}`), {})));
       this.avisos.ok(s.activa ? 'Sucursal inactivada.' : 'Sucursal reactivada.');
-      this.sucursales.reload();
     });
   }
 

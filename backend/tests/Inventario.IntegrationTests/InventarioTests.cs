@@ -21,7 +21,7 @@ public sealed class InventarioTests(ApiFixture fixture)
         var inicial = await AjustarAsync(client, new { productoId = producto.Id, cantidadFinal = 10, motivo = "Conteo inicial" });
         var salida = await AjustarAsync(client, new { productoId = producto.Id, diferencia = -3, motivo = "Pieza dañada" });
 
-        var existencias = await client.GetFromJsonAsync<ExistenciasProductoDto>($"/api/v1/productos/{producto.Id}/existencias", Ct);
+        var existencias = await client.SeccionAsync<ExistenciasProductoDto>($"/api/v1/productos/{producto.Id}/ficha", "existencias", Ct);
         var kardex = await KardexAsync(client, producto.Id, "");
         var detalle = await client.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{producto.Id}", Ct);
 
@@ -129,7 +129,7 @@ public sealed class InventarioTests(ApiFixture fixture)
         var tokens = await fixture.LoginAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword, Ct);
         using var vendedor = fixture.CrearCliente(tokens.AccessToken);
 
-        var existencias = await vendedor.GetFromJsonAsync<ExistenciasProductoDto>($"/api/v1/productos/{producto.Id}/existencias", Ct);
+        var existencias = await vendedor.SeccionAsync<ExistenciasProductoDto>($"/api/v1/productos/{producto.Id}/ficha", "existencias", Ct);
         var kardex = await KardexAsync(vendedor, producto.Id, "");
         var ajuste = await vendedor.PostAsJsonAsync("/api/v1/inventario/ajustes",
             new { productoId = producto.Id, diferencia = 1, motivo = "x" }, Ct);
@@ -148,7 +148,7 @@ public sealed class InventarioTests(ApiFixture fixture)
 
         var ajuste = await clienteB.PostAsJsonAsync("/api/v1/inventario/ajustes",
             new { productoId = producto.Id, diferencia = 1, motivo = "x" }, Ct);
-        var existencias = await clienteB.GetAsync($"/api/v1/productos/{producto.Id}/existencias", Ct);
+        var existencias = await clienteB.GetAsync($"/api/v1/productos/{producto.Id}/ficha", Ct);
 
         await AssertProblemaAsync(ajuste, HttpStatusCode.NotFound, "producto.no_encontrado");
         Assert.Equal(HttpStatusCode.NotFound, existencias.StatusCode);

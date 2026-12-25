@@ -92,7 +92,8 @@ public sealed record VentaDto(
     string? Notas,
     List<VentaLineaDto> Lineas,
     List<VentaPagoDto> Pagos,
-    Guid? CreditoId);
+    Guid? CreditoId,
+    List<DevolucionDto> Devoluciones);
 
 /// <summary>RF-CAR-15: el primer crédito de un cliente esperando la decisión del Dueño.</summary>
 public sealed record SolicitudCreditoDto(

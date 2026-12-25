@@ -39,7 +39,7 @@ internal static class NotificacionesEndpoints
                 if (error is not null) return error;
                 var result = await handler.HandleAsync(
                     new RegistrarDispositivoCommand(r.Token, plataforma ?? PlataformaDispositivo.Android, r.Descripcion), ct);
-                return result.IsSuccess ? Results.NoContent() : result.Error!.ToProblem();
+                return SinContenido(result);
             })
             .WithSummary("Registra este dispositivo para recibir push (token de Firebase; plataforma android, web o ios) al iniciar sesión (RF-NOT-02)");
 
@@ -50,7 +50,7 @@ internal static class NotificacionesEndpoints
         propias.MapPost("/dispositivos/baja", async (BajaDispositivoRequest r, QuitarDispositivoHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.Token, ct);
-                return result.IsSuccess ? Results.NoContent() : result.Error!.ToProblem();
+                return SinContenido(result);
             })
             .WithSummary("Este dispositivo deja de recibir push (al cerrar sesión)");
 
@@ -64,9 +64,6 @@ internal static class NotificacionesEndpoints
         // La matriz de la empresa y el registro de envíos: quien configura las notificaciones.
         var empresa = app.MapGroup("/api/v1/notificaciones").WithTags("Notificaciones").RequirePermiso(Permisos.NotificacionesConfigurar);
 
-        empresa.MapGet("/reglas", async (ListarReglasHandler handler, CancellationToken ct) => Results.Ok(await handler.HandleAsync(ct)))
-            .WithSummary("Matriz evento → canales de la empresa, con sus parámetros (RF-NOT-04)");
-
         empresa.MapPut("/reglas", async (List<GuardarReglaCommand> r, GuardarReglasHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(r, ct)))
             .WithSummary("Cambia canales y parámetros de uno o varios eventos (WhatsApp solo en pagos, día sin ganancia y resumen)");
@@ -79,12 +76,6 @@ internal static class NotificacionesEndpoints
             })
             .WithSummary("Registro de envíos por push y WhatsApp: estado, intentos, error y costo (RF-NOT-07)");
 
-        empresa.MapGet("/whatsapp/uso", async (UsoWhatsappHandler handler, CancellationToken ct) => Responder(await handler.HandleAsync(ct)))
-            .WithSummary("Mensajes de WhatsApp del mes contra el tope del plan (RF-NOT-06)");
-
         return app;
     }
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

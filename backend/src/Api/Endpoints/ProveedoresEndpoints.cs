@@ -35,26 +35,27 @@ internal static class ProveedoresEndpoints
                 Results.Ok(await handler.HandleAsync(new ListarProveedoresQuery(buscar, activo, pagina, tamano), ct)))
             .WithSummary("Listar y buscar proveedores por nombre o código/alias");
 
+        grupo.MapGet("/opciones", async (OpcionesProveedorHandler handler, CancellationToken ct) => Results.Ok(await handler.HandleAsync(ct)))
+            .WithSummary("Todos los proveedores activos (id, nombre y código) para elegir uno en un formulario");
+
         grupo.MapGet("/{id:guid}", async (Guid id, ObtenerProveedorHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(id, ct);
-                return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+                return Responder(result);
             })
             .WithSummary("Detalle de un proveedor");
 
         grupo.MapPost("/", async (ProveedorRequest r, CrearProveedorHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.ADatos(), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/proveedores/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/proveedores/{v.Id}");
             })
             .WithSummary("Crear proveedor");
 
         grupo.MapPut("/{id:guid}", async (Guid id, ProveedorRequest r, ActualizarProveedorHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(id, r.ADatos(), ct);
-                return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+                return Responder(result);
             })
             .WithSummary("Editar proveedor");
 
@@ -73,6 +74,6 @@ internal static class ProveedoresEndpoints
         CambiarEstadoProveedorHandler handler, Guid id, bool activo, CancellationToken ct)
     {
         var result = await handler.HandleAsync(id, activo, ct);
-        return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+        return Responder(result);
     }
 }

@@ -44,7 +44,8 @@ public sealed class CobroTests(ApiFixture fixture)
             HttpStatusCode.Conflict, "cargo.estado");
         var condonado = await dueno.PostAsJsonAsync($"/api/v1/cartera/creditos/{credito}/cargos/{primero}/condonar",
             new { motivo = "Cliente puntual de años" }, Ct);
-        var cargo = (await condonado.Content.ReadFromJsonAsync<CargoPruebaDto>(Ct))!;
+        var cargo = (await condonado.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("cargos")
+            .Deserialize<List<CargoPruebaDto>>(JsonSerializerOptions.Web)!.Single(k => k.Id == primero);
         Assert.Equal(("condonado", "Cliente puntual de años"), (cargo.Estado, cargo.Motivo));
         Assert.Equal(105_000m, await SaldoAsync(dueno, credito));
         await AssertProblemaAsync(await dueno.PostAsJsonAsync($"/api/v1/cartera/creditos/{credito}/cargos/{primero}/condonar",
@@ -145,7 +146,7 @@ public sealed class CobroTests(ApiFixture fixture)
     }
 
     private static async Task<List<CargoPruebaDto>> CargosAsync(HttpClient client, Guid creditoId) =>
-        (await client.GetFromJsonAsync<List<CargoPruebaDto>>($"/api/v1/cartera/creditos/{creditoId}/cargos", Ct))!;
+        (await client.SeccionAsync<List<CargoPruebaDto>>($"/api/v1/cartera/creditos/{creditoId}", "cargos", Ct))!;
 
     private static async Task<decimal> SaldoAsync(HttpClient client, Guid creditoId) =>
         (await client.GetFromJsonAsync<JsonElement>($"/api/v1/cartera/creditos/{creditoId}", Ct)).GetProperty("saldo").GetDecimal();

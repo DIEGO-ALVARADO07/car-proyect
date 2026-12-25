@@ -16,7 +16,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { Categoria, DefinicionAtributo, Marca, PlantillaCatalogo, ProductoDetalle } from '../../core/modelos';
+import { Categoria, DefinicionAtributo, Marca, OpcionesCatalogo, ProductoDetalle } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { campoFaltante } from '../../core/textos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
@@ -73,7 +73,7 @@ import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
               <mat-label>Marca</mat-label>
               <mat-select formControlName="marcaId">
                 <mat-option [value]="null">Sin marca</mat-option>
-                @for (m of marcas.value() ?? []; track m.id) {
+                @for (m of opciones.value()?.marcas; track m.id) {
                   <mat-option [value]="m.id">{{ m.nombre }}</mat-option>
                 }
               </mat-select>
@@ -121,7 +121,7 @@ import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
 
       @if (atributos().length > 0) {
         <mat-card appearance="outlined">
-          <mat-card-header><mat-card-title>Datos de {{ plantilla.value()?.nombre?.toLowerCase() }}</mat-card-title></mat-card-header>
+          <mat-card-header><mat-card-title>Datos de {{ opciones.value()?.plantilla?.nombre?.toLowerCase() }}</mat-card-title></mat-card-header>
           <mat-card-content class="rejilla" [formGroup]="form.controls.atributos">
             @for (a of atributos(); track a.clave) {
               @switch (a.tipo) {
@@ -207,25 +207,17 @@ export class FormularioProducto {
     return precio && costo ? Math.round(((precio - costo) / precio) * 1000) / 10 : null;
   });
 
-  protected readonly categorias = rxResource({
-    stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')),
-  });
-  protected readonly marcas = rxResource({
-    stream: () => this.http.get<Marca[]>(api('/api/v1/marcas')),
-  });
-  protected readonly plantilla = rxResource({
-    stream: () => this.http.get<PlantillaCatalogo>(api('/api/v1/catalogo/plantilla')),
-  });
+  protected readonly opciones = rxResource({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
   protected readonly producto = rxResource({
     params: () => this.id(),
     stream: ({ params }) => (params ? this.http.get<ProductoDetalle>(api(`/api/v1/productos/${params}`)) : of(undefined)),
   });
 
-  protected readonly atributos = computed<DefinicionAtributo[]>(() => this.plantilla.value()?.atributos ?? []);
+  protected readonly atributos = computed<DefinicionAtributo[]>(() => this.opciones.value()?.plantilla.atributos ?? []);
 
   /** Subcategorías debajo de su categoría, con sangría. */
   protected readonly categoriasOrdenadas = computed(() => {
-    const todas = (this.categorias.value() ?? []).filter(c => c.activa);
+    const todas = (this.opciones.value()?.categorias ?? []).filter(c => c.activa);
     const raiz = todas.filter(c => !c.categoriaPadreId);
     return raiz.flatMap(r => [
       r,
@@ -325,7 +317,8 @@ export class FormularioProducto {
     if (!nombre) return;
     try {
       const c = await firstValueFrom(this.http.post<Categoria>(api('/api/v1/categorias'), { nombre }));
-      this.categorias.reload();
+      // Se agrega aquí: volver a pedir las listas recargaría el formulario y borraría lo escrito.
+      this.opciones.update(o => o && { ...o, categorias: [...o.categorias, c] });
       this.form.controls.categoriaId.setValue(c.id);
     } catch (e) {
       this.avisos.error(e);
@@ -337,7 +330,7 @@ export class FormularioProducto {
     if (!nombre) return;
     try {
       const m = await firstValueFrom(this.http.post<Marca>(api('/api/v1/marcas'), { nombre }));
-      this.marcas.reload();
+      this.opciones.update(o => o && { ...o, marcas: [...o.marcas, m] });
       this.form.controls.marcaId.setValue(m.id);
     } catch (e) {
       this.avisos.error(e);

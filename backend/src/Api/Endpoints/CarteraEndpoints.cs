@@ -37,11 +37,6 @@ internal static class CarteraEndpoints
     {
         var cartera = app.MapGroup("/api/v1/cartera").WithTags("Cartera");
 
-        cartera.MapGet("/politica", async (ObtenerPoliticaCreditoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(ct)))
-            .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Política de crédito: aprobación, intereses, recargos y recordatorios (RF-CAR-21)");
-
         cartera.MapPut("/politica", async (PoliticaRequest r, CambiarPoliticaCreditoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(new DatosPolitica(
                     r.RequiereAprobacionPrimerCredito, r.BloquearSiMora, r.HorasValidezSolicitud, r.TipoInteres,
@@ -74,7 +69,7 @@ internal static class CarteraEndpoints
                 if (error is not null) return error;
                 var result = await handler.HandleAsync(
                     new CreditosQuery(clienteId, filtroEstado, responsableId, moraMinima, moraMaxima, null, null), ct);
-                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("cartera", clock.GetUtcNow())) : result.Error!.ToProblem();
+                return Excel(result, "cartera", clock);
             })
             .RequirePermiso(Permisos.CarteraVer)
             .WithSummary("Cartera en Excel con los mismos filtros, y una hoja con el saldo por edades de mora (RF-REP-01, RF-CAR-14)")
@@ -83,7 +78,7 @@ internal static class CarteraEndpoints
         cartera.MapGet("/creditos/{id:guid}", async (Guid id, ObtenerCreditoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
             .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Crédito con su plan de cuotas, abonos y gestiones");
+            .WithSummary("Crédito con su plan de cuotas, abonos, gestiones, recargos por mora y recordatorios por WhatsApp (RF-CAR-25, 29)");
 
         cartera.MapPost("/creditos/{id:guid}/abonos", async (Guid id, AbonoRequest r, RegistrarAbonoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id,
@@ -97,16 +92,11 @@ internal static class CarteraEndpoints
             .RequirePermiso(Permisos.CarteraAbonar)
             .WithSummary("Registra una gestión de cobro: canal, resultado y promesa de pago (RF-CAR-09)");
 
-        cartera.MapGet("/creditos/{id:guid}/cargos", async (Guid id, ListarCargosHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
-            .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Recargos por mora del crédito, aplicados y condonados (RF-CAR-25)");
-
         cartera.MapPost("/creditos/{id:guid}/cargos/{cargoId:guid}/condonar", async (Guid id, Guid cargoId, CondonarRequest r,
                 CondonarCargoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, cargoId, r.Motivo, ct)))
             .RequirePermiso(Permisos.CarteraCondonar)
-            .WithSummary("Condona un recargo no pagado, con motivo; baja de la cuota y del saldo (RF-CAR-26)");
+            .WithSummary("Condona un recargo no pagado, con motivo; baja de la cuota y del saldo; responde el crédito actualizado (RF-CAR-26)");
 
         cartera.MapGet("/agenda", async (Guid? responsableId, AgendaCobroHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(responsableId, ct)))
@@ -118,19 +108,6 @@ internal static class CarteraEndpoints
             .RequirePermiso(Permisos.CarteraVer)
             .WithSummary("Comprobante del abono: texto para copiar o imprimir y enlace para enviarlo por WhatsApp desde el celular (RF-CAR-08)");
 
-        cartera.MapGet("/creditos/{id:guid}/recordatorios", async (Guid id, ListarRecordatoriosHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
-            .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Recordatorios por WhatsApp del crédito: enviados, entregados u omitidos con su motivo (RF-CAR-29)");
-
-        cartera.MapGet("/clientes/{id:guid}", async (Guid id, FichaClienteHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
-            .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Ficha del cliente: créditos, cuotas, abonos, gestiones y saldo total (RF-CAR-06)");
-
         return app;
     }
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

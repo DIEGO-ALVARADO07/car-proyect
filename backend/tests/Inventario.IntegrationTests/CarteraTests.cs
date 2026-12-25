@@ -244,7 +244,7 @@ public sealed class CarteraTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, promesa.StatusCode);
 
         // RF-CAR-06: ficha del cliente.
-        var ficha = await vendedor.GetFromJsonAsync<FichaCarteraDto>($"/api/v1/cartera/clientes/{venta.Cliente!.Id}", Ct);
+        var ficha = await vendedor.SeccionAsync<FichaCarteraDto>($"/api/v1/clientes/{venta.Cliente!.Id}/ficha", "cartera", Ct);
         Assert.Equal((60_000m, 2), (ficha!.SaldoTotal, ficha.CreditosActivos));
         var gestion = Assert.Single(ficha.Creditos.Single(c => c.Id == creditoId).Gestiones);
         Assert.Equal(("llamada", "promesa_pago", (DateOnly?)Hoy.AddDays(3), (decimal?)15_000m),
@@ -273,7 +273,7 @@ public sealed class CarteraTests(ApiFixture fixture)
         var dentro = await VenderAsync(vendedor, VentaCredito(producto, 1, null, clienteId: clienteId, cuotaInicial: 30_000m));
         Assert.NotNull(dentro.CreditoId);
 
-        var ficha = await dueno.GetFromJsonAsync<FichaCarteraDto>($"/api/v1/cartera/clientes/{clienteId}", Ct);
+        var ficha = await dueno.SeccionAsync<FichaCarteraDto>($"/api/v1/clientes/{clienteId}/ficha", "cartera", Ct);
         Assert.Equal((40_000m, (decimal?)10_000m), (ficha!.SaldoTotal, ficha.CupoDisponible));
     }
 
@@ -513,7 +513,7 @@ public sealed class CarteraTests(ApiFixture fixture)
     }
 
     private static async Task<decimal> StockAsync(HttpClient client, Guid productoId) =>
-        (await client.GetFromJsonAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/existencias", Ct))!.Total;
+        (await client.SeccionAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/ficha", "existencias", Ct))!.Total;
 
     private static async Task<SesionCajaDto> AbrirCajaAsync(HttpClient client, decimal monto)
     {

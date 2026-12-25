@@ -31,9 +31,7 @@ internal static class PlataformaEndpoints
                 var result = await handler.HandleAsync(new CrearEmpresaCommand(
                     r.NombreComercial, r.Nit, r.RazonSocial, r.EmailContacto, r.TelefonoContacto,
                     r.PlanCodigo, r.PlantillaCodigo, r.NombreSucursal, r.DuenoNombre, r.DuenoEmail, r.DuenoPassword), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/admin/empresas/{result.Value.TenantId}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/admin/empresas/{v.TenantId}");
             })
             .WithSummary("Crear empresa con su sucursal principal y su usuario Dueño");
 
@@ -48,7 +46,7 @@ internal static class PlataformaEndpoints
         sucursales.MapPost("", async (SucursalRequest r, CrearSucursalHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(new SucursalCommand(r.Nombre, r.Direccion, r.Ciudad, r.Telefono), ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/sucursales/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/sucursales/{v.Id}");
             })
             .WithSummary("Crea una sucursal (RF-PLT-06; tope de sucursales activas según el plan)");
 
@@ -83,7 +81,4 @@ internal static class PlataformaEndpoints
     }
 
     public sealed record SucursalRequest(string Nombre, string? Direccion, string? Ciudad, string? Telefono);
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

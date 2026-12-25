@@ -48,7 +48,7 @@ internal static class CalendarioEndpoints
         gastos.MapPost("/categorias", async (CategoriaRequest r, GuardarCategoriaGastoHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(null, r.Nombre, r.Activa ?? true, ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/gastos/categorias/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/gastos/categorias/{v.Id}");
             })
             .RequirePermiso(Permisos.EmpresaConfigurar)
             .WithSummary("Crea una categoría de gasto");
@@ -63,7 +63,7 @@ internal static class CalendarioEndpoints
                 var metodo = r.MetodoPago ?? MetodoPago.Efectivo;
                 var result = await handler.HandleAsync(new GastoNuevo(
                     r.CategoriaGastoId, r.Descripcion, r.Valor, metodo, r.Fecha, r.DesdeCaja ?? metodo == MetodoPago.Efectivo, r.SucursalId), ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/gastos/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/gastos/{v.Id}");
             })
             .RequirePermiso(Permisos.GastosRegistrar)
             .WithSummary("Registra un gasto; en efectivo sale por defecto de la caja abierta (RF-CAJ-05)");
@@ -73,7 +73,7 @@ internal static class CalendarioEndpoints
             {
                 var metodo = Filtros.Enum<MetodoPago>(metodoPago, "gasto.metodo_pago", out var error);
                 return error ?? Responder(await handler.HandleAsync(
-                    new GastosQuery(desde, hasta, categoriaGastoId, metodo, pagina, tamano, VerTodos(user)), ct));
+                    new GastosQuery(desde, hasta, categoriaGastoId, metodo, pagina, tamano, user.VeLoDeTodos()), ct));
             })
             .RequirePermiso(Permisos.GastosRegistrar)
             .WithSummary("Gastos con filtros y su total; el vendedor ve los suyos, el Dueño todos");
@@ -83,15 +83,15 @@ internal static class CalendarioEndpoints
             {
                 var metodo = Filtros.Enum<MetodoPago>(metodoPago, "gasto.metodo_pago", out var error);
                 if (error is not null) return error;
-                var result = await handler.HandleAsync(new GastosQuery(desde, hasta, categoriaGastoId, metodo, null, null, VerTodos(user)), ct);
-                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("gastos", clock.GetUtcNow())) : result.Error!.ToProblem();
+                var result = await handler.HandleAsync(new GastosQuery(desde, hasta, categoriaGastoId, metodo, null, null, user.VeLoDeTodos()), ct);
+                return Excel(result, "gastos", clock);
             })
             .RequirePermiso(Permisos.GastosRegistrar)
             .WithSummary("Gastos en Excel con los mismos filtros y el total; el vendedor, solo los suyos (RF-REP-01)")
             .RequireRateLimiting(Limites.Archivos);
 
         gastos.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerGastoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, VerTodos(user), ct)))
+                Responder(await handler.HandleAsync(id, user.VeLoDeTodos(), ct)))
             .RequirePermiso(Permisos.GastosRegistrar)
             .WithSummary("Detalle de un gasto");
 
@@ -137,9 +137,7 @@ internal static class CalendarioEndpoints
         obligaciones.MapPost("", async (ObligacionRequest r, CrearObligacionHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.ADatos(), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/calendario/obligaciones/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/calendario/obligaciones/{v.Id}");
             })
             .RequirePermiso(Permisos.CalendarioGestionar)
             .WithSummary("Crea una obligación única o recurrente (RF-CAL-01)");
@@ -183,10 +181,4 @@ internal static class CalendarioEndpoints
 
         return app;
     }
-
-    /// <summary>El vendedor ve sus gastos; quien supervisa cajas (Dueño) ve todos.</summary>
-    private static bool VerTodos(ClaimsPrincipal user) => user.TienePermiso(Permisos.CajaSupervisar);
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, UpperCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,7 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { Cliente, FichaCliente } from '../../core/modelos';
@@ -31,12 +31,12 @@ import { DatosCliente, DialogoCliente } from './dialogo-cliente';
   template: `
     <div class="encabezado">
       <a mat-icon-button routerLink="/clientes" aria-label="Volver a los clientes"><mat-icon>arrow_back</mat-icon></a>
-      <h1 class="titulo-pagina">{{ cliente.value()?.nombre ?? 'Cliente' }}</h1>
+      <h1 class="titulo-pagina">{{ cliente()?.nombre ?? 'Cliente' }}</h1>
     </div>
-    @if (cliente.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (cliente.error()) { <p class="negativo">{{ error(cliente.error()) }}</p> }
+    @if (ficha.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (ficha.error()) { <p class="negativo">{{ error(ficha.error()) }}</p> }
 
-    @if (cliente.value(); as c) {
+    @if (cliente(); as c) {
       <div class="columnas">
         <mat-card appearance="outlined">
           <mat-card-header>
@@ -77,7 +77,7 @@ import { DatosCliente, DialogoCliente } from './dialogo-cliente';
             } @else {
               <p>{{ c.creditoHabilitado ? 'Habilitado' : 'No habilitado' }} @if (c.creditoHabilitado) { · cupo {{ c.cupoCredito ? (c.cupoCredito | currency: 'COP' : 'symbol-narrow' : '1.0-0') : 'sin tope' }} }</p>
             }
-            @if (ficha.value(); as f) {
+            @if (ficha.value()?.cartera; as f) {
               <div class="tarjetas resumen">
                 <div><div class="etiqueta">Debe</div><div class="valor">{{ f.saldoTotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div></div>
                 <div><div class="etiqueta">Créditos activos</div><div class="valor">{{ f.creditosActivos }}</div></div>
@@ -90,7 +90,7 @@ import { DatosCliente, DialogoCliente } from './dialogo-cliente';
         </mat-card>
       </div>
 
-      @if (ficha.value(); as f) {
+      @if (ficha.value()?.cartera; as f) {
         <h2 class="subtitulo">Créditos</h2>
         @for (cr of f.creditos; track cr.id) {
           <a class="credito" [routerLink]="['/cartera', cr.id]">
@@ -135,19 +135,15 @@ export class DetalleCliente {
   protected readonly habilitado = new FormControl(false, { nonNullable: true });
   protected readonly cupo = new FormControl(0, { nonNullable: true });
 
-  protected readonly cliente = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<Cliente>(api(`/api/v1/clientes/${params}`)),
-  });
-
   protected readonly ficha = rxResource({
-    params: () => (this.sesion.tiene('cartera.ver') ? this.id() : undefined),
-    stream: ({ params }) => (params ? this.http.get<FichaCliente>(api(`/api/v1/cartera/clientes/${params}`)) : of(undefined)),
+    params: () => this.id(),
+    stream: ({ params }) => this.http.get<FichaCliente>(api(`/api/v1/clientes/${params}/ficha`)),
   });
+  protected readonly cliente = computed(() => this.ficha.value()?.cliente);
 
   constructor() {
     effect(() => {
-      const c = this.cliente.value();
+      const c = this.cliente();
       if (!c) return;
       this.habilitado.setValue(c.creditoHabilitado);
       this.cupo.setValue(c.cupoCredito);
@@ -159,7 +155,7 @@ export class DetalleCliente {
       this.dialogo.open<DialogoCliente, DatosCliente, Cliente>(DialogoCliente, { data: { cliente: c } }).afterClosed(),
     );
     if (r) {
-      this.cliente.set(r);
+      this.ficha.update(f => f && { ...f, cliente: r });
       this.avisos.ok('Cliente actualizado.');
     }
   }
@@ -167,13 +163,12 @@ export class DetalleCliente {
   protected async guardarCredito(c: Cliente): Promise<void> {
     this.guardando.set(true);
     try {
-      const r = await firstValueFrom(
+      await firstValueFrom(
         this.http.put<Cliente>(api(`/api/v1/clientes/${c.id}/credito`), {
           creditoHabilitado: this.habilitado.value,
           cupoCredito: Math.max(0, Number(this.cupo.value) || 0),
         }),
       );
-      this.cliente.set(r);
       this.ficha.reload();
       this.avisos.ok('Crédito del cliente actualizado.');
     } catch (e) {

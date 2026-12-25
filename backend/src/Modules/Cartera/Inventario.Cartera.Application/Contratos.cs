@@ -199,7 +199,14 @@ public sealed record CreditoDto(
     DateTimeOffset? AnuladoEn,
     List<CuotaDto> Cuotas,
     List<AbonoDto> Abonos,
-    List<GestionDto> Gestiones);
+    List<GestionDto> Gestiones)
+{
+    /// <summary>Recargos por mora, aplicados y condonados (RF-CAR-25). Solo en el detalle del crédito.</summary>
+    public List<CargoDto>? Cargos { get; init; }
+
+    /// <summary>Recordatorios enviados u omitidos, con el motivo (RF-CAR-29). Solo en el detalle del crédito.</summary>
+    public List<RecordatorioDto>? Recordatorios { get; init; }
+}
 
 /// <summary>RF-CAR-05: una fila de la lista de cartera.</summary>
 public sealed record CreditoResumenDto(

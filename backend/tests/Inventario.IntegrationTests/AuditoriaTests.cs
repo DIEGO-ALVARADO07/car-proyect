@@ -35,7 +35,8 @@ public sealed class AuditoriaTests(ApiFixture fixture)
         // Al modificar quedan solo los campos que cambiaron, antes y después.
         using var vendedor = await ClienteVendedorAsync(empresa);
         var usuarioVendedor = (await BitacoraAsync(dueno, "entidad=usuarios&accion=crear"))[0].EntidadId!.Value; // el más reciente
-        var descuento = await dueno.PutAsJsonAsync($"/api/v1/usuarios/{usuarioVendedor}/descuento-maximo", new { porcentaje = 10m }, Ct);
+        var descuento = await dueno.PutAsJsonAsync($"/api/v1/usuarios/{usuarioVendedor}",
+            new { nombre = "Vendedor de prueba", rol = "VENDEDOR", descuentoMaximoPct = 10m }, Ct);
         Assert.Equal(HttpStatusCode.OK, descuento.StatusCode);
         var cambio = Assert.Single(await BitacoraAsync(dueno, $"entidad=usuarios&entidadId={usuarioVendedor}&accion=modificar"));
         Assert.Equal(0m, cambio.ValoresAnteriores!.Value.GetProperty("descuentoMaximoPct").GetDecimal());

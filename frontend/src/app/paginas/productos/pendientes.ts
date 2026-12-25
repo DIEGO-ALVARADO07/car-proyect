@@ -13,10 +13,10 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { Categoria, Marca, Pagina, Producto, Proveedor, ResumenPendientes } from '../../core/modelos';
+import { OpcionesCatalogo, Pagina, Producto, ResumenPendientes } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { campoFaltante } from '../../core/textos';
 
@@ -53,21 +53,21 @@ import { campoFaltante } from '../../core/textos';
             <mat-label>Categoría</mat-label>
             <mat-select formControlName="categoriaId">
               <mat-option [value]="null">Sin cambiar</mat-option>
-              @for (c of categorias.value() ?? []; track c.id) { <mat-option [value]="c.id">{{ c.nombre }}</mat-option> }
+              @for (c of opciones.value()?.categorias; track c.id) { <mat-option [value]="c.id">{{ c.nombre }}</mat-option> }
             </mat-select>
           </mat-form-field>
           <mat-form-field>
             <mat-label>Marca</mat-label>
             <mat-select formControlName="marcaId">
               <mat-option [value]="null">Sin cambiar</mat-option>
-              @for (m of marcas.value() ?? []; track m.id) { <mat-option [value]="m.id">{{ m.nombre }}</mat-option> }
+              @for (m of opciones.value()?.marcas; track m.id) { <mat-option [value]="m.id">{{ m.nombre }}</mat-option> }
             </mat-select>
           </mat-form-field>
           <mat-form-field>
             <mat-label>Proveedor</mat-label>
             <mat-select formControlName="proveedorId">
               <mat-option [value]="null">Sin cambiar</mat-option>
-              @for (p of proveedores.value() ?? []; track p.id) { <mat-option [value]="p.id">{{ p.nombre }}</mat-option> }
+              @for (p of opciones.value()?.proveedores; track p.id) { <mat-option [value]="p.id">{{ p.nombre }}</mat-option> }
             </mat-select>
           </mat-form-field>
           <mat-form-field><mat-label>Precio de venta</mat-label><input matInput type="number" min="0" formControlName="precioVenta" /></mat-form-field>
@@ -160,14 +160,7 @@ export class Pendientes {
         params: new HttpParams().set('estado', 'pendiente').set('pagina', params + 1).set('tamano', 50),
       }),
   });
-  protected readonly categorias = rxResource({ stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')) });
-  protected readonly marcas = rxResource({ stream: () => this.http.get<Marca[]>(api('/api/v1/marcas')) });
-  protected readonly proveedores = rxResource({
-    stream: () =>
-      this.http
-        .get<Pagina<Proveedor>>(api('/api/v1/proveedores'), { params: new HttpParams().set('activo', true).set('tamano', 100) })
-        .pipe(map(p => p.items)),
-  });
+  protected readonly opciones = rxResource({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
 
   protected readonly camposResumen = computed(() =>
     Object.entries(this.resumen.value()?.porCampo ?? {})

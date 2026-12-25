@@ -17,8 +17,6 @@ public sealed record FestivoDto(DateOnly Fecha, string Nombre);
 /// <param name="Cargados">false = el Super Admin no los ha cargado: se usan los calculados por la Ley Emiliani.</param>
 public sealed record FestivosAnioDto(int Anio, bool Cargados, List<FestivoDto> Festivos);
 
-public sealed record DescuentoMaximoDto(Guid UsuarioId, string Nombre, decimal DescuentoMaximoPct);
-
 /// <param name="TasaMensualEquivalentePct">La tasa mensual que da esa tasa efectiva anual (referencia para el Dueño).</param>
 public sealed record TasaUsuraDto(
     DateOnly VigenciaDesde, DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, decimal TasaMensualEquivalentePct,
@@ -33,9 +31,6 @@ internal static class ParametrosErrores
 
     public static readonly AppError SinUsuario =
         AppError.Unauthorized("empresa.sin_usuario", "No se pudo identificar al usuario de la sesión.");
-
-    public static readonly AppError UsuarioNoEncontrado =
-        AppError.NotFound("usuario.no_encontrado", "El usuario no existe en la empresa.");
 
     public static readonly AppError UsuraSolapada =
         AppError.Conflict("usura.solapada", "Ya hay una tasa de usura cargada para parte de ese periodo.");
@@ -154,25 +149,6 @@ public sealed class GuardarFestivosHandler(IPlataformaDbContext db)
         db.Festivos.AddRange(nuevos);
         await db.SaveChangesAsync(ct);
         return Result.Success(new FestivosAnioDto(anio, true, [.. nuevos.OrderBy(f => f.Fecha).Select(f => new FestivoDto(f.Fecha, f.Nombre))]));
-    }
-}
-
-/// <summary>RF-VEN-03: el Dueño fija el porcentaje máximo de descuento de un usuario de su empresa.</summary>
-public sealed class DefinirDescuentoMaximoHandler(IPlataformaDbContext db, ITenantContext tenant, TimeProvider clock)
-{
-    public async Task<Result<DescuentoMaximoDto>> HandleAsync(Guid usuarioId, decimal porcentaje, CancellationToken ct)
-    {
-        if (tenant.TenantId is null) return Result.Failure<DescuentoMaximoDto>(ParametrosErrores.SinEmpresa);
-
-        // El filtro por empresa deja fuera a usuarios de otras empresas (y al Super Admin).
-        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId, ct);
-        if (usuario is null) return Result.Failure<DescuentoMaximoDto>(ParametrosErrores.UsuarioNoEncontrado);
-
-        try { usuario.DefinirDescuentoMaximo(porcentaje, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<DescuentoMaximoDto>(ParametrosErrores.Datos("usuario.descuento", ex)); }
-
-        await db.SaveChangesAsync(ct);
-        return Result.Success(new DescuentoMaximoDto(usuario.Id, usuario.Nombre, usuario.DescuentoMaximoPct));
     }
 }
 

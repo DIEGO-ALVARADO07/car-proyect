@@ -1,4 +1,5 @@
 using Inventario.Plataforma.Application.Abstractions;
+using Inventario.Plataforma.Application.Auth;
 using Inventario.Plataforma.Domain.Seguridad;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Domain;
@@ -21,7 +22,9 @@ public sealed record RolDto(Guid Id, string Codigo, string Nombre, string? Descr
 public sealed record CrearUsuarioCommand(
     string Nombre, string Email, string? Telefono, string Rol, List<Guid>? Sucursales, decimal? DescuentoMaximoPct);
 
-public sealed record ActualizarUsuarioCommand(string Nombre, string? Telefono, string Rol, List<Guid>? Sucursales);
+/// <param name="DescuentoMaximoPct">Null = no cambia (RF-VEN-03).</param>
+public sealed record ActualizarUsuarioCommand(
+    string Nombre, string? Telefono, string Rol, List<Guid>? Sucursales, decimal? DescuentoMaximoPct);
 
 internal static class UsuariosErrores
 {
@@ -202,7 +205,7 @@ public sealed class ReenviarInvitacionHandler(
     }
 }
 
-/// <summary>RF-PLT-05: cambia nombre, teléfono, rol y sucursales. Nadie se cambia el rol a sí mismo y siempre queda un Dueño.</summary>
+/// <summary>RF-PLT-05: cambia nombre, teléfono, rol, sucursales y descuento máximo. Nadie se cambia el rol a sí mismo y siempre queda un Dueño.</summary>
 public sealed class ActualizarUsuarioHandler(IPlataformaDbContext db, IUsuarioActual actual, TimeProvider clock)
 {
     public async Task<Result<UsuarioDto>> HandleAsync(Guid id, ActualizarUsuarioCommand command, CancellationToken ct)
@@ -227,6 +230,7 @@ public sealed class ActualizarUsuarioHandler(IPlataformaDbContext db, IUsuarioAc
             usuario.ActualizarDatos(command.Nombre, command.Telefono, ahora);
             usuario.CambiarRol(rol.Id, ahora);
             usuario.AsignarSucursales(sucursales, ahora);
+            if (command.DescuentoMaximoPct is { } descuento) usuario.DefinirDescuentoMaximo(descuento, ahora);
         }
         catch (DomainException ex)
         {
@@ -256,8 +260,7 @@ public sealed class BloquearUsuarioHandler(IPlataformaDbContext db, IUsuarioActu
             if (usuario.TieneRol(Rol.DuenoId) && !await LecturaUsuarios.HayOtroDuenoActivoAsync(db, usuario.Id, ct))
                 return Result.Failure<UsuarioDto>(UsuariosErrores.UltimoDueno);
             usuario.Bloquear(ahora);
-            var sesiones = await db.RefreshTokens.Where(t => t.UsuarioId == id && t.RevocadoEn == null).ToListAsync(ct);
-            sesiones.ForEach(t => t.Revocar(ahora));
+            await Sesiones.CerrarTodasAsync(db, id, ahora, ct);
         }
         else
         {

@@ -22,11 +22,6 @@ internal static class InventarioEndpoints
     {
         var productos = app.MapGroup("/api/v1/productos/{id:guid}").WithTags("Inventario");
 
-        productos.MapGet("/existencias", async (Guid id, ExistenciasDeProductoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
-            .RequirePermiso(Permisos.ProductosVer)
-            .WithSummary("Stock del producto en cada sucursal y el total");
-
         productos.MapGet("/kardex", async (Guid id, Guid? sucursalId, DateTimeOffset? desde, DateTimeOffset? hasta,
                 string? tipo, int? pagina, int? tamano, ClaimsPrincipal user, ConsultarKardexHandler handler, CancellationToken ct) =>
             {
@@ -43,7 +38,7 @@ internal static class InventarioEndpoints
                 }
 
                 return Responder(await handler.HandleAsync(
-                    new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, pagina, tamano, VerCostos(user)), ct));
+                    new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, pagina, tamano, user.VerCostos()), ct));
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Kardex del producto (más reciente primero); el costo solo con permiso de ver costos");
@@ -53,8 +48,8 @@ internal static class InventarioEndpoints
             {
                 var filtroTipo = Filtros.Enum<TipoMovimiento>(tipo, "inventario.tipo", out var error);
                 if (error is not null) return error;
-                var result = await handler.HandleAsync(new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, null, null, VerCostos(user)), ct);
-                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("kardex", clock.GetUtcNow())) : result.Error!.ToProblem();
+                var result = await handler.HandleAsync(new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, null, null, user.VerCostos()), ct);
+                return Excel(result, "kardex", clock);
             })
             .RequirePermiso(Permisos.ProductosVer)
             .WithSummary("Kardex del producto en Excel con los mismos filtros (RF-REP-01)")
@@ -66,7 +61,7 @@ internal static class InventarioEndpoints
                 var filtroEstado = Filtros.Enum<EstadoProducto>(estado, "producto.estado", out var error);
                 if (error is not null) return error;
                 var libro = await handler.HandleAsync(new ListarProductosQuery(buscar, categoriaId, marcaId, filtroEstado, null, null, true), ct);
-                return Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo("inventario-valorizado", clock.GetUtcNow()));
+                return Excel(libro, "inventario-valorizado", clock);
             })
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ProductosVerCostos)
@@ -76,14 +71,14 @@ internal static class InventarioEndpoints
         app.MapPost("/api/v1/inventario/ajustes", async (AjusteRequest r, ClaimsPrincipal user,
                 AjustarInventarioHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(new AjusteInventarioCommand(
-                    r.ProductoId, r.SucursalId, r.CantidadFinal, r.Diferencia, r.Motivo, VerCostos(user)), ct)))
+                    r.ProductoId, r.SucursalId, r.CantidadFinal, r.Diferencia, r.Motivo, user.VerCostos()), ct)))
             .WithTags("Inventario")
             .RequirePermiso(Permisos.InventarioAjustar)
             .WithSummary("Ajuste manual con motivo: cantidad contada o diferencia (no deja stock negativo)");
 
         app.MapGet("/api/v1/inventario/sin-movimiento", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
                 ProductosSinMovimientoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(dias, sucursalId, VerCostos(user), ct)))
+                Responder(await handler.HandleAsync(dias, sucursalId, user.VerCostos(), ct)))
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ReportesVer)
             .WithSummary("Productos con stock sin ventas en los últimos N días (90 por defecto) o nunca; valor inmovilizado con permiso de costos (RF-REP-02)");
@@ -91,10 +86,8 @@ internal static class InventarioEndpoints
         app.MapGet("/api/v1/inventario/sin-movimiento/excel", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
                 ExportarSinMovimientoHandler handler, TimeProvider clock, CancellationToken ct) =>
             {
-                var result = await handler.HandleAsync(dias, sucursalId, VerCostos(user), ct);
-                return result.IsSuccess
-                    ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("inventario-quieto", clock.GetUtcNow()))
-                    : result.Error!.ToProblem();
+                var result = await handler.HandleAsync(dias, sucursalId, user.VerCostos(), ct);
+                return Excel(result, "inventario-quieto", clock);
             })
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ReportesVer)
@@ -109,7 +102,7 @@ internal static class InventarioEndpoints
                 if (error is not null) return error;
                 var result = await handler.HandleAsync(new CrearConteoCommand(
                     r.SucursalId, r.Nombre, alcance ?? AlcanceConteo.Total, r.CategoriaId, r.Ubicacion, r.Productos, r.AsignadoA), ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/inventario/conteos/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/inventario/conteos/{v.Id}");
             })
             .RequirePermiso(Permisos.InventarioAjustar)
             .WithSummary("Crea un conteo físico (alcance total, categoria, ubicacion o seleccion) y lo asigna; toma la foto del stock (RF-INV-06)");
@@ -178,11 +171,6 @@ internal static class InventarioEndpoints
         return app;
     }
 
-    private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
-
     /// <summary>Quien aprueba conteos ve la foto del sistema y cualquier conteo.</summary>
     private static bool Supervisa(ClaimsPrincipal user) => user.TienePermiso(Permisos.InventarioAjustar);
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

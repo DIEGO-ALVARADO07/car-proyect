@@ -16,7 +16,7 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
     {
         using var client = await ClienteDuenoAsync();
 
-        var plantilla = await client.GetFromJsonAsync<PlantillaDto>("/api/v1/catalogo/plantilla", Ct);
+        var plantilla = await client.SeccionAsync<PlantillaDto>("/api/v1/catalogo/opciones", "plantilla", Ct);
 
         Assert.Equal("REPUESTOS_AUTO", plantilla!.Codigo);
         Assert.True(plantilla.UsaCompatibilidad);
@@ -113,7 +113,7 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
         using var client = await ClienteDuenoAsync(empresa);
         var producto = await CatalogoTests.CrearProductoAsync(client, new { referencia = "MARTILLO" });
 
-        var plantilla = await client.GetFromJsonAsync<PlantillaDto>("/api/v1/catalogo/plantilla", Ct);
+        var plantilla = await client.SeccionAsync<PlantillaDto>("/api/v1/catalogo/opciones", "plantilla", Ct);
         var compatibilidad = await client.PostAsJsonAsync($"/api/v1/productos/{producto.Id}/compatibilidades",
             new { marcaVehiculo = "Chevrolet" }, Ct);
         var atributo = await client.PostAsJsonAsync("/api/v1/productos",
@@ -175,8 +175,8 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
         using var vendedor = fixture.CrearCliente(tokens.AccessToken);
 
         var encontrados = await vendedor.GetFromJsonAsync<List<ProductoDto>>("/api/v1/productos/buscar?q=embrague logan", Ct);
-        var compatibilidades = await vendedor.GetFromJsonAsync<List<CompatibilidadDto>>(
-            $"/api/v1/productos/{producto.Id}/compatibilidades", Ct);
+        var compatibilidades = await vendedor.SeccionAsync<List<CompatibilidadDto>>(
+            $"/api/v1/productos/{producto.Id}/ficha", "compatibilidades", Ct);
         var agregar = await vendedor.PostAsJsonAsync($"/api/v1/productos/{producto.Id}/compatibilidades",
             new { marcaVehiculo = "Renault", lineaModelo = "Sandero" }, Ct);
 

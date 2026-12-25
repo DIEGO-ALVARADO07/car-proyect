@@ -53,7 +53,7 @@ public sealed class DevolucionesTests(ApiFixture fixture)
         // El costo de las dos dañadas se pierde: margen = 0 − (3 × 6.000 − 1 × 6.000).
         Assert.Equal(-12_000m, actual.GetProperty("margenBruto").GetDecimal());
 
-        var lista = await dueno.GetFromJsonAsync<List<DevolucionPruebaDto>>($"/api/v1/ventas/{ventaId}/devoluciones", Ct);
+        var lista = await dueno.SeccionAsync<List<DevolucionPruebaDto>>($"/api/v1/ventas/{ventaId}", "devoluciones", Ct);
         Assert.Equal(2, lista!.Count);
     }
 
@@ -132,7 +132,7 @@ public sealed class DevolucionesTests(ApiFixture fixture)
     }
 
     private static async Task<decimal> StockAsync(HttpClient client, Guid productoId) =>
-        (await client.GetFromJsonAsync<JsonElement>($"/api/v1/productos/{productoId}/existencias", Ct)).GetProperty("total").GetDecimal();
+        (await client.SeccionAsync<JsonElement>($"/api/v1/productos/{productoId}/ficha", "existencias", Ct)).GetProperty("total").GetDecimal();
 
     private static async Task AssertProblemaAsync(HttpResponseMessage response, HttpStatusCode estado, string codigo)
     {

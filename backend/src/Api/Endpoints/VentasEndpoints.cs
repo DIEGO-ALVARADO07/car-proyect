@@ -68,7 +68,7 @@ internal static class VentasEndpoints
                     [.. (r.Lineas ?? []).Select(l => new LineaVentaCommand(l.ProductoId, l.Cantidad, l.Descuento))],
                     r.DescuentoGeneral,
                     [.. (r.Pagos ?? []).Select(p => new PagoVentaCommand(p.MetodoPago, p.Valor, p.Referencia))],
-                    r.Notas, user.TienePermiso(Permisos.VentasDescuentoLibre), VerCostos(user),
+                    r.Notas, user.TienePermiso(Permisos.VentasDescuentoLibre), user.VerCostos(),
                     r.Credito is { } c ? new PlanCreditoCommand(c.NumeroCuotas, c.Frecuencia ?? FrecuenciaCuotas.Mensual, c.FechaPrimerVencimiento) : null,
                     user.TienePermiso(Permisos.CarteraAprobar)), ct);
                 if (!result.IsSuccess) return result.Error!.ToProblem();
@@ -92,7 +92,7 @@ internal static class VentasEndpoints
 
                 return Responder(await handler.HandleAsync(new VentasQuery(
                     desde, hasta, vendedorId, filtroTipo, clienteId, filtroEstado, filtroFacturacion,
-                    requiereFacturaElectronica, numero, pagina, tamano, VerTodas(user)), ct));
+                    requiereFacturaElectronica, numero, pagina, tamano, user.VeLoDeTodos()), ct));
             })
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Historial de ventas con filtros; facturacion=por_facturar es la bandeja por facturar (RF-VEN-14)");
@@ -103,15 +103,10 @@ internal static class VentasEndpoints
                 var metodo = Filtros.Enum<MetodoPago>(r.MetodoReembolso, "devolucion.metodo", out var error);
                 if (error is not null) return error;
                 var result = await handler.HandleAsync(id, new DevolucionCommand(r.Motivo, r.ReintegraStock ?? true, metodo, r.Lineas), ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/ventas/{id}/devoluciones", result.Value) : result.Error!.ToProblem();
+                return Responder(result, _ => $"/api/v1/ventas/{id}");
             })
             .RequirePermiso(Permisos.VentasAnular)
             .WithSummary("Devolución parcial o total (líneas y cantidades), con o sin reingreso al stock; reembolsa por la caja o baja el crédito (RF-VEN-13)");
-
-        ventas.MapGet("/{id:guid}/devoluciones", async (Guid id, ClaimsPrincipal user, ListarDevolucionesHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, VerTodas(user), ct)))
-            .RequirePermiso(Permisos.VentasRegistrar)
-            .WithSummary("Devoluciones de la venta (el vendedor, solo de las suyas)");
 
         ventas.MapGet("/excel", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
                 string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero,
@@ -124,27 +119,27 @@ internal static class VentasEndpoints
                 var filtroFacturacion = Filtros.Enum<EstadoFacturacion>(facturacion, "venta.facturacion", out error);
                 if (error is not null) return error;
                 var result = await handler.HandleAsync(new VentasQuery(desde, hasta, vendedorId, filtroTipo, clienteId, filtroEstado,
-                    filtroFacturacion, requiereFacturaElectronica, numero, null, null, VerTodas(user)), ct);
-                return result.IsSuccess ? Results.File(result.Value, Exportacion.TipoExcel, Exportacion.NombreArchivo("ventas", clock.GetUtcNow())) : result.Error!.ToProblem();
+                    filtroFacturacion, requiereFacturaElectronica, numero, null, null, user.VeLoDeTodos()), ct);
+                return Excel(result, "ventas", clock);
             })
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Ventas en Excel con los mismos filtros del historial; el vendedor, solo las suyas (RF-REP-01)")
             .RequireRateLimiting(Limites.Archivos);
 
         ventas.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, ObtenerVentaHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, VerTodas(user), VerCostos(user), ct)))
+                Responder(await handler.HandleAsync(id, user.VeLoDeTodos(), user.VerCostos(), ct)))
             .RequirePermiso(Permisos.VentasRegistrar)
-            .WithSummary("Detalle de la venta para facturar a mano (RF-VEN-10)");
+            .WithSummary("Detalle de la venta para facturar a mano, con sus devoluciones (RF-VEN-10, 13); el vendedor, solo las suyas");
 
         ventas.MapPost("/{id:guid}/anular", async (Guid id, AnularRequest r, ClaimsPrincipal user,
                 AnularVentaHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, r.Motivo, VerCostos(user), ct)))
+                Responder(await handler.HandleAsync(id, r.Motivo, user.VerCostos(), ct)))
             .RequirePermiso(Permisos.VentasAnular)
             .WithSummary("Anula la venta con motivo: devuelve el stock y el dinero sale de la caja (RF-VEN-12)");
 
         ventas.MapPut("/{id:guid}/facturacion", async (Guid id, FacturacionRequest r, ClaimsPrincipal user,
                 FacturarVentaHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, r.NumeroFactura, VerCostos(user), ct)))
+                Responder(await handler.HandleAsync(id, r.NumeroFactura, user.VerCostos(), ct)))
             .RequirePermiso(Permisos.VentasFacturacion)
             .WithSummary("Registra el n.º de la factura emitida a mano y marca la venta como facturada (RF-VEN-11)");
 
@@ -161,9 +156,7 @@ internal static class VentasEndpoints
         clientes.MapPost("", async (ClienteRequest r, CrearClienteHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.ADatos(), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/clientes/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/clientes/{v.Id}");
             })
             .WithSummary("Crea un cliente (documento único en la empresa)");
 
@@ -197,8 +190,8 @@ internal static class VentasEndpoints
 
         solicitudes.MapPost("/{id:guid}/aprobar", async (Guid id, ClaimsPrincipal user, AprobarSolicitudCreditoHandler handler, CancellationToken ct) =>
             {
-                var result = await handler.HandleAsync(id, VerCostos(user), ct);
-                return result.IsSuccess ? Results.Created($"/api/v1/ventas/{result.Value.Id}", result.Value) : result.Error!.ToProblem();
+                var result = await handler.HandleAsync(id, user.VerCostos(), ct);
+                return Responder(result, v => $"/api/v1/ventas/{v.Id}");
             })
             .RequirePermiso(Permisos.CarteraAprobar)
             .WithSummary("Aprueba: registra la venta a crédito y habilita al cliente (RF-CAR-16)");
@@ -215,12 +208,4 @@ internal static class VentasEndpoints
 
         return app;
     }
-
-    /// <summary>El vendedor ve sus ventas; quien supervisa cajas (Dueño) ve las de todos.</summary>
-    private static bool VerTodas(ClaimsPrincipal user) => user.TienePermiso(Permisos.CajaSupervisar);
-
-    private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

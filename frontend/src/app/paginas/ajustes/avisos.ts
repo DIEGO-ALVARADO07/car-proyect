@@ -14,7 +14,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { EnvioNotificacion, Pagina, ReglaNotificacion, UsoWhatsapp } from '../../core/modelos';
+import { ConfiguracionAvisos, EnvioNotificacion, Pagina, ReglaNotificacion } from '../../core/modelos';
 import { DESTINATARIOS, ESTADOS_ENVIO } from '../../core/textos';
 
 const PARAMETROS: Record<string, { texto: string; ayuda: string; opciones?: { valor: string; texto: string }[] }> = {
@@ -48,7 +48,7 @@ function conDefectos(r: ReglaNotificacion): ReglaNotificacion {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DecimalPipe, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule],
   template: `
-    @if (uso.value(); as u) {
+    @if (configuracion.value()?.whatsapp; as u) {
       <mat-card appearance="outlined" class="uso">
         <mat-card-content>
           <strong>WhatsApp este mes:</strong> {{ u.mensajesEnviados }} @if (u.tope !== null) { de {{ u.tope }} } mensajes
@@ -58,8 +58,8 @@ function conDefectos(r: ReglaNotificacion): ReglaNotificacion {
       </mat-card>
     }
     <p class="nota">La campanita siempre muestra los avisos activos. Push llega al celular de quien tenga la app; WhatsApp solo está en los avisos de pagos, el día sin ganancia y el resumen, porque cuesta. Cada persona puede apagar los suyos en Mi cuenta.</p>
-    @if (reglas.isLoading() && !editables().length) { <mat-progress-bar mode="indeterminate" /> }
-    @if (reglas.error()) { <p class="negativo">{{ error(reglas.error()) }}</p> }
+    @if (configuracion.isLoading() && !editables().length) { <mat-progress-bar mode="indeterminate" /> }
+    @if (configuracion.error()) { <p class="negativo">{{ error(configuracion.error()) }}</p> }
     <div class="tabla-ancha">
       <table class="tabla">
         <thead><tr><th>Aviso</th><th>A quién</th><th class="centro">Activo</th><th class="centro">Push</th><th class="centro">WhatsApp</th><th>Ajuste</th></tr></thead>
@@ -125,18 +125,17 @@ export class AvisosEmpresa {
   protected readonly ocupado = signal(false);
   protected readonly editables = signal<ReglaNotificacion[]>([]);
 
-  protected readonly reglas = rxResource({ stream: () => this.http.get<ReglaNotificacion[]>(api('/api/v1/notificaciones/reglas')) });
-  protected readonly uso = rxResource({ stream: () => this.http.get<UsoWhatsapp>(api('/api/v1/notificaciones/whatsapp/uso')) });
+  protected readonly configuracion = rxResource({ stream: () => this.http.get<ConfiguracionAvisos>(api('/api/v1/notificaciones/reglas')) });
 
   /** Las reglas que cambiaron frente a lo guardado. */
   protected readonly cambiadas = computed(() => {
-    const originales = new Map((this.reglas.value() ?? []).map(r => [r.evento, JSON.stringify(conDefectos(r))]));
+    const originales = new Map((this.configuracion.value()?.reglas ?? []).map(r => [r.evento, JSON.stringify(conDefectos(r))]));
     return this.editables().filter(r => originales.get(r.evento) !== JSON.stringify(r));
   });
 
   constructor() {
     effect(() => {
-      const r = this.reglas.value();
+      const r = this.configuracion.value()?.reglas;
       if (r) this.editables.set(r.map(conDefectos));
     });
   }
@@ -156,8 +155,8 @@ export class AvisosEmpresa {
   protected async guardar(): Promise<void> {
     this.ocupado.set(true);
     try {
-      await firstValueFrom(
-        this.http.put(
+      const reglas = await firstValueFrom(
+        this.http.put<ReglaNotificacion[]>(
           api('/api/v1/notificaciones/reglas'),
           this.cambiadas().map(r => ({
             evento: r.evento, activa: r.activa, canalInapp: r.canalInapp, canalPush: r.canalPush, canalWhatsapp: r.canalWhatsapp, parametros: r.parametros,
@@ -165,7 +164,7 @@ export class AvisosEmpresa {
         ),
       );
       this.avisos.ok('Avisos guardados.');
-      this.reglas.reload();
+      this.configuracion.update(c => c && { ...c, reglas });
     } catch (e) {
       this.avisos.error(e);
     } finally {

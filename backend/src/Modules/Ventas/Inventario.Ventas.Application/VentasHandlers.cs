@@ -598,6 +598,8 @@ internal static class LecturaVentas
                 CreditoId = db.Creditos.Where(c => c.VentaId == x.Id).Select(c => (Guid?)c.Id).FirstOrDefault(),
             })
             .FirstAsync(ct);
+        var devoluciones = await db.Devoluciones.AsNoTracking().Include(d => d.Detalles)
+            .Where(d => d.VentaId == id).OrderByDescending(d => d.Fecha).ToListAsync(ct);
 
         return new VentaDto(
             v.Id, v.Numero, v.Fecha, v.Tipo, v.Estado, v.SucursalId, nombres.Sucursal ?? "", v.VendedorId, nombres.Vendedor ?? "",
@@ -609,6 +611,7 @@ internal static class LecturaVentas
                 l.Id, l.ProductoId, l.Referencia, l.Descripcion, l.Cantidad, l.PrecioUnitario, l.Descuento, l.Subtotal,
                 verCostos ? l.CostoUnitario : null))],
             [.. v.Pagos.OrderBy(p => p.Id).Select(p => new VentaPagoDto(p.MetodoPago, p.Valor, p.Referencia))],
-            nombres.CreditoId);
+            nombres.CreditoId,
+            [.. devoluciones.Select(d => LecturaDevoluciones.Dto(d, v))]);
     }
 }

@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<CambiarEstadoProveedorHandler>();
         services.AddScoped<ObtenerProveedorHandler>();
         services.AddScoped<ListarProveedoresHandler>();
+        services.AddScoped<OpcionesProveedorHandler>();
         return services;
     }
 }

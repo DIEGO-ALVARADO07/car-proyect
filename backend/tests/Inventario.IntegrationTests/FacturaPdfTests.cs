@@ -257,7 +257,7 @@ public sealed class FacturaPdfTests(ApiFixture fixture)
         })).Id;
 
     private static async Task<decimal> StockAsync(HttpClient client, Guid productoId) =>
-        (await client.GetFromJsonAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/existencias", Ct))!.Total;
+        (await client.SeccionAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/ficha", "existencias", Ct))!.Total;
 
     private async Task<HttpClient> ClienteDuenoAsync(EmpresaPrueba? empresa = null)
     {

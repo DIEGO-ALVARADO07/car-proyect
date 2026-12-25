@@ -1,23 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { api } from '../../core/api';
-
-interface Recordatorio {
-  id: string;
-  tipo: 'preventivo' | 'dia_vencimiento' | 'mora';
-  fecha: string;
-  destino: string | null;
-  mensaje: string;
-  estado: 'programado' | 'enviado' | 'entregado' | 'leido' | 'fallido' | 'omitido';
-  motivoOmision: string | null;
-  intentos: number;
-  error: string | null;
-  enviadoEn: string | null;
-}
+import { Recordatorio } from '../../core/modelos';
 
 const TIPOS: Record<string, string> = { preventivo: 'Antes del vencimiento', dia_vencimiento: 'Día del vencimiento', mora: 'En mora' };
 const ESTADOS: Record<string, string> = {
@@ -40,7 +25,7 @@ const MOTIVOS: Record<string, string> = {
   imports: [DatePipe, MatButtonModule, MatIconModule],
   template: `
     <h2 class="subtitulo">Recordatorios por WhatsApp</h2>
-    @for (r of lista.value() ?? []; track r.id) {
+    @for (r of lista(); track r.id) {
       <div class="recordatorio" [class.omitido]="r.estado === 'omitido'" [class.fallido]="r.estado === 'fallido'">
         <div class="crece">
           <strong>{{ tipos[r.tipo] ?? r.tipo }}</strong> · {{ r.fecha | date: 'mediumDate' }} · {{ estados[r.estado] ?? r.estado }}
@@ -67,15 +52,9 @@ const MOTIVOS: Record<string, string> = {
   `,
 })
 export class RecordatoriosCredito {
-  readonly creditoId = input.required<string>();
-  private readonly http = inject(HttpClient);
+  readonly lista = input.required<Recordatorio[]>();
   protected readonly tipos = TIPOS;
   protected readonly estados = ESTADOS;
   protected readonly motivos = MOTIVOS;
   protected readonly abierto = signal<string | null>(null);
-
-  protected readonly lista = rxResource({
-    params: () => this.creditoId(),
-    stream: ({ params }) => this.http.get<Recordatorio[]>(api(`/api/v1/cartera/creditos/${params}/recordatorios`)),
-  });
 }

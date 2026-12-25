@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,27 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { api } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { CambioPrecio, Compatibilidad } from '../../core/modelos';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
-
-export interface Compatibilidad {
-  id: string;
-  marcaVehiculo: string;
-  lineaModelo: string | null;
-  anioDesde: number | null;
-  anioHasta: number | null;
-  motor: string | null;
-  nota: string | null;
-}
-
-interface CambioPrecio {
-  id: string;
-  precioAnterior: number | null;
-  precioNuevo: number | null;
-  costoAnterior: number | null;
-  costoNuevo: number | null;
-  origen: 'manual' | 'importacion' | 'recepcion';
-  fecha: string;
-}
 
 const ORIGENES: Record<string, string> = { manual: 'A mano', importacion: 'Importación', recepcion: 'Recepción de compra' };
 
@@ -95,7 +75,7 @@ export class DialogoCompatibilidad {
       <h2 class="subtitulo">Vehículos compatibles</h2>
       @if (puedeGestionar()) { <button mat-stroked-button (click)="editar(null)"><mat-icon>add</mat-icon> Agregar vehículo</button> }
     </div>
-    @for (c of lista.value() ?? []; track c.id) {
+    @for (c of lista(); track c.id) {
       <div class="fila">
         <div class="crece">
           <strong>{{ c.marcaVehiculo }} {{ c.lineaModelo }}</strong> {{ anios(c) }} @if (c.motor) { · motor {{ c.motor }} }
@@ -120,16 +100,14 @@ export class DialogoCompatibilidad {
 })
 export class Compatibilidades {
   readonly productoId = input.required<string>();
+  readonly lista = input.required<Compatibilidad[]>();
   readonly puedeGestionar = input(false);
+  /** Se agregó, corrigió o quitó un vehículo: la ficha vuelve a pedirse. */
+  readonly cambio = output<void>();
 
   private readonly http = inject(HttpClient);
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
-
-  protected readonly lista = rxResource({
-    params: () => this.productoId(),
-    stream: ({ params }) => this.http.get<Compatibilidad[]>(api(`/api/v1/productos/${params}/compatibilidades`)),
-  });
 
   protected anios(c: Compatibilidad): string {
     if (c.anioDesde && c.anioHasta) return c.anioDesde === c.anioHasta ? `${c.anioDesde}` : `${c.anioDesde}–${c.anioHasta}`;
@@ -145,7 +123,7 @@ export class Compatibilidades {
     try {
       await firstValueFrom(c ? this.http.put(api(`${ruta}/${c.id}`), r) : this.http.post(api(ruta), r));
       this.avisos.ok(c ? 'Vehículo corregido.' : 'Vehículo agregado.');
-      this.lista.reload();
+      this.cambio.emit();
     } catch (e) {
       this.avisos.error(e);
     }
@@ -162,7 +140,7 @@ export class Compatibilidades {
     if (!si) return;
     try {
       await firstValueFrom(this.http.delete(api(`/api/v1/productos/${this.productoId()}/compatibilidades/${c.id}`)));
-      this.lista.reload();
+      this.cambio.emit();
     } catch (e) {
       this.avisos.error(e);
     }
@@ -180,7 +158,7 @@ export class Compatibilidades {
       <table class="tabla">
         <thead><tr><th>Fecha</th><th>Origen</th><th class="numero">Precio</th><th class="numero">Costo</th></tr></thead>
         <tbody>
-          @for (h of historial.value() ?? []; track h.id) {
+          @for (h of historial(); track h.id) {
             <tr>
               <td>{{ h.fecha | date: 'd MMM y, h:mm a' }}</td>
               <td>{{ origenes[h.origen] ?? h.origen }}</td>
@@ -212,14 +190,8 @@ export class Compatibilidades {
   `,
 })
 export class HistorialPrecios {
-  readonly productoId = input.required<string>();
-  private readonly http = inject(HttpClient);
+  readonly historial = input.required<CambioPrecio[]>();
   protected readonly origenes = ORIGENES;
-
-  protected readonly historial = rxResource({
-    params: () => this.productoId(),
-    stream: ({ params }) => this.http.get<CambioPrecio[]>(api(`/api/v1/productos/${params}/historial-precios`)),
-  });
 
   protected valor(v: number | null): string {
     return v === null ? 'sin valor' : `$ ${v.toLocaleString('es-CO')}`;

@@ -134,3 +134,13 @@ public sealed class ListarProveedoresHandler(IProveedoresDbContext db)
         return new Pagina<ProveedorDto>(items, numero, tamano, total);
     }
 }
+
+public sealed record ProveedorOpcionDto(Guid Id, string Nombre, string? Codigo);
+
+/// <summary>Todos los proveedores activos, solo con lo que muestra una lista desplegable (sin paginar: son pocos cientos).</summary>
+public sealed class OpcionesProveedorHandler(IProveedoresDbContext db)
+{
+    public Task<List<ProveedorOpcionDto>> HandleAsync(CancellationToken ct) =>
+        db.Proveedores.AsNoTracking().Where(p => p.Activo).OrderBy(p => p.Nombre)
+            .Select(p => new ProveedorOpcionDto(p.Id, p.Nombre, p.Codigo)).ToListAsync(ct);
+}

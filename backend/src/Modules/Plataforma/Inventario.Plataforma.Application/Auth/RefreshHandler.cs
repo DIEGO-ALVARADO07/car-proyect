@@ -32,10 +32,7 @@ public sealed class RefreshHandler(
         {
             if (actual.RevocadoEn is not null)
             {
-                var activos = await db.RefreshTokens
-                    .Where(t => t.UsuarioId == actual.UsuarioId && t.RevocadoEn == null)
-                    .ToListAsync(ct);
-                activos.ForEach(t => t.Revocar(ahora));
+                await Sesiones.CerrarTodasAsync(db, actual.UsuarioId, ahora, ct);
                 await db.SaveChangesAsync(ct);
             }
             return Result.Failure<AuthTokens>(SesionInvalida);

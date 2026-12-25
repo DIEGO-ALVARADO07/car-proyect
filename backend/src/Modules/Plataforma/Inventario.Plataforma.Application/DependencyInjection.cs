@@ -35,7 +35,6 @@ public static class DependencyInjection
         services.AddScoped<ListarTasasUsuraHandler>();
         services.AddScoped<GuardarTasaUsuraHandler>();
         services.AddScoped<ConsultarAuditoriaHandler>();
-        services.AddScoped<DefinirDescuentoMaximoHandler>();
         services.AddScoped<EmisorTokensCuenta>();
         services.AddScoped<InvitacionesCuenta>();
         services.AddScoped<ListarUsuariosHandler>();

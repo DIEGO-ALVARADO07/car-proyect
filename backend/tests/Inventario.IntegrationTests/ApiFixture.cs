@@ -306,7 +306,9 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 }
 
-public sealed record Tokens(string AccessToken, DateTimeOffset AccessTokenExpiraEn, string RefreshToken, DateTimeOffset RefreshTokenExpiraEn);
+public sealed record Tokens(string AccessToken, DateTimeOffset AccessTokenExpiraEn, string RefreshToken, DateTimeOffset RefreshTokenExpiraEn, SesionPruebaDto Usuario);
+
+public sealed record SesionPruebaDto(Guid Id, string Nombre, string Email, Guid? TenantId, List<string> Roles, List<string> Permisos);
 
 public sealed record EmpresaCreadaDto(Guid TenantId, Guid SucursalId, Guid DuenoId);
 

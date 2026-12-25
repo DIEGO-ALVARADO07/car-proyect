@@ -64,50 +64,27 @@ public sealed class RecargosPorMora(ICarteraDbContext db, IUnidadDeTrabajo unida
     }
 }
 
-/// <summary>Cargos del crédito (recargos aplicados y condonados), el más reciente primero.</summary>
-public sealed class ListarCargosHandler(ICarteraDbContext db)
-{
-    public async Task<Result<List<CargoDto>>> HandleAsync(Guid creditoId, CancellationToken ct)
-    {
-        var credito = await db.Creditos.AsNoTracking().Include(c => c.Cuotas).FirstOrDefaultAsync(c => c.Id == creditoId, ct);
-        if (credito is null) return Result.Failure<List<CargoDto>>(CarteraErrores.CreditoNoEncontrado);
-        var numeros = credito.Cuotas.ToDictionary(q => q.Id, q => q.Numero);
-        var cargos = await db.Cargos.AsNoTracking().Where(k => k.CreditoId == creditoId)
-            .OrderByDescending(k => k.Fecha).ThenByDescending(k => k.CreadoEn)
-            .Select(k => new
-            {
-                Cargo = k,
-                Condono = db.Usuarios.Where(u => u.Id == k.CondonadoPor).Select(u => u.Nombre).FirstOrDefault(),
-            })
-            .ToListAsync(ct);
-        return Result.Success(cargos.Select(x => new CargoDto(
-            x.Cargo.Id, x.Cargo.CuotaId is { } cuota ? numeros.GetValueOrDefault(cuota) : null, x.Cargo.Tipo, x.Cargo.Valor, x.Cargo.Fecha,
-            x.Cargo.Automatico, x.Cargo.Estado, x.Cargo.Motivo, x.Condono, x.Cargo.CondonadoEn)).ToList());
-    }
-}
-
 /// <summary>RF-CAR-26: el Dueño condona un recargo no pagado, con motivo (queda en la auditoría).</summary>
-public sealed class CondonarCargoHandler(ICarteraDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, TimeProvider clock)
+public sealed class CondonarCargoHandler(
+    ICarteraDbContext db, IUnidadDeTrabajo unidad, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
 {
-    public async Task<Result<CargoDto>> HandleAsync(Guid creditoId, Guid cargoId, string? motivo, CancellationToken ct)
+    public async Task<Result<CreditoDto>> HandleAsync(Guid creditoId, Guid cargoId, string? motivo, CancellationToken ct)
     {
-        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<CargoDto>(CarteraErrores.SinUsuario);
+        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<CreditoDto>(CarteraErrores.SinUsuario);
+        var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
         return await unidad.EjecutarAsync(async t =>
         {
             await db.BloquearCreditoAsync(creditoId, t);
             var credito = await db.Creditos.Include(c => c.Cuotas).FirstOrDefaultAsync(c => c.Id == creditoId, t);
             var cargo = await db.Cargos.FirstOrDefaultAsync(k => k.Id == cargoId && k.CreditoId == creditoId, t);
             if (credito is null || cargo is null)
-                return Result.Failure<CargoDto>(AppError.NotFound("cargo.no_encontrado", "El cargo no existe en este crédito."));
+                return Result.Failure<CreditoDto>(AppError.NotFound("cargo.no_encontrado", "El cargo no existe en este crédito."));
 
             try { credito.CondonarCargo(cargo, usuarioId, motivo, clock.GetUtcNow()); }
-            catch (DomainException ex) { return Result.Failure<CargoDto>(AppError.Conflict("cargo.estado", ex.Message)); }
+            catch (DomainException ex) { return Result.Failure<CreditoDto>(AppError.Conflict("cargo.estado", ex.Message)); }
 
             await db.SaveChangesAsync(t);
-            var nombre = await db.Usuarios.Where(u => u.Id == usuarioId).Select(u => u.Nombre).FirstOrDefaultAsync(t);
-            var numero = credito.Cuotas.FirstOrDefault(q => q.Id == cargo.CuotaId)?.Numero;
-            return Result.Success(new CargoDto(cargo.Id, numero, cargo.Tipo, cargo.Valor, cargo.Fecha, cargo.Automatico, cargo.Estado,
-                cargo.Motivo, nombre, cargo.CondonadoEn));
+            return Result.Success((await LecturaCartera.DetalleAsync(db, creditoId, hoy, t))!);
         }, ct);
     }
 }

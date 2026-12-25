@@ -8,8 +8,6 @@ namespace Inventario.Api.Endpoints;
 
 internal static class ImportacionEndpoints
 {
-    private const string TipoExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     public sealed record AccionDuplicadosRequest(string Accion, List<int>? Filas);
 
     public static IEndpointRouteBuilder MapImportacionEndpoints(this IEndpointRouteBuilder app)
@@ -20,7 +18,7 @@ internal static class ImportacionEndpoints
         grupo.MapGet("/plantilla", async (DescargarPlantillaHandler handler, CancellationToken ct) =>
             {
                 var archivo = await handler.HandleAsync(ct);
-                return Results.File(archivo.Contenido, TipoExcel, archivo.Nombre);
+                return Results.File(archivo.Contenido, Exportacion.TipoExcel, archivo.Nombre);
             })
             .WithSummary("Plantilla .xlsx con las columnas de la plantilla de industria, instrucciones y ejemplos");
 
@@ -29,9 +27,7 @@ internal static class ImportacionEndpoints
                 await using var stream = archivo.OpenReadStream();
                 var resultado = await handler.HandleAsync(
                     new SubirImportacionCommand(stream, archivo.FileName, archivo.Length, sucursalId), ct);
-                return resultado.IsSuccess
-                    ? Results.Created($"/api/v1/importaciones/{resultado.Value.Id}", resultado.Value)
-                    : resultado.Error!.ToProblem();
+                return Responder(resultado, v => $"/api/v1/importaciones/{v.Id}");
             })
             .DisableAntiforgery() // API con token JWT: no usa cookies
             .RequireRateLimiting(Limites.Archivos)
@@ -85,7 +81,7 @@ internal static class ImportacionEndpoints
             {
                 var resultado = await handler.HandleAsync(id, ct);
                 return resultado.IsSuccess
-                    ? Results.File(resultado.Value.Contenido, TipoExcel, resultado.Value.Nombre)
+                    ? Results.File(resultado.Value.Contenido, Exportacion.TipoExcel, resultado.Value.Nombre)
                     : resultado.Error!.ToProblem();
             })
             .WithSummary("Excel con las filas con problemas y el motivo");
@@ -96,7 +92,4 @@ internal static class ImportacionEndpoints
     private static IResult Problema(string codigo, string mensaje) =>
         Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: mensaje,
             extensions: new Dictionary<string, object?> { ["code"] = codigo });
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

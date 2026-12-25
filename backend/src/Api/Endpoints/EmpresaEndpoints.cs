@@ -14,30 +14,16 @@ internal static class EmpresaEndpoints
 
     public sealed record FestivosRequest(List<FestivoDto>? Festivos);
 
-    public sealed record DescuentoMaximoRequest(decimal Porcentaje);
-
     public sealed record TasaUsuraRequest(DateOnly VigenciaHasta, decimal TasaEfectivaAnualPct, string? Fuente);
 
     public static IEndpointRouteBuilder MapEmpresaEndpoints(this IEndpointRouteBuilder app)
     {
         var empresa = app.MapGroup("/api/v1/empresa").WithTags("Empresa");
 
-        empresa.MapGet("/configuracion", async (ObtenerConfiguracionEmpresaHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(ct)))
-            .RequireAuthorization()
-            .WithSummary("Reglas del negocio (permitir vender sin stock...)");
-
         empresa.MapPut("/configuracion", async (ConfiguracionRequest r, CambiarConfiguracionEmpresaHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(new ConfiguracionEmpresaCommand(r.PermitirStockNegativo), ct)))
             .RequirePermiso(Permisos.EmpresaConfigurar)
             .WithSummary("El Dueño cambia las reglas del negocio (RF-INV-09: stock negativo)");
-
-        app.MapPut("/api/v1/usuarios/{id:guid}/descuento-maximo", async (Guid id, DescuentoMaximoRequest r,
-                DefinirDescuentoMaximoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, r.Porcentaje, ct)))
-            .WithTags("Empresa")
-            .RequirePermiso(Permisos.UsuariosGestionar)
-            .WithSummary("Porcentaje máximo de descuento que puede dar un vendedor (RF-VEN-03)");
 
         var admin = app.MapGroup("/api/v1/admin/uvt").WithTags("Super Admin").RequireSuperAdmin();
 
@@ -86,7 +72,4 @@ internal static class EmpresaEndpoints
 
         return app;
     }
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
 }

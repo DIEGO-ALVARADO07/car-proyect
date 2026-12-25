@@ -155,7 +155,7 @@ public sealed class ObtenerCreditoHandler(ICarteraDbContext db, ITenantContext t
     public async Task<Result<CreditoDto>> HandleAsync(Guid id, CancellationToken ct)
     {
         var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
-        var credito = (await LecturaCartera.CreditosAsync(db, c => c.Id == id, hoy, ct)).FirstOrDefault();
+        var credito = await LecturaCartera.DetalleAsync(db, id, hoy, ct);
         return credito is null ? Result.Failure<CreditoDto>(CarteraErrores.CreditoNoEncontrado) : Result.Success(credito);
     }
 }
@@ -235,7 +235,7 @@ public sealed class RegistrarAbonoHandler(
                     abono.Id, $"Abono {abono.Numero} al crédito de la venta {venta}")], ct2);
             if (!registro.IsSuccess) return Result.Failure<CreditoDto>(registro.Error!);
 
-            return Result.Success((await LecturaCartera.CreditosAsync(db, c => c.Id == creditoId, hoy, ct2)).Single());
+            return Result.Success((await LecturaCartera.DetalleAsync(db, creditoId, hoy, ct2))!);
         }, ct);
     }
 }
@@ -326,6 +326,27 @@ internal static class LecturaCartera
 
     public static GestionDto Gestion(GestionCobro g, string? usuario) => new(
         g.Id, g.Fecha, g.Canal, g.Resultado, g.FechaPromesaPago, g.ValorPromesa, g.Nota, g.Automatica, g.UsuarioId, usuario);
+
+    /// <summary>Un crédito con todo lo que muestra su pantalla: además, los recargos y los recordatorios.</summary>
+    public static async Task<CreditoDto?> DetalleAsync(ICarteraDbContext db, Guid id, DateOnly hoy, CancellationToken ct)
+    {
+        if ((await CreditosAsync(db, c => c.Id == id, hoy, ct)).FirstOrDefault() is not { } credito) return null;
+        return credito with
+        {
+            Cargos = await db.Cargos.AsNoTracking().Where(k => k.CreditoId == id)
+                .OrderByDescending(k => k.Fecha).ThenByDescending(k => k.CreadoEn)
+                .Select(k => new CargoDto(k.Id,
+                    db.Creditos.Where(c => c.Id == id).SelectMany(c => c.Cuotas).Where(q => q.Id == k.CuotaId).Select(q => (int?)q.Numero).FirstOrDefault(),
+                    k.Tipo, k.Valor, k.Fecha, k.Automatico, k.Estado, k.Motivo,
+                    db.Usuarios.Where(u => u.Id == k.CondonadoPor).Select(u => u.Nombre).FirstOrDefault(), k.CondonadoEn))
+                .ToListAsync(ct),
+            Recordatorios = await db.Recordatorios.AsNoTracking().Where(r => r.CreditoId == id)
+                .OrderByDescending(r => r.Fecha).ThenByDescending(r => r.CreadoEn)
+                .Select(r => new RecordatorioDto(r.Id, r.Tipo, r.Fecha, r.Destino, r.Mensaje, r.Estado, r.MotivoOmision, r.Intentos, r.Error,
+                    r.ProveedorMensajeId, r.CostoUsd, r.EnviadoEn, r.GestionCobroId))
+                .ToListAsync(ct),
+        };
+    }
 
     /// <summary>Créditos completos (con cuotas, abonos y gestiones) que cumplen el filtro.</summary>
     public static async Task<List<CreditoDto>> CreditosAsync(

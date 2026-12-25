@@ -39,7 +39,7 @@ public sealed class ProveedoresDeProductosTests(ApiFixture fixture)
         var producto = await CatalogoTests.CrearProductoAsync(client, new { referencia = "B-1", marcaId = bosch.Id });
 
         await AsignarAsync(client, producto.Id, proveedor, new { });
-        var marcas = await client.GetFromJsonAsync<List<MarcaDto>>($"/api/v1/proveedores/{proveedor}/marcas", Ct);
+        var marcas = await client.SeccionAsync<List<MarcaDto>>($"/api/v1/proveedores/{proveedor}/ficha", "marcas", Ct);
 
         Assert.Equal([bosch.Id], marcas!.Select(m => m.Id));
     }
@@ -104,7 +104,7 @@ public sealed class ProveedoresDeProductosTests(ApiFixture fixture)
         foreach (var id in new[] { pBosch.Id, pBrembo.Id, sinMarca.Id })
             await AsignarAsync(client, id, proveedor, new { costo = 50000m });
 
-        var grupos = (await client.GetFromJsonAsync<List<GrupoMarcaDto>>($"/api/v1/proveedores/{proveedor}/productos", Ct))!;
+        var grupos = (await client.SeccionAsync<List<GrupoMarcaDto>>($"/api/v1/proveedores/{proveedor}/ficha", "productos", Ct))!;
 
         Assert.Equal(["Bosch", "Brembo", "NGK", null], grupos.Select(g => g.MarcaNombre));
         Assert.Equal([pBosch.Id], grupos[0].Productos.Select(p => p.Id));
@@ -146,7 +146,7 @@ public sealed class ProveedoresDeProductosTests(ApiFixture fixture)
         var tokens = await fixture.LoginAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword, Ct);
         using var vendedor = fixture.CrearCliente(tokens.AccessToken);
 
-        var lista = await vendedor.GetFromJsonAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{producto.Id}/proveedores", Ct);
+        var lista = await vendedor.SeccionAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{producto.Id}/ficha", "proveedores", Ct);
         var cambiar = await vendedor.PutAsJsonAsync($"/api/v1/productos/{producto.Id}/proveedores/{proveedor}", new { costo = 1m }, Ct);
 
         Assert.Null(Assert.Single(lista!).Costo);

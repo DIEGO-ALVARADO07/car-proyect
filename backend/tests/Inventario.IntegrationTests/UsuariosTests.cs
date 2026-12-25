@@ -19,7 +19,7 @@ public sealed partial class UsuariosTests(ApiFixture fixture)
         var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
         using var dueno = await ClienteAsync(empresa.DuenoEmail, empresa.DuenoPassword);
 
-        var roles = await dueno.GetFromJsonAsync<List<RolPruebaDto>>("/api/v1/roles", Ct);
+        var roles = await dueno.SeccionAsync<List<RolPruebaDto>>("/api/v1/usuarios/gestion", "roles", Ct);
         Assert.Contains(roles!, r => r.Codigo == "VENDEDOR" && r.Permisos.Contains("ventas.registrar") && !r.Permisos.Contains("productos.ver_costos"));
 
         var email = Correo("vendedor");

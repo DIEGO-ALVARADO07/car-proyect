@@ -1,7 +1,5 @@
-using System.Security.Claims;
 using Inventario.Api.Seguridad;
 using Inventario.Plataforma.Application.Auth;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Inventario.Api.Endpoints;
 
@@ -17,8 +15,6 @@ internal static class AuthEndpoints
     public sealed record ActivarRequest(string? Token, string? Password);
     public sealed record RecuperarRequest(string? Email);
     public sealed record CambiarPasswordRequest(string? PasswordActual, string? PasswordNueva);
-    public sealed record UsuarioActualResponse(
-        Guid Id, string Nombre, string Email, Guid? TenantId, IEnumerable<string> Roles, IEnumerable<string> Permisos);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -28,7 +24,7 @@ internal static class AuthEndpoints
             {
                 var result = await handler.HandleAsync(
                     new LoginCommand(request.Email, request.Password, Ip(http), UserAgent(http)), ct);
-                return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+                return Responder(result);
             })
             .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimitPolicy)
@@ -38,7 +34,7 @@ internal static class AuthEndpoints
             {
                 var result = await handler.HandleAsync(
                     new RefreshCommand(request.RefreshToken, Ip(http), UserAgent(http)), ct);
-                return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+                return Responder(result);
             })
             .AllowAnonymous()
             .RequireRateLimiting(RenovacionRateLimitPolicy)
@@ -55,7 +51,7 @@ internal static class AuthEndpoints
         group.MapPost("/activar", async (ActivarRequest r, HttpContext http, ActivarCuentaHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.Token, r.Password, Ip(http), UserAgent(http), ct);
-                return result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+                return Responder(result);
             })
             .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimitPolicy)
@@ -73,7 +69,7 @@ internal static class AuthEndpoints
         group.MapPost("/restablecer", async (ActivarRequest r, RestablecerPasswordHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.Token, r.Password, ct);
-                return result.IsSuccess ? Results.NoContent() : result.Error!.ToProblem();
+                return SinContenido(result);
             })
             .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimitPolicy)
@@ -82,21 +78,11 @@ internal static class AuthEndpoints
         group.MapPost("/cambiar-password", async (CambiarPasswordRequest r, CambiarPasswordHandler handler, CancellationToken ct) =>
             {
                 var result = await handler.HandleAsync(r.PasswordActual, r.PasswordNueva, ct);
-                return result.IsSuccess ? Results.NoContent() : result.Error!.ToProblem();
+                return SinContenido(result);
             })
             .RequireAuthorization()
             .RequireRateLimiting(LoginRateLimitPolicy)
             .WithSummary("Cambiar mi contraseña con la actual; cierra mis sesiones");
-
-        group.MapGet("/yo", (ClaimsPrincipal user) => Results.Ok(new UsuarioActualResponse(
-                Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!),
-                user.FindFirstValue(JwtRegisteredClaimNames.Name) ?? string.Empty,
-                user.FindFirstValue(JwtRegisteredClaimNames.Email) ?? string.Empty,
-                Guid.TryParse(user.FindFirstValue(HttpTenantContext.TenantClaim), out var t) ? t : null,
-                user.FindAll("role").Select(c => c.Value),
-                user.FindAll(JwtTokenService.PermisoClaim).Select(c => c.Value))))
-            .RequireAuthorization()
-            .WithSummary("Datos del usuario de la sesión actual");
 
         return app;
     }

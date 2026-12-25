@@ -41,7 +41,7 @@ import { DatosDevolucion, DatosTexto, DialogoDevolucion, DialogoTexto, Resultado
         }
         @if (v.estado === 'registrada' && sesion.tiene('ventas.anular')) {
           <button mat-stroked-button (click)="devolver(v)" [disabled]="!quedaPorDevolver()"><mat-icon>undo</mat-icon> Devolución</button>
-          <button mat-stroked-button class="peligro" (click)="anular(v)" [disabled]="(devoluciones.value() ?? []).length > 0"><mat-icon>block</mat-icon> Anular</button>
+          <button mat-stroked-button class="peligro" (click)="anular(v)" [disabled]="v.devoluciones.length > 0"><mat-icon>block</mat-icon> Anular</button>
         }
       </div>
 
@@ -103,9 +103,9 @@ import { DatosDevolucion, DatosTexto, DialogoDevolucion, DialogoTexto, Resultado
         </mat-card-content>
       </mat-card>
 
-      @if ((devoluciones.value() ?? []).length > 0) {
+      @if (v.devoluciones.length > 0) {
         <h2 class="subtitulo">Devoluciones</h2>
-        @for (d of devoluciones.value(); track d.id) {
+        @for (d of v.devoluciones; track d.id) {
           <mat-card appearance="outlined" class="devolucion">
             <mat-card-content>
               <strong>{{ d.numero }}</strong> · {{ d.fecha | date: 'medium' }} · {{ d.total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
@@ -160,14 +160,9 @@ export class DetalleVenta {
     stream: ({ params }) => this.http.get<Venta>(api(`/api/v1/ventas/${params}`)),
   });
 
-  protected readonly devoluciones = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<Devolucion[]>(api(`/api/v1/ventas/${params}/devoluciones`)),
-  });
-
   private readonly devuelto = computed(() => {
     const r: Record<string, number> = {};
-    for (const d of this.devoluciones.value() ?? []) for (const l of d.lineas) r[l.lineaId] = (r[l.lineaId] ?? 0) + l.cantidad;
+    for (const d of this.venta.value()?.devoluciones ?? []) for (const l of d.lineas) r[l.lineaId] = (r[l.lineaId] ?? 0) + l.cantidad;
     return r;
   });
 
@@ -226,7 +221,7 @@ export class DetalleVenta {
     try {
       const d = await firstValueFrom(this.http.post<Devolucion>(api(`/api/v1/ventas/${v.id}/devoluciones`), r));
       this.avisos.ok(`Devolución ${d.numero} registrada.`);
-      this.devoluciones.reload();
+      this.venta.reload();
     } catch (e) {
       this.avisos.error(e);
     }

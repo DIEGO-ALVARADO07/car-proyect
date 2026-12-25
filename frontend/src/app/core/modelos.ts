@@ -5,6 +5,7 @@ export interface Tokens {
   accessTokenExpiraEn: string;
   refreshToken: string;
   refreshTokenExpiraEn: string;
+  usuario: UsuarioActual;
 }
 
 export interface UsuarioActual {
@@ -171,6 +172,7 @@ export interface Venta {
   lineas: VentaLinea[];
   pagos: { metodoPago: MetodoPago; valor: number; referencia: string | null }[];
   creditoId: string | null;
+  devoluciones: Devolucion[];
 }
 
 export interface VentaResumen {
@@ -341,6 +343,22 @@ export interface Credito {
   cuotas: Cuota[];
   abonos: Abono[];
   gestiones: Gestion[];
+  /** Solo en el detalle del crédito. */
+  cargos: Cargo[] | null;
+  recordatorios: Recordatorio[] | null;
+}
+
+export interface Recordatorio {
+  id: string;
+  tipo: 'preventivo' | 'dia_vencimiento' | 'mora';
+  fecha: string;
+  destino: string | null;
+  mensaje: string;
+  estado: 'programado' | 'enviado' | 'entregado' | 'leido' | 'fallido' | 'omitido';
+  motivoOmision: string | null;
+  intentos: number;
+  error: string | null;
+  enviadoEn: string | null;
 }
 
 export interface Cargo {
@@ -356,7 +374,13 @@ export interface Cargo {
   condonadoEn: string | null;
 }
 
+/** `cartera` es null sin permiso para ver la cartera. */
 export interface FichaCliente {
+  cliente: Cliente;
+  cartera: CarteraCliente | null;
+}
+
+export interface CarteraCliente {
   cliente: ClienteCartera;
   saldoTotal: number;
   creditosActivos: number;
@@ -453,6 +477,62 @@ export interface PlantillaCatalogo {
   atributos: DefinicionAtributo[];
 }
 
+/** Listas de los formularios de productos. `proveedores` es null sin permiso para gestionarlos. */
+export interface OpcionesCatalogo {
+  categorias: Categoria[];
+  marcas: Marca[];
+  plantilla: PlantillaCatalogo;
+  proveedores: ProveedorOpcion[] | null;
+}
+
+/** Un proveedor activo en una lista desplegable. */
+export interface ProveedorOpcion {
+  id: string;
+  nombre: string;
+  codigo: string | null;
+}
+
+export interface ProveedorDelProducto {
+  proveedorId: string;
+  proveedorCodigo: string | null;
+  proveedorNombre: string;
+  proveedorActivo: boolean;
+  referenciaProveedor: string | null;
+  costo: number | null;
+  esPrincipal: boolean;
+  tiempoEntregaDias: number | null;
+}
+
+export interface Compatibilidad {
+  id: string;
+  marcaVehiculo: string;
+  lineaModelo: string | null;
+  anioDesde: number | null;
+  anioHasta: number | null;
+  motor: string | null;
+  nota: string | null;
+}
+
+export interface CambioPrecio {
+  id: string;
+  precioAnterior: number | null;
+  precioNuevo: number | null;
+  costoAnterior: number | null;
+  costoNuevo: number | null;
+  origen: 'manual' | 'importacion' | 'recepcion';
+  fecha: string;
+}
+
+/** Todo lo que muestra la pantalla del producto. `historialPrecios` es null sin permiso para ver costos. */
+export interface FichaProducto {
+  producto: ProductoDetalle;
+  existencias: Existencias;
+  proveedores: ProveedorDelProducto[];
+  compatibilidades: Compatibilidad[];
+  plantilla: PlantillaCatalogo;
+  historialPrecios: CambioPrecio[] | null;
+}
+
 export interface Existencias {
   productoId: string;
   referencia: string;
@@ -542,6 +622,19 @@ export interface Proveedor {
   diasCredito: number;
   notas: string | null;
   activo: boolean;
+}
+
+export interface FichaProveedor {
+  proveedor: Proveedor;
+  marcas: Marca[];
+  marcasDisponibles: Marca[];
+  productos: GrupoMarca[];
+}
+
+export interface GrupoMarca {
+  marcaId: string | null;
+  marcaNombre: string | null;
+  productos: { id: string; referencia: string; nombre: string | null; estado: string; precioVenta: number | null; referenciaProveedor: string | null; costo: number | null; esPrincipal: boolean }[];
 }
 
 export interface Faltante {
@@ -702,6 +795,19 @@ export interface Sucursal {
   activa: boolean;
   direccion: string | null;
   telefono: string | null;
+}
+
+export interface GestionUsuarios {
+  usuarios: Usuario[];
+  roles: Rol[];
+  sucursales: Sucursal[];
+}
+
+/** Cada sección es null si el usuario no la puede cambiar. */
+export interface AjustesEmpresa {
+  configuracion: { permitirStockNegativo: boolean } | null;
+  sucursales: Sucursal[] | null;
+  politica: PoliticaCredito | null;
 }
 
 export interface PoliticaCredito {
@@ -903,6 +1009,11 @@ export interface UsoWhatsapp {
   mensajesEnviados: number;
   tope: number | null;
   costoUsd: number;
+}
+
+export interface ConfiguracionAvisos {
+  reglas: ReglaNotificacion[];
+  whatsapp: UsoWhatsapp;
 }
 
 export interface RegistroAuditoria {

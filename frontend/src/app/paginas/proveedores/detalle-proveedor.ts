@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,14 +13,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { Marca, Proveedor } from '../../core/modelos';
+import { FichaProveedor, Marca, Proveedor } from '../../core/modelos';
 import { DialogoProveedor } from './proveedores';
-
-interface GrupoMarca {
-  marcaId: string | null;
-  marcaNombre: string | null;
-  productos: { id: string; referencia: string; nombre: string | null; estado: string; precioVenta: number | null; referenciaProveedor: string | null; costo: number | null; esPrincipal: boolean }[];
-}
 
 /** RF-PRV-01 a 03: ficha del proveedor, las marcas que maneja y los productos que surte. */
 @Component({
@@ -30,12 +24,12 @@ interface GrupoMarca {
   template: `
     <div class="encabezado">
       <a mat-icon-button routerLink="/proveedores" aria-label="Volver a los proveedores"><mat-icon>arrow_back</mat-icon></a>
-      <h1 class="titulo-pagina">{{ proveedor.value()?.nombre }} @if (proveedor.value()?.codigo) { <small>({{ proveedor.value()?.codigo }})</small> }</h1>
+      <h1 class="titulo-pagina">{{ proveedor()?.nombre }} @if (proveedor()?.codigo) { <small>({{ proveedor()?.codigo }})</small> }</h1>
     </div>
-    @if (proveedor.isLoading() && !proveedor.value()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (proveedor.error()) { <p class="negativo">{{ error(proveedor.error()) }}</p> }
+    @if (ficha.isLoading() && !proveedor()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (ficha.error()) { <p class="negativo">{{ error(ficha.error()) }}</p> }
 
-    @if (proveedor.value(); as p) {
+    @if (proveedor(); as p) {
       <div class="columnas">
         <mat-card appearance="outlined">
           <mat-card-content>
@@ -60,7 +54,7 @@ interface GrupoMarca {
             <mat-form-field class="ancho">
               <mat-label>Marcas</mat-label>
               <mat-select multiple [value]="elegidas()" (selectionChange)="elegidas.set($event.value)">
-                @for (m of todas.value() ?? []; track m.id) { <mat-option [value]="m.id">{{ m.nombre }}</mat-option> }
+                @for (m of ficha.value()?.marcasDisponibles; track m.id) { <mat-option [value]="m.id">{{ m.nombre }}</mat-option> }
               </mat-select>
             </mat-form-field>
             <button mat-stroked-button (click)="guardarMarcas(p)" [disabled]="!cambiaron() || ocupado()">Guardar marcas</button>
@@ -69,7 +63,7 @@ interface GrupoMarca {
       </div>
 
       <h2 class="subtitulo">Productos que surte</h2>
-      @for (g of productos.value() ?? []; track g.marcaId ?? 'sin') {
+      @for (g of ficha.value()?.productos; track g.marcaId ?? 'sin') {
         <h3 class="marca">{{ g.marcaNombre ?? 'Sin marca' }} <small>({{ g.productos.length }})</small></h3>
         <div class="tabla-ancha">
           <table class="tabla">
@@ -122,23 +116,16 @@ export class DetalleProveedor {
   protected readonly elegidas = signal<string[]>([]);
   private readonly guardadas = signal<string[]>([]);
 
-  protected readonly proveedor = rxResource({
+  protected readonly ficha = rxResource({
     params: () => this.id(),
-    stream: ({ params }) => this.http.get<Proveedor>(api(`/api/v1/proveedores/${params}`)),
+    stream: ({ params }) => this.http.get<FichaProveedor>(api(`/api/v1/proveedores/${params}/ficha`)),
   });
-  protected readonly todas = rxResource({ stream: () => this.http.get<Marca[]>(api('/api/v1/marcas')) });
-  private readonly suyas = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<Marca[]>(api(`/api/v1/proveedores/${params}/marcas`)),
-  });
-  protected readonly productos = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<GrupoMarca[]>(api(`/api/v1/proveedores/${params}/productos`)),
-  });
+  protected readonly proveedor = computed(() => this.ficha.value()?.proveedor);
+  private readonly suyas = computed(() => this.ficha.value()?.marcas);
 
   constructor() {
     effect(() => {
-      const ids = (this.suyas.value() ?? []).map(m => m.id);
+      const ids = (this.suyas() ?? []).map(m => m.id);
       this.elegidas.set(ids);
       this.guardadas.set(ids);
     });
@@ -151,9 +138,9 @@ export class DetalleProveedor {
   protected async guardarMarcas(p: Proveedor): Promise<void> {
     this.ocupado.set(true);
     try {
-      await firstValueFrom(this.http.put(api(`/api/v1/proveedores/${p.id}/marcas`), { marcaIds: this.elegidas() }));
+      const marcas = await firstValueFrom(this.http.put<Marca[]>(api(`/api/v1/proveedores/${p.id}/marcas`), { marcaIds: this.elegidas() }));
+      this.ficha.update(f => f && { ...f, marcas });
       this.avisos.ok('Marcas guardadas.');
-      this.suyas.reload();
     } catch (e) {
       this.avisos.error(e);
     } finally {
@@ -162,10 +149,10 @@ export class DetalleProveedor {
   }
 
   protected async editar(p: Proveedor): Promise<void> {
-    const r = await firstValueFrom(this.dialogo.open(DialogoProveedor, { data: p }).afterClosed());
+    const r = await firstValueFrom(this.dialogo.open<DialogoProveedor, Proveedor, Proveedor>(DialogoProveedor, { data: p }).afterClosed());
     if (r) {
       this.avisos.ok('Proveedor actualizado.');
-      this.proveedor.reload();
+      this.ficha.update(f => f && { ...f, proveedor: r });
     }
   }
 }

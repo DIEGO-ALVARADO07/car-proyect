@@ -10,7 +10,12 @@ public sealed record AuthTokens(
     string AccessToken,
     DateTimeOffset AccessTokenExpiraEn,
     string RefreshToken,
-    DateTimeOffset RefreshTokenExpiraEn);
+    DateTimeOffset RefreshTokenExpiraEn,
+    UsuarioSesionDto Usuario);
+
+/// <summary>Quién inició sesión y qué puede hacer: la web arma el menú con esto, sin otra petición.</summary>
+public sealed record UsuarioSesionDto(
+    Guid Id, string Nombre, string Email, Guid? TenantId, List<string> Roles, List<string> Permisos);
 
 /// <summary>
 /// Arma la sesión de un usuario ya validado: token de acceso con roles/permisos y token de renovación.
@@ -62,6 +67,7 @@ public sealed class SesionService(IPlataformaDbContext db, ITokenService tokens,
             usuario.Id, tokens.HashRefreshToken(refreshPlano), ahora, tokens.RefreshTokenLifetime, ip, userAgent);
         db.RefreshTokens.Add(refresh);
 
-        return (new AuthTokens(access.Token, access.ExpiraEn, refreshPlano, refresh.ExpiraEn), refresh);
+        return (new AuthTokens(access.Token, access.ExpiraEn, refreshPlano, refresh.ExpiraEn,
+            new UsuarioSesionDto(usuario.Id, usuario.Nombre, usuario.Email, usuario.TenantId, codigosRol, permisos)), refresh);
     }
 }

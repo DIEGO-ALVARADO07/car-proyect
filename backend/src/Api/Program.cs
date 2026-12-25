@@ -225,6 +225,7 @@ app.MapHealthChecks("/salud");
 app.MapAuthEndpoints();
 app.MapPlataformaEndpoints();
 app.MapUsuariosEndpoints();
+app.MapPantallasEndpoints();
 app.MapProveedoresEndpoints();
 app.MapCatalogoEndpoints();
 app.MapInventarioEndpoints();

@@ -16,7 +16,7 @@ import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
-import { Invitacion, Rol, Sucursal, Usuario } from '../../core/modelos';
+import { GestionUsuarios, Invitacion, Rol, Sucursal, Usuario } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
 
@@ -99,24 +99,18 @@ export class DialogoUsuario {
     this.guardando.set(true);
     this.error.set(null);
     const v = this.form.getRawValue();
-    const base = { nombre: v.nombre.trim(), telefono: v.telefono.trim() || null, rol: v.rol, sucursales: v.sucursales };
+    const base = {
+      nombre: v.nombre.trim(),
+      telefono: v.telefono.trim() || null,
+      rol: v.rol,
+      sucursales: v.sucursales,
+      descuentoMaximoPct: v.rol === 'VENDEDOR' ? Number(v.descuentoMaximoPct) : null,
+    };
     try {
       if (this.u) {
-        let r = await firstValueFrom(this.http.put<Usuario>(api(`/api/v1/usuarios/${this.u.id}`), base));
-        if (v.rol === 'VENDEDOR' && Number(v.descuentoMaximoPct) !== this.u.descuentoMaximoPct) {
-          await firstValueFrom(this.http.put(api(`/api/v1/usuarios/${this.u.id}/descuento-maximo`), { porcentaje: Number(v.descuentoMaximoPct) }));
-          r = { ...r, descuentoMaximoPct: Number(v.descuentoMaximoPct) };
-        }
-        this.ref.close(r);
+        this.ref.close(await firstValueFrom(this.http.put<Usuario>(api(`/api/v1/usuarios/${this.u.id}`), base)));
       } else {
-        const r = await firstValueFrom(
-          this.http.post<Invitacion>(api('/api/v1/usuarios'), {
-            ...base,
-            email: v.email.trim(),
-            descuentoMaximoPct: v.rol === 'VENDEDOR' ? Number(v.descuentoMaximoPct) : null,
-          }),
-        );
-        this.ref.close(r);
+        this.ref.close(await firstValueFrom(this.http.post<Invitacion>(api('/api/v1/usuarios'), { ...base, email: v.email.trim() })));
       }
     } catch (e) {
       this.error.set(mensajeError(e));
@@ -164,12 +158,12 @@ const ESTADOS: Record<string, string> = { invitado: 'Invitado (sin activar)', ac
   template: `
     <div class="encabezado">
       <h1 class="titulo-pagina">Usuarios</h1>
-      <button mat-flat-button (click)="editar(null)" [disabled]="!roles.value()"><mat-icon>person_add</mat-icon> Invitar usuario</button>
+      <button mat-flat-button (click)="editar(null)" [disabled]="!gestion.value()"><mat-icon>person_add</mat-icon> Invitar usuario</button>
     </div>
-    @if (usuarios.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (usuarios.error()) { <p class="negativo">{{ error(usuarios.error()) }}</p> }
+    @if (gestion.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (gestion.error()) { <p class="negativo">{{ error(gestion.error()) }}</p> }
     <div class="tabla-ancha">
-      <table mat-table [dataSource]="usuarios.value() ?? []">
+      <table mat-table [dataSource]="gestion.value()?.usuarios ?? []">
         <ng-container matColumnDef="nombre">
           <th mat-header-cell *matHeaderCellDef>Usuario</th>
           <td mat-cell *matCellDef="let u"><strong>{{ u.nombre }}</strong> @if (u.id === miId) { <small>(usted)</small> }<br /><small>{{ u.email }}</small></td>
@@ -227,25 +221,23 @@ export class Usuarios {
   protected readonly estados = ESTADOS;
   protected readonly columnas = ['nombre', 'rol', 'sucursales', 'estado', 'acciones'];
 
-  protected readonly usuarios = rxResource({ stream: () => this.http.get<Usuario[]>(api('/api/v1/usuarios')) });
-  protected readonly roles = rxResource({ stream: () => this.http.get<Rol[]>(api('/api/v1/roles')) });
-  protected readonly sucursales = rxResource({ stream: () => this.http.get<Sucursal[]>(api('/api/v1/sucursales')) });
+  protected readonly gestion = rxResource({ stream: () => this.http.get<GestionUsuarios>(api('/api/v1/usuarios/gestion')) });
 
   protected nombresSucursales(u: Usuario): string {
     if (u.sucursales.length === 0) return 'Todas';
-    return (this.sucursales.value() ?? []).filter(s => u.sucursales.includes(s.id)).map(s => s.nombre).join(', ');
+    return (this.gestion.value()?.sucursales ?? []).filter(s => u.sucursales.includes(s.id)).map(s => s.nombre).join(', ');
   }
 
   protected async editar(u: Usuario | null): Promise<void> {
     const r = await firstValueFrom(
       this.dialogo
         .open<DialogoUsuario, DatosUsuario, Invitacion | Usuario>(DialogoUsuario, {
-          data: { usuario: u, roles: this.roles.value() ?? [], sucursales: (this.sucursales.value() ?? []).filter(s => s.activa) },
+          data: { usuario: u, roles: this.gestion.value()?.roles ?? [], sucursales: (this.gestion.value()?.sucursales ?? []).filter(s => s.activa) },
         })
         .afterClosed(),
     );
     if (!r) return;
-    this.usuarios.reload();
+    this.gestion.reload();
     if ('correoEnviado' in r) this.mostrarInvitacion(r);
     else this.avisos.ok('Usuario actualizado.');
   }
@@ -283,7 +275,7 @@ export class Usuarios {
     try {
       await firstValueFrom(this.http.post(api(`/api/v1/usuarios/${u.id}/${accion}`), {}));
       this.avisos.ok(mensaje);
-      this.usuarios.reload();
+      this.gestion.reload();
     } catch (e) {
       this.avisos.error(e);
     }

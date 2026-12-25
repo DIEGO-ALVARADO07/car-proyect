@@ -33,8 +33,7 @@ export class Sesion {
     return this.permisos().has(permiso);
   }
 
-  /** Al abrir la aplicación: si hay sesión guardada, la retoma sin pedir la contraseña. */
-  /** Retoma la sesión guardada. Si el servidor no responde (arrancando, sin red), reintenta un par de veces. */
+  /** Al abrir la aplicación retoma la sesión guardada. Si el servidor no responde (arrancando, sin red), reintenta. */
   async iniciar(): Promise<void> {
     for (let intento = 0; intento < 6 && localStorage.getItem(CLAVE_RENOVACION); intento++) {
       if (await this.renovar()) return;
@@ -43,12 +42,12 @@ export class Sesion {
   }
 
   async login(email: string, password: string): Promise<void> {
-    await this.abrir(await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/login'), { email, password })));
+    this.abrir(await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/login'), { email, password })));
   }
 
   /** RF-PLT-17: el invitado crea su contraseña y queda con la sesión iniciada. */
   async activar(token: string, password: string): Promise<void> {
-    await this.abrir(await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/activar'), { token, password })));
+    this.abrir(await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/activar'), { token, password })));
   }
 
   /** Renueva el token de acceso. Varias llamadas a la vez comparten la misma renovación. */
@@ -91,8 +90,7 @@ export class Sesion {
     const refreshToken = localStorage.getItem(CLAVE_RENOVACION);
     if (!refreshToken) return false;
     try {
-      const tokens = await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/refresh'), { refreshToken }));
-      await this.abrir(tokens);
+      this.abrir(await firstValueFrom(this.http.post<Tokens>(api('/api/v1/auth/refresh'), { refreshToken })));
       return true;
     } catch (e) {
       // Solo se olvida la sesión si el servidor la rechazó. Una caída momentánea o el tope de peticiones (429)
@@ -103,9 +101,10 @@ export class Sesion {
     }
   }
 
-  private async abrir(tokens: Tokens): Promise<void> {
+  /** La respuesta ya trae al usuario con sus permisos: no hace falta otra petición. */
+  private abrir(tokens: Tokens): void {
     this.accessToken = tokens.accessToken;
     localStorage.setItem(CLAVE_RENOVACION, tokens.refreshToken);
-    this.usuario.set(await firstValueFrom(this.http.get<UsuarioActual>(api('/api/v1/auth/yo'))));
+    this.usuario.set(tokens.usuario);
   }
 }

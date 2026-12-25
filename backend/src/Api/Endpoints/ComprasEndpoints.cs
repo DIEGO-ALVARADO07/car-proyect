@@ -10,8 +10,6 @@ namespace Inventario.Api.Endpoints;
 
 internal static class ComprasEndpoints
 {
-    private const string TipoExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     public sealed record ExportarFaltantesRequest(
         Guid? SucursalId, Guid? ProveedorId, string? Proveedor, Guid? CategoriaId, Guid? MarcaId, List<Guid>? ProductoIds);
 
@@ -45,21 +43,15 @@ internal static class ComprasEndpoints
         compras.MapGet("/faltantes", async (Guid? sucursalId, Guid? proveedorId, string? proveedor, Guid? categoriaId, Guid? marcaId,
                 bool? agrupado, ClaimsPrincipal user, ListarFaltantesHandler lista, FaltantesPorProveedorHandler grupos, CancellationToken ct) =>
             {
-                var query = new FaltantesQuery(sucursalId, proveedorId, proveedor, categoriaId, marcaId, null, VerCostos(user));
+                var query = new FaltantesQuery(sucursalId, proveedorId, proveedor, categoriaId, marcaId, null, user.VerCostos());
                 return agrupado == true ? Responder(await grupos.HandleAsync(query, ct)) : Responder(await lista.HandleAsync(query, ct));
             })
             .WithSummary("Productos con stock en o por debajo del mínimo y cantidad sugerida; agrupado=true los agrupa por proveedor (RF-COM-01, 02)");
 
-        compras.MapGet("/faltantes/excel", async (Guid? sucursalId, Guid? proveedorId, string? proveedor, Guid? categoriaId, Guid? marcaId,
-                ClaimsPrincipal user, ExportarFaltantesHandler handler, CancellationToken ct) =>
-                Archivo(await handler.HandleAsync(new FaltantesQuery(sucursalId, proveedorId, proveedor, categoriaId, marcaId, null, VerCostos(user)), ct)))
-            .WithSummary("Excel de los faltantes filtrados, con código y referencia del proveedor (RF-COM-03)")
-            .RequireRateLimiting(Limites.Archivos);
-
         compras.MapPost("/faltantes/excel", async (ExportarFaltantesRequest r, ClaimsPrincipal user, ExportarFaltantesHandler handler, CancellationToken ct) =>
                 Archivo(await handler.HandleAsync(new FaltantesQuery(
-                    r.SucursalId, r.ProveedorId, r.Proveedor, r.CategoriaId, r.MarcaId, r.ProductoIds, VerCostos(user)), ct)))
-            .WithSummary("Excel solo de los faltantes seleccionados (RF-COM-03)")
+                    r.SucursalId, r.ProveedorId, r.Proveedor, r.CategoriaId, r.MarcaId, r.ProductoIds, user.VerCostos()), ct)))
+            .WithSummary("Excel de los faltantes seleccionados o, sin selección, de los filtrados; con código y referencia del proveedor (RF-COM-03)")
             .RequireRateLimiting(Limites.Archivos);
 
         // ---------- Órdenes de compra ----------
@@ -68,7 +60,7 @@ internal static class ComprasEndpoints
             {
                 var result = await handler.HandleAsync(
                     [.. (r.Productos ?? []).Select(p => new SeleccionFaltante(p.ProductoId, p.Cantidad, p.ProveedorId))], r.SucursalId, ct);
-                return result.IsSuccess ? Results.Created("/api/v1/compras/ordenes", result.Value) : result.Error!.ToProblem();
+                return Responder(result, _ => "/api/v1/compras/ordenes");
             })
             .WithSummary("Genera una orden por proveedor con los faltantes seleccionados (RF-COM-04)");
 
@@ -76,9 +68,7 @@ internal static class ComprasEndpoints
             {
                 var result = await handler.HandleAsync(new CrearOrdenCommand(
                     r.ProveedorId, r.SucursalId, r.FechaEsperada, r.Notas, Lineas(r.Lineas)), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/compras/ordenes/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/compras/ordenes/{v.Id}");
             })
             .WithSummary("Crea una orden de compra a un proveedor (queda en borrador)");
 
@@ -107,7 +97,7 @@ internal static class ComprasEndpoints
             .WithSummary("Cancela la orden si todavía no ha llegado nada");
 
         compras.MapGet("/ordenes/{id:guid}/excel", async (Guid id, ClaimsPrincipal user, ExportarOrdenHandler handler, CancellationToken ct) =>
-                Archivo(await handler.HandleAsync(id, VerCostos(user), ct)))
+                Archivo(await handler.HandleAsync(id, user.VerCostos(), ct)))
             .WithSummary("La orden en Excel para enviársela al proveedor (RF-COM-05)")
             .RequireRateLimiting(Limites.Archivos);
 
@@ -118,9 +108,7 @@ internal static class ComprasEndpoints
                 var result = await handler.HandleAsync(new CrearRecepcionCommand(
                     r.ProveedorId, r.OrdenCompraId, r.SucursalId, r.Fecha, r.NumeroFacturaProveedor, r.FechaFactura, r.Notas,
                     r.Lineas is null ? null : LineasRecepcion(r.Lineas), r.TotalFactura), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/compras/recepciones/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/compras/recepciones/{v.Id}");
             })
             .WithSummary("Carga una recepción en revisión (con o sin orden); todavía no cambia stock ni precios (RF-COM-06, RN-27)");
 
@@ -133,9 +121,7 @@ internal static class ComprasEndpoints
                 await archivo.CopyToAsync(memoria, ct);
                 var result = await handler.HandleAsync(
                     new CargarFacturaPdfCommand(proveedorId, sucursalId, ordenCompraId, memoria.ToArray(), archivo.FileName), ct);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/compras/recepciones/{result.Value.Id}", result.Value)
-                    : result.Error!.ToProblem();
+                return Responder(result, v => $"/api/v1/compras/recepciones/{v.Id}");
             })
             .DisableAntiforgery() // API con token JWT: no usa cookies
             .RequireRateLimiting(Limites.Archivos)
@@ -186,11 +172,6 @@ internal static class ComprasEndpoints
         [.. (lineas ?? []).Select(l => new LineaRecepcionCommand(
             l.ProductoId, l.Cantidad, l.CostoUnitario, l.PrecioVentaNuevo, l.ReferenciaProveedor, l.Incluida, l.DescripcionFactura))];
 
-    private static bool VerCostos(ClaimsPrincipal user) => user.TienePermiso(Permisos.ProductosVerCostos);
-
     private static IResult Archivo(Result<ArchivoDto> result) =>
-        result.IsSuccess ? Results.File(result.Value.Contenido, TipoExcel, result.Value.Nombre) : result.Error!.ToProblem();
-
-    private static IResult Responder<T>(Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.Error!.ToProblem();
+        result.IsSuccess ? Results.File(result.Value.Contenido, Exportacion.TipoExcel, result.Value.Nombre) : result.Error!.ToProblem();
 }

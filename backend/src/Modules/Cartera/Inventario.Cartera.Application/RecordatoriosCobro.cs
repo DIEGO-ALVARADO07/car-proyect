@@ -213,19 +213,3 @@ public sealed class EstadoWhatsAppRecordatorios(ICarteraDbContext db, ITenantCon
 public sealed record RecordatorioDto(
     Guid Id, TipoRecordatorio Tipo, DateOnly Fecha, string? Destino, string Mensaje, EstadoRecordatorio Estado, MotivoOmision? MotivoOmision,
     int Intentos, string? Error, string? ProveedorMensajeId, decimal? CostoUsd, DateTimeOffset? EnviadoEn, Guid? GestionCobroId);
-
-/// <summary>RF-CAR-29: recordatorios de un crédito, enviados u omitidos (con el motivo), el más reciente primero.</summary>
-public sealed class ListarRecordatoriosHandler(ICarteraDbContext db)
-{
-    public async Task<Result<List<RecordatorioDto>>> HandleAsync(Guid creditoId, CancellationToken ct)
-    {
-        if (!await db.Creditos.AnyAsync(c => c.Id == creditoId, ct))
-            return Result.Failure<List<RecordatorioDto>>(AppError.NotFound("credito.no_encontrado", "El crédito no existe."));
-        return Result.Success(await db.Recordatorios.AsNoTracking()
-            .Where(r => r.CreditoId == creditoId)
-            .OrderByDescending(r => r.Fecha).ThenByDescending(r => r.CreadoEn)
-            .Select(r => new RecordatorioDto(r.Id, r.Tipo, r.Fecha, r.Destino, r.Mensaje, r.Estado, r.MotivoOmision, r.Intentos, r.Error,
-                r.ProveedorMensajeId, r.CostoUsd, r.EnviadoEn, r.GestionCobroId))
-            .ToListAsync(ct));
-    }
-}

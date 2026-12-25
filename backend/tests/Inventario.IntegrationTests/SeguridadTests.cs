@@ -111,7 +111,7 @@ public sealed class SeguridadTests(ApiFixture fixture)
         foreach (var ruta in new[]
         {
             "/api/v1/productos", $"/api/v1/productos/{producto}", "/api/v1/productos/buscar?q=SEG-2", $"/api/v1/productos/{producto}/kardex",
-            $"/api/v1/productos/{producto}/proveedores", "/api/v1/ventas", $"/api/v1/ventas/{venta}", "/api/v1/cartera/creditos", "/api/v1/caja/sesiones",
+            $"/api/v1/productos/{producto}/ficha", "/api/v1/ventas", $"/api/v1/ventas/{venta}", "/api/v1/cartera/creditos", "/api/v1/caja/sesiones",
         })
         {
             var respuesta = await vendedor.GetAsync(ruta, Ct);
@@ -136,9 +136,9 @@ public sealed class SeguridadTests(ApiFixture fixture)
         var ajena = await VenderAsync(dueno, producto, 10_000m);
         var propia = await VenderAsync(vendedor, producto, 10_000m);
 
-        await AssertProblemaAsync(await vendedor.GetAsync($"/api/v1/ventas/{ajena}/devoluciones", Ct), HttpStatusCode.NotFound, "venta.no_encontrada");
-        Assert.Equal(HttpStatusCode.OK, (await vendedor.GetAsync($"/api/v1/ventas/{propia}/devoluciones", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await dueno.GetAsync($"/api/v1/ventas/{propia}/devoluciones", Ct)).StatusCode);
+        await AssertProblemaAsync(await vendedor.GetAsync($"/api/v1/ventas/{ajena}", Ct), HttpStatusCode.NotFound, "venta.no_encontrada");
+        Assert.Equal(HttpStatusCode.OK, (await vendedor.GetAsync($"/api/v1/ventas/{propia}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await dueno.GetAsync($"/api/v1/ventas/{propia}", Ct)).StatusCode);
     }
 
     [Fact]
@@ -351,9 +351,8 @@ public sealed class SeguridadTests(ApiFixture fixture)
     {
         var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
         var dueno = await ClienteAsync(empresa.DuenoEmail, empresa.DuenoPassword);
-        var vendedor = await ClienteAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword);
-        var id = (await vendedor.GetFromJsonAsync<JsonElement>("/api/v1/auth/yo", Ct)).GetProperty("id").GetGuid();
-        return (empresa, dueno, vendedor, id);
+        var vendedor = await fixture.LoginAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword, Ct);
+        return (empresa, dueno, fixture.CrearCliente(vendedor.AccessToken), vendedor.Usuario.Id);
     }
 
     private async Task<HttpClient> ClienteAsync(string email, string password) =>

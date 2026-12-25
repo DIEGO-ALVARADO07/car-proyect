@@ -310,7 +310,7 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
     }
 
     private static async Task<List<RecordatorioPruebaDto>> RecordatoriosAsync(HttpClient client, Guid creditoId) =>
-        (await client.GetFromJsonAsync<List<RecordatorioPruebaDto>>($"/api/v1/cartera/creditos/{creditoId}/recordatorios", Ct))!;
+        (await client.SeccionAsync<List<RecordatorioPruebaDto>>($"/api/v1/cartera/creditos/{creditoId}", "recordatorios", Ct))!;
 
     /// <summary>Petición como la de Twilio, firmada con el Auth Token (algoritmo documentado por Twilio).</summary>
     private async Task<HttpResponseMessage> WebhookAsync(string ruta, Dictionary<string, string> campos, bool firmaValida = true)

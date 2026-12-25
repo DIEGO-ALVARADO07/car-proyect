@@ -19,22 +19,11 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { descargar } from '../../core/descargas';
-import { Existencias, MovimientoInventario, Pagina, PlantillaCatalogo, ProductoDetalle } from '../../core/modelos';
+import { Existencias, FichaProducto, MovimientoInventario, Pagina, ProductoDetalle, ProveedorDelProducto } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { MOVIMIENTOS_INVENTARIO, campoFaltante } from '../../core/textos';
 import { SelectorProveedor } from '../../compartido/selector-proveedor';
 import { Compatibilidades, HistorialPrecios } from './secciones-producto';
-
-interface ProveedorDelProducto {
-  proveedorId: string;
-  proveedorCodigo: string | null;
-  proveedorNombre: string;
-  proveedorActivo: boolean;
-  referenciaProveedor: string | null;
-  costo: number | null;
-  esPrincipal: boolean;
-  tiempoEntregaDias: number | null;
-}
 
 interface DatosAjuste {
   existencias: Existencias;
@@ -196,17 +185,18 @@ export class DialogoProveedorProducto {
   template: `
     <div class="encabezado">
       <a mat-icon-button routerLink="/productos" aria-label="Volver a los productos"><mat-icon>arrow_back</mat-icon></a>
-      <h1 class="titulo-pagina">{{ producto.value()?.referencia }} <span class="nombre">{{ producto.value()?.nombre }}</span></h1>
+      <h1 class="titulo-pagina">{{ ficha.value()?.producto?.referencia }} <span class="nombre">{{ ficha.value()?.producto?.nombre }}</span></h1>
     </div>
-    @if (producto.isLoading() && !producto.value()) { <mat-progress-bar mode="indeterminate" /> }
-    @if (producto.error()) { <p class="negativo">{{ error(producto.error()) }}</p> }
+    @if (ficha.isLoading() && !ficha.value()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (ficha.error()) { <p class="negativo">{{ error(ficha.error()) }}</p> }
 
-    @if (producto.value(); as p) {
+    @if (ficha.value(); as f) {
+      @let p = f.producto;
       <div class="acciones">
         @if (sesion.tiene('productos.gestionar')) {
           <a mat-flat-button [routerLink]="['/productos', p.id, 'editar']"><mat-icon>edit</mat-icon> Editar</a>
         }
-        @if (sesion.tiene('inventario.ajustar') && existencias.value()) {
+        @if (sesion.tiene('inventario.ajustar')) {
           <button mat-stroked-button (click)="ajustar()"><mat-icon>tune</mat-icon> Ajustar stock</button>
         }
         @if (sesion.tiene('productos.gestionar')) {
@@ -253,9 +243,9 @@ export class DialogoProveedorProducto {
             @if (p.descripcion) { <dt>Descripción</dt><dd>{{ p.descripcion }}</dd> }
             @for (a of atributos(); track a.clave) { <dt>{{ a.clave }}</dt><dd>{{ a.valor }}</dd> }
           </dl>
-          @if ((existencias.value()?.sucursales ?? []).length > 1) {
+          @if (variasSucursales()) {
             <h3>Por sucursal</h3>
-            @for (s of existencias.value()!.sucursales; track s.sucursalId) {
+            @for (s of f.existencias.sucursales; track s.sucursalId) {
               <div>{{ s.sucursalNombre }}: <strong>{{ s.cantidad | number: '1.0-2' }}</strong></div>
             }
           }
@@ -268,7 +258,7 @@ export class DialogoProveedorProducto {
           <button mat-stroked-button (click)="proveedor(p)"><mat-icon>add</mat-icon> Agregar proveedor</button>
         }
       </div>
-      @for (pr of proveedores.value() ?? []; track pr.proveedorId) {
+      @for (pr of f.proveedores; track pr.proveedorId) {
         <div class="proveedor">
           <div class="crece">
             <strong>{{ pr.proveedorNombre }}</strong> @if (pr.esPrincipal) { <span class="principal">principal</span> }
@@ -287,11 +277,11 @@ export class DialogoProveedorProducto {
         <p class="vacio-texto">Sin proveedores: no aparecerá en las órdenes de compra.</p>
       }
 
-      @if (plantilla.value()?.usaCompatibilidad) {
-        <app-compatibilidades [productoId]="p.id" [puedeGestionar]="sesion.tiene('productos.gestionar')" />
+      @if (f.plantilla.usaCompatibilidad) {
+        <app-compatibilidades [productoId]="p.id" [lista]="f.compatibilidades" [puedeGestionar]="sesion.tiene('productos.gestionar')" (cambio)="ficha.reload()" />
       }
-      @if (sesion.tiene('productos.ver_costos')) {
-        <app-historial-precios [productoId]="p.id" />
+      @if (f.historialPrecios; as historial) {
+        <app-historial-precios [historial]="historial" />
       }
 
       <div class="titulo-kardex">
@@ -313,7 +303,7 @@ export class DialogoProveedorProducto {
               <tr>
                 <td>{{ m.fecha | date: 'd MMM y, h:mm a' }}</td>
                 <td>{{ movimientos[m.tipo] ?? m.tipo }}</td>
-                <td>{{ m.motivo ?? m.documentoTipo ?? '' }} @if ((existencias.value()?.sucursales ?? []).length > 1) { <small>· {{ m.sucursalNombre }}</small> }</td>
+                <td>{{ m.motivo ?? m.documentoTipo ?? '' }} @if (variasSucursales()) { <small>· {{ m.sucursalNombre }}</small> }</td>
                 <td class="numero" [class.positivo]="m.cantidad > 0" [class.negativo]="m.cantidad < 0">{{ m.cantidad > 0 ? '+' : '' }}{{ m.cantidad | number: '1.0-2' }}</td>
                 <td class="numero">{{ m.saldoResultante | number: '1.0-2' }}</td>
                 @if (p.costo !== null) { <td class="numero">{{ m.costoUnitario !== null ? (m.costoUnitario | currency: 'COP' : 'symbol-narrow' : '1.0-0') : '' }}</td> }
@@ -365,14 +355,11 @@ export class DetalleProducto {
   protected readonly tipo = signal('');
   protected readonly pagina = signal(0);
 
-  protected readonly producto = rxResource({
+  protected readonly ficha = rxResource({
     params: () => this.id(),
-    stream: ({ params }) => this.http.get<ProductoDetalle>(api(`/api/v1/productos/${params}`)),
+    stream: ({ params }) => this.http.get<FichaProducto>(api(`/api/v1/productos/${params}/ficha`)),
   });
-  protected readonly existencias = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<Existencias>(api(`/api/v1/productos/${params}/existencias`)),
-  });
+  protected readonly variasSucursales = computed(() => (this.ficha.value()?.existencias.sucursales ?? []).length > 1);
   protected readonly kardex = rxResource({
     params: () => ({ id: this.id(), tipo: this.tipo(), pagina: this.pagina() }),
     stream: ({ params }) => {
@@ -382,16 +369,10 @@ export class DetalleProducto {
     },
   });
 
-  protected readonly proveedores = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<ProveedorDelProducto[]>(api(`/api/v1/productos/${params}/proveedores`)),
-  });
-  protected readonly plantilla = rxResource({ stream: () => this.http.get<PlantillaCatalogo>(api('/api/v1/catalogo/plantilla')) });
-
   /** Atributos con la etiqueta de la plantilla ("Referencia OEM"), no la clave interna. */
   protected readonly atributos = computed(() =>
-    Object.entries(this.producto.value()?.atributos ?? {}).map(([clave, valor]) => ({
-      clave: this.plantilla.value()?.atributos.find(a => a.clave === clave)?.etiqueta ?? clave,
+    Object.entries(this.ficha.value()?.producto.atributos ?? {}).map(([clave, valor]) => ({
+      clave: this.ficha.value()?.plantilla.atributos.find(a => a.clave === clave)?.etiqueta ?? clave,
       valor: Array.isArray(valor) ? valor.join(', ') : typeof valor === 'boolean' ? (valor ? 'Sí' : 'No') : String(valor),
     })),
   );
@@ -406,14 +387,13 @@ export class DetalleProducto {
 
   protected async ajustar(): Promise<void> {
     const r = await firstValueFrom(
-      this.dialogo.open(DialogoAjuste, { data: { existencias: this.existencias.value()! } satisfies DatosAjuste }).afterClosed(),
+      this.dialogo.open(DialogoAjuste, { data: { existencias: this.ficha.value()!.existencias } satisfies DatosAjuste }).afterClosed(),
     );
     if (!r) return;
     try {
       await firstValueFrom(this.http.post(api('/api/v1/inventario/ajustes'), r));
       this.avisos.ok('Stock ajustado.');
-      this.producto.reload();
-      this.existencias.reload();
+      this.ficha.reload();
       this.kardex.reload();
     } catch (e) {
       this.avisos.error(e);
@@ -433,8 +413,7 @@ export class DetalleProducto {
     try {
       await firstValueFrom(this.http.put(api(`/api/v1/productos/${p.id}/proveedores/${r.proveedorId}`), r.cuerpo));
       this.avisos.ok('Proveedor guardado.');
-      this.proveedores.reload();
-      this.producto.reload();
+      this.ficha.reload();
     } catch (e) {
       this.avisos.error(e);
     }
@@ -444,8 +423,7 @@ export class DetalleProducto {
     try {
       await firstValueFrom(this.http.delete(api(`/api/v1/productos/${p.id}/proveedores/${pr.proveedorId}`)));
       this.avisos.ok('Proveedor quitado.');
-      this.proveedores.reload();
-      this.producto.reload();
+      this.ficha.reload();
     } catch (e) {
       this.avisos.error(e);
     }
@@ -453,7 +431,8 @@ export class DetalleProducto {
 
   protected async cambiarEstado(p: ProductoDetalle, accion: 'activar' | 'inactivar'): Promise<void> {
     try {
-      this.producto.set(await firstValueFrom(this.http.post<ProductoDetalle>(api(`/api/v1/productos/${p.id}/${accion}`), {})));
+      const producto = await firstValueFrom(this.http.post<ProductoDetalle>(api(`/api/v1/productos/${p.id}/${accion}`), {}));
+      this.ficha.update(f => f && { ...f, producto });
       this.avisos.ok(accion === 'activar' ? 'Producto reactivado.' : 'Producto inactivado.');
     } catch (e) {
       this.avisos.error(e);

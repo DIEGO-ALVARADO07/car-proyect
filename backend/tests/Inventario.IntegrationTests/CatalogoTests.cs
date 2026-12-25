@@ -83,8 +83,8 @@ public sealed class CatalogoTests(ApiFixture fixture)
         Assert.Equal(proveedor, producto.ProveedorPrincipalId);
         Assert.Equal("Distribuidora Bosch", producto.ProveedorPrincipalNombre);
 
-        var historial = await client.GetFromJsonAsync<List<HistorialPrecioDto>>(
-            $"/api/v1/productos/{producto.Id}/historial-precios", Ct);
+        var historial = await client.SeccionAsync<List<HistorialPrecioDto>>(
+            $"/api/v1/productos/{producto.Id}/ficha", "historialPrecios", Ct);
         var inicial = Assert.Single(historial!);
         Assert.Null(inicial.PrecioAnterior);
         Assert.Equal(100000m, inicial.PrecioNuevo);
@@ -112,8 +112,8 @@ public sealed class CatalogoTests(ApiFixture fixture)
             referencia = "FA-100", nombre = "Filtro de aire", categoriaId = filtros.Id, precioVenta = 27000m, costo = 15000m,
         }, Ct);
         var completo = (await completar.Content.ReadFromJsonAsync<ProductoDto>(Ct))!;
-        var historial = await client.GetFromJsonAsync<List<HistorialPrecioDto>>(
-            $"/api/v1/productos/{pendiente.Id}/historial-precios", Ct);
+        var historial = await client.SeccionAsync<List<HistorialPrecioDto>>(
+            $"/api/v1/productos/{pendiente.Id}/ficha", "historialPrecios", Ct);
 
         Assert.Equal(HttpStatusCode.OK, completar.StatusCode);
         Assert.Equal("activo", completo.Estado);
@@ -131,7 +131,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
 
         await client.PutAsJsonAsync($"/api/v1/productos/{p.Id}",
             new { referencia = "R-1", nombre = "Uno editado", precioVenta = 1000m, costo = 500m, ubicacion = "Estante 3" }, Ct);
-        var historial = await client.GetFromJsonAsync<List<HistorialPrecioDto>>($"/api/v1/productos/{p.Id}/historial-precios", Ct);
+        var historial = await client.SeccionAsync<List<HistorialPrecioDto>>($"/api/v1/productos/{p.Id}/ficha", "historialPrecios", Ct);
 
         Assert.Single(historial!);
     }
@@ -238,7 +238,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
         var detalle = await client.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{p.Id}", Ct);
         var listado = await ListarAsync(client, "");
         var crear = await client.PostAsJsonAsync("/api/v1/productos", new { referencia = "V-2" }, Ct);
-        var historial = await client.GetAsync($"/api/v1/productos/{p.Id}/historial-precios", Ct);
+        var historial = await client.SeccionAsync<List<HistorialPrecioDto>?>($"/api/v1/productos/{p.Id}/ficha", "historialPrecios", Ct);
         var categorias = await client.GetAsync("/api/v1/categorias", Ct);
 
         Assert.Equal(5000m, detalle!.PrecioVenta);
@@ -246,7 +246,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
         Assert.Null(detalle.MargenPct);
         Assert.All(listado.Items, i => Assert.Null(i.Costo));
         Assert.Equal(HttpStatusCode.Forbidden, crear.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, historial.StatusCode);
+        Assert.Null(historial);
         Assert.Equal(HttpStatusCode.OK, categorias.StatusCode);
     }
 
@@ -259,7 +259,7 @@ public sealed class CatalogoTests(ApiFixture fixture)
 
         var ver = await clienteB.GetAsync($"/api/v1/productos/{deA.Id}", Ct);
         var editar = await clienteB.PutAsJsonAsync($"/api/v1/productos/{deA.Id}", new { referencia = "HACK" }, Ct);
-        var historial = await clienteB.GetAsync($"/api/v1/productos/{deA.Id}/historial-precios", Ct);
+        var historial = await clienteB.GetAsync($"/api/v1/productos/{deA.Id}/ficha", Ct);
         var listado = await ListarAsync(clienteB, "?buscar=PRIV-A");
 
         Assert.Equal(HttpStatusCode.NotFound, ver.StatusCode);

@@ -119,11 +119,11 @@ import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, Resultado
         </section>
       </div>
 
-      <app-recordatorios-credito [creditoId]="c.id" />
+      <app-recordatorios-credito [lista]="c.recordatorios ?? []" />
 
-      @if ((cargos.value() ?? []).length > 0) {
+      @if (c.cargos?.length) {
         <h2 class="subtitulo">Recargos por mora</h2>
-        @for (k of cargos.value(); track k.id) {
+        @for (k of c.cargos; track k.id) {
           <div class="item" [class.anulado]="k.estado === 'condonado'">
             <div>
               <strong>{{ k.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
@@ -174,11 +174,6 @@ export class DetalleCredito {
     stream: ({ params }) => this.http.get<Credito>(api(`/api/v1/cartera/creditos/${params}`)),
   });
 
-  protected readonly cargos = rxResource({
-    params: () => this.id(),
-    stream: ({ params }) => this.http.get<Cargo[]>(api(`/api/v1/cartera/creditos/${params}/cargos`)),
-  });
-
   protected readonly activo = computed(() => ['al_dia', 'vencido'].includes(this.credito.value()?.estado ?? ''));
   protected readonly vencido = computed(() =>
     (this.credito.value()?.cuotas ?? []).filter(q => q.estado === 'vencida').reduce((s, q) => s + q.pendiente, 0),
@@ -197,7 +192,6 @@ export class DetalleCredito {
       const antes = new Set(c.abonos.map(a => a.id));
       const nuevo = await firstValueFrom(this.http.post<Credito>(api(`/api/v1/cartera/creditos/${c.id}/abonos`), r));
       this.credito.set(nuevo);
-      this.cargos.reload();
       const abono = nuevo.abonos.find(a => !antes.has(a.id));
       this.avisos.ok(nuevo.estado === 'pagado' ? '¡Crédito pagado por completo!' : 'Abono registrado.');
       if (abono) await this.comprobante(abono.id);
@@ -242,9 +236,7 @@ export class DetalleCredito {
     );
     if (!motivo) return;
     try {
-      await firstValueFrom(this.http.post<Cargo>(api(`/api/v1/cartera/creditos/${c.id}/cargos/${k.id}/condonar`), { motivo }));
-      this.credito.reload();
-      this.cargos.reload();
+      this.credito.set(await firstValueFrom(this.http.post<Credito>(api(`/api/v1/cartera/creditos/${c.id}/cargos/${k.id}/condonar`), { motivo })));
       this.avisos.ok('Recargo condonado.');
     } catch (e) {
       this.avisos.error(e);

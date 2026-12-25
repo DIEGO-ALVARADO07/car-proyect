@@ -42,7 +42,7 @@ public sealed class ComprasTests(ApiFixture fixture)
         Assert.Equal("Sin proveedor", grupos[2].ProveedorNombre);
 
         // Criterio de aceptación 6: el Excel filtrado por alias trae solo productos de ese proveedor.
-        var excel = await client.GetAsync("/api/v1/compras/faltantes/excel?proveedor=PRV-A", Ct);
+        var excel = await client.PostAsJsonAsync("/api/v1/compras/faltantes/excel", new { proveedor = "PRV-A" }, Ct);
         Assert.Equal(HttpStatusCode.OK, excel.StatusCode);
         using var libro = new XLWorkbook(await excel.Content.ReadAsStreamAsync(Ct));
         var hoja = libro.Worksheet(1);
@@ -139,9 +139,9 @@ public sealed class ComprasTests(ApiFixture fixture)
         Assert.Equal(13m, await StockAsync(client, e.P1));
         var producto = await ProductoAsync(client, e.P1);
         Assert.Equal((2_500m, 1_230.77m), (producto.PrecioVenta!.Value, producto.Costo!.Value)); // (3×1.000 + 10×1.300) / 13
-        var historial = await client.GetFromJsonAsync<List<HistorialPrecioDto>>($"/api/v1/productos/{e.P1}/historial-precios", Ct);
+        var historial = await client.SeccionAsync<List<HistorialPrecioDto>>($"/api/v1/productos/{e.P1}/ficha", "historialPrecios", Ct);
         Assert.Equal("recepcion", historial![0].Origen);
-        var proveedores = await client.GetFromJsonAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{e.P1}/proveedores", Ct);
+        var proveedores = await client.SeccionAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{e.P1}/ficha", "proveedores", Ct);
         Assert.Equal(1_300m, proveedores!.Single(p => p.ProveedorId == e.ProveedorA).Costo);
         var kardex = await client.GetFromJsonAsync<PaginaDto<MovimientoDto>>($"/api/v1/productos/{e.P1}/kardex?tipo=compra", Ct);
         var entrada = Assert.Single(kardex!.Items);
@@ -197,7 +197,7 @@ public sealed class ComprasTests(ApiFixture fixture)
             lineas = new[] { new { productoId = e.P3, cantidad = 1m, costoUnitario = 900m, referenciaProveedor = "ra-9" } },
         });
         await ConfirmarAsync(client, deA.Id);
-        var proveedores = await client.GetFromJsonAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{e.P3}/proveedores", Ct);
+        var proveedores = await client.SeccionAsync<List<ProductoProveedorDto>>($"/api/v1/productos/{e.P3}/ficha", "proveedores", Ct);
         var nuevo = proveedores!.Single(p => p.ProveedorId == e.ProveedorA);
         Assert.Equal(("RA-9", (decimal?)900m), (nuevo.ReferenciaProveedor, nuevo.Costo));
 
@@ -279,7 +279,7 @@ public sealed class ComprasTests(ApiFixture fixture)
         (await client.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{id}", Ct))!;
 
     private static async Task<decimal> StockAsync(HttpClient client, Guid productoId) =>
-        (await client.GetFromJsonAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/existencias", Ct))!.Total;
+        (await client.SeccionAsync<ExistenciasProductoDto>($"/api/v1/productos/{productoId}/ficha", "existencias", Ct))!.Total;
 
     private static async Task<OrdenCompraCompraDto> OrdenAsync(HttpClient client, Guid proveedorId, Guid productoId, decimal cantidad)
     {

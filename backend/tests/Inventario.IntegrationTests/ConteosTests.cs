@@ -15,10 +15,10 @@ public sealed class ConteosTests(ApiFixture fixture)
     {
         var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
         using var dueno = await ClienteAsync(empresa.DuenoEmail, empresa.DuenoPassword);
-        var vendedorEmail = await fixture.CrearVendedorAsync(empresa, Ct);
-        using var vendedor = await ClienteAsync(vendedorEmail, empresa.DuenoPassword);
+        var sesionVendedor = await fixture.LoginAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword, Ct);
+        using var vendedor = fixture.CrearCliente(sesionVendedor.AccessToken);
         using var otro = await ClienteAsync(await fixture.CrearVendedorAsync(empresa, Ct), empresa.DuenoPassword);
-        var vendedorId = (await vendedor.GetFromJsonAsync<JsonElement>("/api/v1/auth/yo", Ct)).GetProperty("id").GetGuid();
+        var vendedorId = sesionVendedor.Usuario.Id;
 
         var a = await ProductoAsync(dueno, "CT-A", "Estante 1", 10);
         var b = await ProductoAsync(dueno, "CT-B", "  estante 1 ", 5);
@@ -105,7 +105,7 @@ public sealed class ConteosTests(ApiFixture fixture)
     }
 
     private static async Task<decimal> StockAsync(HttpClient client, Guid productoId) =>
-        (await client.GetFromJsonAsync<JsonElement>($"/api/v1/productos/{productoId}/existencias", Ct)).GetProperty("total").GetDecimal();
+        (await client.SeccionAsync<JsonElement>($"/api/v1/productos/{productoId}/ficha", "existencias", Ct)).GetProperty("total").GetDecimal();
 
     private static async Task AssertProblemaAsync(HttpResponseMessage response, HttpStatusCode estado, string codigo)
     {
