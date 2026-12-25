@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -15,11 +15,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { debounceTime, firstValueFrom, map, startWith } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { fechaIso, hoy } from '../../core/fechas';
+import { valoresDe } from '../../core/filtros';
 import { CategoriaGasto, GastosPagina } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { METODOS_PAGO, metodoPago } from '../../core/textos';
@@ -182,7 +184,7 @@ export class DialogoCategoriasGasto {
   private readonly http = inject(HttpClient);
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
-  protected readonly categorias = rxResource({ stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')) });
+  protected readonly categorias = consulta({ stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')) });
 
   private pedir(titulo: string): Promise<string | undefined> {
     return firstValueFrom(
@@ -317,13 +319,10 @@ export class Gastos {
     hasta: new FormControl<Date | null>(hoy()),
     categoriaGastoId: new FormControl<string | null>(null),
   });
-  private readonly valores = toSignal(
-    this.filtros.valueChanges.pipe(startWith(null), debounceTime(300), map(() => this.filtros.getRawValue())),
-    { initialValue: this.filtros.getRawValue() },
-  );
+  private readonly valores = valoresDe(this.filtros);
 
-  protected readonly categorias = rxResource({ stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')) });
-  protected readonly gastos = rxResource({
+  protected readonly categorias = consulta({ stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')) });
+  protected readonly gastos = consulta({
     params: () => ({ ...this.valores(), pagina: this.pagina() }),
     stream: ({ params }) =>
       this.http.get<GastosPagina>(api('/api/v1/gastos'), {

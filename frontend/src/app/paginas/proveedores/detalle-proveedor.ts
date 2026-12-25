@@ -1,7 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { FichaProveedor, Marca, Proveedor } from '../../core/modelos';
 import { DialogoProveedor } from './proveedores';
 
@@ -116,7 +116,7 @@ export class DetalleProveedor {
   protected readonly elegidas = signal<string[]>([]);
   private readonly guardadas = signal<string[]>([]);
 
-  protected readonly ficha = rxResource({
+  protected readonly ficha = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<FichaProveedor>(api(`/api/v1/proveedores/${params}/ficha`)),
   });
@@ -139,7 +139,7 @@ export class DetalleProveedor {
     this.ocupado.set(true);
     try {
       const marcas = await firstValueFrom(this.http.put<Marca[]>(api(`/api/v1/proveedores/${p.id}/marcas`), { marcaIds: this.elegidas() }));
-      this.ficha.update(f => f && { ...f, marcas });
+      this.ficha.update(f => ({ ...f, marcas }));
       this.avisos.ok('Marcas guardadas.');
     } catch (e) {
       this.avisos.error(e);
@@ -152,7 +152,7 @@ export class DetalleProveedor {
     const r = await firstValueFrom(this.dialogo.open<DialogoProveedor, Proveedor, Proveedor>(DialogoProveedor, { data: p }).afterClosed());
     if (r) {
       this.avisos.ok('Proveedor actualizado.');
-      this.ficha.update(f => f && { ...f, proveedor: r });
+      this.ficha.update(f => ({ ...f, proveedor: r }));
     }
   }
 }

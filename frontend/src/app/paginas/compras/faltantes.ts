@@ -1,7 +1,6 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -11,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { Faltante, GrupoFaltantes, OrdenCompra } from '../../core/modelos';
 import { PestanasCompras } from './pestanas';
@@ -88,7 +88,7 @@ export class Faltantes {
   protected readonly elegidos = signal<Record<string, number>>({});
   private readonly proveedorDe = new Map<string, string | null>();
 
-  protected readonly grupos = rxResource({
+  protected readonly grupos = consulta({
     stream: () => this.http.get<GrupoFaltantes[]>(api('/api/v1/compras/faltantes'), { params: new HttpParams().set('agrupado', true) }),
   });
 

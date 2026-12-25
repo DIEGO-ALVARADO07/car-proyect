@@ -1,7 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { Conteo } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
@@ -122,7 +122,7 @@ export class DetalleConteo {
   protected readonly filtro = new FormControl('', { nonNullable: true });
   private readonly textoFiltro = signal('');
 
-  protected readonly conteo = rxResource({
+  protected readonly conteo = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<Conteo>(api(`/api/v1/inventario/conteos/${params}`)),
   });

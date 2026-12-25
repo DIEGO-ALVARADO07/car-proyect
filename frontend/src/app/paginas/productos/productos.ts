@@ -1,7 +1,6 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -13,10 +12,11 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, startWith } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
+import { valoresDe } from '../../core/filtros';
 import { Pagina, Producto } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 
@@ -143,9 +143,7 @@ export class Productos {
   protected readonly mensaje = mensajeError;
 
   protected readonly buscar = new FormControl('', { nonNullable: true });
-  private readonly texto = toSignal(this.buscar.valueChanges.pipe(startWith(''), debounceTime(300), distinctUntilChanged()), {
-    initialValue: '',
-  });
+  private readonly texto = valoresDe(this.buscar);
   protected readonly estado = signal('');
   protected readonly pagina = signal(0);
   protected readonly tamano = signal(20);
@@ -153,7 +151,7 @@ export class Productos {
     ? ['referencia', 'nombre', 'categoria', 'marca', 'precio', 'costo', 'margen', 'stock']
     : ['referencia', 'nombre', 'categoria', 'marca', 'precio', 'stock'];
 
-  protected readonly productos = rxResource({
+  protected readonly productos = consulta({
     params: () => ({ buscar: this.texto(), estado: this.estado(), pagina: this.pagina(), tamano: this.tamano() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', params.tamano);

@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Obligacion } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { FRECUENCIAS_OBLIGACION } from '../../core/textos';
@@ -80,7 +80,7 @@ export class Obligaciones {
   protected readonly frecuencias = FRECUENCIAS_OBLIGACION;
   protected readonly activas = signal(true);
 
-  protected readonly obligaciones = rxResource({
+  protected readonly obligaciones = consulta({
     params: () => this.activas(),
     stream: ({ params }) =>
       this.http.get<Obligacion[]>(api('/api/v1/calendario/obligaciones'), { params: new HttpParams().set('activa', params) }),

@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -10,8 +9,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
-import { InventarioQuieto as Reporte } from '../../core/modelos';
+import { InventarioQuieto } from '../../core/modelos';
 
 /** RF-REP-02: productos con stock que no se venden hace N días (o nunca) y la plata que tienen quieta. */
 @Component({
@@ -68,16 +68,16 @@ import { InventarioQuieto as Reporte } from '../../core/modelos';
     .vacio { text-align: center; color: var(--mat-sys-on-surface-variant); padding: 16px; }
   `,
 })
-export class InventarioQuieto {
+export class PantallaInventarioQuieto {
   private readonly http = inject(HttpClient);
   private readonly avisos = inject(Avisos);
   protected readonly error = mensajeError;
   protected readonly opciones = [30, 60, 90, 180, 365];
   protected readonly dias = signal(90);
 
-  protected readonly reporte = rxResource({
+  protected readonly reporte = consulta({
     params: () => this.dias(),
-    stream: ({ params }) => this.http.get<Reporte>(api('/api/v1/inventario/sin-movimiento'), { params: new HttpParams().set('dias', params) }),
+    stream: ({ params }) => this.http.get<InventarioQuieto>(api('/api/v1/inventario/sin-movimiento'), { params: new HttpParams().set('dias', params) }),
   });
 
   protected async excel(): Promise<void> {

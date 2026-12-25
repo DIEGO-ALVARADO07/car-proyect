@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
 import { OrdenResumen, Pagina } from '../../core/modelos';
 import { ESTADOS_ORDEN } from '../../core/textos';
 import { PestanasCompras } from './pestanas';
@@ -90,7 +90,7 @@ export class Ordenes {
   protected readonly estado = signal('');
   protected readonly pagina = signal(0);
 
-  protected readonly ordenes = rxResource({
+  protected readonly ordenes = consulta({
     params: () => ({ estado: this.estado(), pagina: this.pagina() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', 20);

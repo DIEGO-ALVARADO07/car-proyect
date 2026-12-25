@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -14,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { AccionDuplicado, FilaImportacion, Importacion, Pagina } from '../../core/modelos';
 import { ESTADOS_IMPORTACION, RESULTADOS_FILA } from '../../core/textos';
@@ -170,11 +170,11 @@ export class DetalleImportacion {
   protected readonly filtro = signal<string | null>(null);
   protected readonly pagina = signal(0);
 
-  protected readonly importacion = rxResource({
+  protected readonly importacion = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<Importacion>(api(`/api/v1/importaciones/${params}`)),
   });
-  protected readonly filas = rxResource({
+  protected readonly filas = consulta({
     params: () => ({ id: this.id(), resultado: this.filtro(), pagina: this.pagina() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', 50);

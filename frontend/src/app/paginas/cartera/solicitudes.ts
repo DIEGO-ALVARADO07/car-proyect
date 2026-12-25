@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -12,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Pagina, SolicitudCreditoDetalle, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ESTADOS_SOLICITUD, FRECUENCIAS } from '../../core/textos';
@@ -105,7 +105,7 @@ export class Solicitudes {
   protected readonly estado = signal('pendiente');
   protected readonly ocupado = signal(false);
 
-  protected readonly solicitudes = rxResource({
+  protected readonly solicitudes = consulta({
     params: () => this.estado(),
     stream: ({ params }) => {
       let p = new HttpParams().set('tamano', 50);

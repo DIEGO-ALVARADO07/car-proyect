@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,6 +15,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Categoria, Conteo } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ESTADOS_CONTEO } from '../../core/textos';
@@ -68,7 +69,7 @@ import { ESTADOS_CONTEO } from '../../core/textos';
 export class DialogoConteo {
   private readonly http = inject(HttpClient);
   private readonly ref = inject(MatDialogRef<DialogoConteo>);
-  protected readonly categorias = rxResource({ stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')) });
+  protected readonly categorias = consulta({ stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')) });
   protected readonly form = inject(FormBuilder).group({
     nombre: [`Conteo del ${new Date().toLocaleDateString('es-CO')}`, [Validators.required, Validators.pattern(/\S/)]],
     alcance: ['total', Validators.required],
@@ -140,7 +141,7 @@ export class Conteos {
   protected readonly error = mensajeError;
   protected readonly estados = ESTADOS_CONTEO;
 
-  protected readonly conteos = rxResource({ stream: () => this.http.get<Conteo[]>(api('/api/v1/inventario/conteos')) });
+  protected readonly conteos = consulta({ stream: () => this.http.get<Conteo[]>(api('/api/v1/inventario/conteos')) });
 
   protected async nuevo(): Promise<void> {
     const datos = await firstValueFrom(this.dialogo.open(DialogoConteo).afterClosed());

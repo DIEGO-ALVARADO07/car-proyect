@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,6 +15,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Categoria, DefinicionAtributo, Marca, OpcionesCatalogo, ProductoDetalle } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { campoFaltante } from '../../core/textos';
@@ -207,8 +207,8 @@ export class FormularioProducto {
     return precio && costo ? Math.round(((precio - costo) / precio) * 1000) / 10 : null;
   });
 
-  protected readonly opciones = rxResource({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
-  protected readonly producto = rxResource({
+  protected readonly opciones = consulta({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
+  protected readonly producto = consulta({
     params: () => this.id(),
     stream: ({ params }) => (params ? this.http.get<ProductoDetalle>(api(`/api/v1/productos/${params}`)) : of(undefined)),
   });
@@ -318,7 +318,7 @@ export class FormularioProducto {
     try {
       const c = await firstValueFrom(this.http.post<Categoria>(api('/api/v1/categorias'), { nombre }));
       // Se agrega aquí: volver a pedir las listas recargaría el formulario y borraría lo escrito.
-      this.opciones.update(o => o && { ...o, categorias: [...o.categorias, c] });
+      this.opciones.update(o => ({ ...o, categorias: [...o.categorias, c] }));
       this.form.controls.categoriaId.setValue(c.id);
     } catch (e) {
       this.avisos.error(e);
@@ -330,7 +330,7 @@ export class FormularioProducto {
     if (!nombre) return;
     try {
       const m = await firstValueFrom(this.http.post<Marca>(api('/api/v1/marcas'), { nombre }));
-      this.opciones.update(o => o && { ...o, marcas: [...o.marcas, m] });
+      this.opciones.update(o => ({ ...o, marcas: [...o.marcas, m] }));
       this.form.controls.marcaId.setValue(m.id);
     } catch (e) {
       this.avisos.error(e);

@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -17,6 +16,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { fechaIso } from '../../core/fechas';
 import { Producto, Recepcion } from '../../core/modelos';
@@ -202,7 +202,7 @@ export class RecepcionRevision {
   protected readonly totalFactura = new FormControl<number | null>(null);
   protected readonly notas = new FormControl('', { nonNullable: true });
 
-  protected readonly recepcion = rxResource({
+  protected readonly recepcion = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<Recepcion>(api(`/api/v1/compras/recepciones/${params}`)),
   });

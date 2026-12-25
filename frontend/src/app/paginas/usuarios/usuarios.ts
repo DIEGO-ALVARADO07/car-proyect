@@ -2,7 +2,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -16,6 +15,7 @@ import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { GestionUsuarios, Invitacion, Rol, Sucursal, Usuario } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
@@ -221,7 +221,7 @@ export class Usuarios {
   protected readonly estados = ESTADOS;
   protected readonly columnas = ['nombre', 'rol', 'sucursales', 'estado', 'acciones'];
 
-  protected readonly gestion = rxResource({ stream: () => this.http.get<GestionUsuarios>(api('/api/v1/usuarios/gestion')) });
+  protected readonly gestion = consulta({ stream: () => this.http.get<GestionUsuarios>(api('/api/v1/usuarios/gestion')) });
 
   protected nombresSucursales(u: Usuario): string {
     if (u.sucursales.length === 0) return 'Todas';

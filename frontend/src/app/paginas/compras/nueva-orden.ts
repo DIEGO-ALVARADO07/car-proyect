@@ -1,7 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,6 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 import { api } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { fechaIso, hoy } from '../../core/fechas';
 import { OrdenCompra, Producto } from '../../core/modelos';
 import { BuscadorProducto } from '../../compartido/buscador-producto';
@@ -112,7 +112,7 @@ export class NuevaOrden {
   protected readonly guardando = signal(false);
   protected readonly total = computed(() => this.lineas().reduce((s, l) => s + (l.costo ?? 0) * l.cantidad, 0));
 
-  protected readonly orden = rxResource({
+  protected readonly orden = consulta({
     params: () => this.id(),
     stream: ({ params }) => (params ? this.http.get<OrdenCompra>(api(`/api/v1/compras/ordenes/${params}`)) : of(undefined)),
   });

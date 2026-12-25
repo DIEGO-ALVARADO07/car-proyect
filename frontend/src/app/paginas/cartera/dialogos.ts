@@ -90,7 +90,7 @@ export class DialogoAbono {
   }
 }
 
-export interface ResultadoGestion {
+export interface DatosGestion {
   canal: string;
   resultado: string;
   fechaPromesaPago: string | null;
@@ -153,7 +153,7 @@ export interface ResultadoGestion {
   `,
 })
 export class DialogoGestion {
-  private readonly ref = inject(MatDialogRef<DialogoGestion, ResultadoGestion>);
+  private readonly ref = inject(MatDialogRef<DialogoGestion, DatosGestion>);
   protected readonly canales = CANALES_GESTION;
   protected readonly resultados = RESULTADOS_GESTION;
   protected readonly hoy = hoy();

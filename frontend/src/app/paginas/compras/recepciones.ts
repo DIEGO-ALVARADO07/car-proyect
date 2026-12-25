@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Pagina, Recepcion, RecepcionResumen } from '../../core/modelos';
 import { ESTADOS_RECEPCION } from '../../core/textos';
 import { SelectorProveedor } from '../../compartido/selector-proveedor';
@@ -151,7 +151,7 @@ export class Recepciones {
   protected readonly estado = signal('');
   protected readonly pagina = signal(0);
 
-  protected readonly recepciones = rxResource({
+  protected readonly recepciones = consulta({
     params: () => ({ estado: this.estado(), pagina: this.pagina() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', 20);

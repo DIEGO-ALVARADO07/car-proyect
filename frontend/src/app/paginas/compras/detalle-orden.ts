@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -9,6 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { OrdenCompra, Recepcion } from '../../core/modelos';
 import { ESTADOS_ORDEN } from '../../core/textos';
@@ -88,7 +88,7 @@ export class DetalleOrden {
   protected readonly estados = ESTADOS_ORDEN;
   protected readonly ocupado = signal(false);
 
-  protected readonly orden = rxResource({
+  protected readonly orden = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<OrdenCompra>(api(`/api/v1/compras/ordenes/${params}`)),
   });

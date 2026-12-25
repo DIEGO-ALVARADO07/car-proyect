@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,24 +12,16 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, debounceTime, map, of, startWith } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
+import { valoresDe } from '../../core/filtros';
 import { Pagina, SesionCaja, Usuario } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { metodoPago, tipoMovimiento } from '../../core/textos';
 
-interface SesionResumen {
-  id: string;
-  cajaNombre: string;
-  usuarioNombre: string;
-  estado: 'abierta' | 'cerrada';
-  abiertaEn: string;
-  montoApertura: number;
-  efectivoEsperado: number;
-  cerradaEn: string | null;
-  efectivoContado: number | null;
-  diferencia: number | null;
-}
+/** En la lista no llegan los movimientos ni el arqueo. */
+type SesionResumen = Omit<SesionCaja, 'justificacion' | 'porMetodo' | 'movimientos'>;
 
 /** RF-CAJ-04: cajas abiertas y cerradas con su arqueo. El vendedor ve las suyas; quien supervisa, todas. */
 @Component({
@@ -133,19 +124,17 @@ export class HistorialCaja {
     estado: new FormControl<string | null>(null),
     usuarioId: new FormControl<string | null>(null),
   });
-  private readonly valores = toSignal(this.filtros.valueChanges.pipe(startWith(null), debounceTime(300), map(() => this.filtros.getRawValue())), {
-    initialValue: this.filtros.getRawValue(),
-  });
+  private readonly valores = valoresDe(this.filtros);
 
   /** El filtro por usuario solo para quien ve todas las cajas y puede listar usuarios. */
-  protected readonly usuarios = rxResource({
+  protected readonly usuarios = consulta({
     stream: () =>
       this.sesion.tiene('caja.supervisar') && this.sesion.tiene('usuarios.gestionar')
         ? this.http.get<Usuario[]>(api('/api/v1/usuarios')).pipe(catchError(() => of([] as Usuario[])))
         : of([] as Usuario[]),
   });
 
-  protected readonly sesiones = rxResource({
+  protected readonly sesiones = consulta({
     params: () => ({ ...this.valores(), pagina: this.pagina() }),
     stream: ({ params: f }) => {
       let p = new HttpParams().set('pagina', f.pagina + 1).set('tamano', 20);
@@ -236,7 +225,7 @@ export class DetalleSesionCaja {
   protected readonly metodo = metodoPago;
   protected readonly tipo = tipoMovimiento;
 
-  protected readonly caja = rxResource({
+  protected readonly caja = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<SesionCaja>(api(`/api/v1/caja/sesiones/${params}`)),
   });

@@ -1,18 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Notificacion, Pagina } from '../../core/modelos';
-import { rutaNotificacion } from '../../layout/campanita';
+import { CentroNotificaciones, rutaNotificacion } from '../../core/notificaciones';
 
 /** RF-NOT-01: todas mis notificaciones, la más reciente primero. */
 @Component({
@@ -66,11 +65,12 @@ export class Notificaciones {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
+  private readonly centro = inject(CentroNotificaciones);
   protected readonly error = mensajeError;
   protected readonly soloNoLeidas = signal(false);
   protected readonly pagina = signal(0);
 
-  protected readonly lista = rxResource({
+  protected readonly lista = consulta({
     params: () => ({ solo: this.soloNoLeidas(), pagina: this.pagina() }),
     stream: ({ params }) =>
       this.http.get<Pagina<Notificacion>>(api('/api/v1/notificaciones'), {
@@ -83,13 +83,7 @@ export class Notificaciones {
   }
 
   protected async abrir(n: Notificacion): Promise<void> {
-    if (!n.leida) {
-      try {
-        await firstValueFrom(this.http.post(api(`/api/v1/notificaciones/${n.id}/leida`), {}));
-      } catch {
-        // No impide abrir lo que avisa.
-      }
-    }
+    if (!n.leida) await this.centro.leer(n.id);
     const destino = rutaNotificacion(n);
     if (destino) await this.router.navigate(destino);
     else this.lista.reload();
@@ -97,7 +91,7 @@ export class Notificaciones {
 
   protected async todasLeidas(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post(api('/api/v1/notificaciones/leidas'), {}));
+      await this.centro.leerTodas();
       this.avisos.ok('Todas marcadas como leídas.');
       this.lista.reload();
     } catch (e) {

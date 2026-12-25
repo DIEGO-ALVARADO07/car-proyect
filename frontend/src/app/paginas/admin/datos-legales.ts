@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,6 +12,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { fechaIso, hoy } from '../../core/fechas';
 import { FestivosAnio, TasaUsura, ValorUvt } from '../../core/modelos';
 
@@ -154,9 +154,9 @@ export class DatosLegales {
   protected readonly cambiados = signal(false);
   private readonly hoyIso = fechaIso(hoy());
 
-  protected readonly tasas = rxResource({ stream: () => this.http.get<TasaUsura[]>(api('/api/v1/admin/tasas-usura')) });
-  protected readonly uvts = rxResource({ stream: () => this.http.get<ValorUvt[]>(api('/api/v1/admin/uvt')) });
-  protected readonly festivos = rxResource({
+  protected readonly tasas = consulta({ stream: () => this.http.get<TasaUsura[]>(api('/api/v1/admin/tasas-usura')) });
+  protected readonly uvts = consulta({ stream: () => this.http.get<ValorUvt[]>(api('/api/v1/admin/uvt')) });
+  protected readonly festivos = consulta({
     params: () => this.anio(),
     stream: ({ params }) => this.http.get<FestivosAnio>(api(`/api/v1/admin/festivos/${params}`)),
   });

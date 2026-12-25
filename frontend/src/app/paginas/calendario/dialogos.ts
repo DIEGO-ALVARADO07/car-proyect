@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -12,6 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom, map } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
 import { fechaIso, hoy } from '../../core/fechas';
 import { CategoriaGasto, Obligacion, Ocurrencia, ProveedorOpcion } from '../../core/modelos';
 import { FRECUENCIAS_OBLIGACION, METODOS_PAGO } from '../../core/textos';
@@ -190,10 +191,10 @@ export class DialogoObligacion {
   protected readonly frecuencias = Object.entries(FRECUENCIAS_OBLIGACION);
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly categorias = rxResource({
+  protected readonly categorias = consulta({
     stream: () => this.http.get<CategoriaGasto[]>(api('/api/v1/gastos/categorias')).pipe(map(cs => cs.filter(c => c.activa))),
   });
-  protected readonly proveedores = rxResource({ stream: () => this.http.get<ProveedorOpcion[]>(api('/api/v1/proveedores/opciones')) });
+  protected readonly proveedores = consulta({ stream: () => this.http.get<ProveedorOpcion[]>(api('/api/v1/proveedores/opciones')) });
   protected readonly form = inject(FormBuilder).group({
     nombre: [this.actual?.nombre ?? '', Validators.required],
     categoriaGastoId: [this.actual?.categoriaGastoId ?? (null as string | null), Validators.required],

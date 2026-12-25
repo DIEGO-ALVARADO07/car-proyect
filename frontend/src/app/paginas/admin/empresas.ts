@@ -2,7 +2,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -13,9 +12,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { debounceTime, distinctUntilChanged, firstValueFrom, map, startWith } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
+import { valoresDe } from '../../core/filtros';
 import { EmpresaAdmin } from '../../core/modelos';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
 
@@ -234,11 +235,9 @@ export class Empresas {
   protected readonly estados = ESTADOS;
   protected readonly estado = signal('');
   protected readonly buscar = new FormControl('', { nonNullable: true });
-  private readonly texto = toSignal(this.buscar.valueChanges.pipe(startWith(''), debounceTime(300), map(t => t.trim()), distinctUntilChanged()), {
-    initialValue: '',
-  });
+  private readonly texto = valoresDe(this.buscar);
 
-  protected readonly empresas = rxResource({
+  protected readonly empresas = consulta({
     params: () => ({ buscar: this.texto(), estado: this.estado() }),
     stream: ({ params }) => {
       let p = new HttpParams();

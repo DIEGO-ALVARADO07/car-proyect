@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -10,23 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api } from '../core/api';
 import { Notificacion, Pagina } from '../core/modelos';
-import { PushNavegador } from '../core/push';
-
-/** Adónde lleva cada notificación según lo que la originó. */
-export function rutaNotificacion(n: Notificacion): unknown[] | null {
-  switch (n.entidadTipo) {
-    case 'venta': return n.entidadId ? ['/ventas', n.entidadId] : ['/ventas'];
-    case 'credito': return n.entidadId ? ['/cartera', n.entidadId] : ['/cartera'];
-    case 'solicitud_credito': return ['/solicitudes-credito'];
-    case 'producto': return n.entidadId ? ['/productos', n.entidadId] : ['/productos'];
-    case 'faltantes': return ['/compras/faltantes'];
-    case 'sesion_caja': return ['/caja'];
-    case 'finanzas': return ['/inicio'];
-    case 'obligacion': return ['/calendario'];
-    case 'importacion': return n.entidadId ? ['/importaciones', n.entidadId] : ['/productos/pendientes'];
-    default: return null;
-  }
-}
+import { CentroNotificaciones, rutaNotificacion } from '../core/notificaciones';
 
 /** RF-NOT-01: la campanita con el número sin leer (se revisa cada minuto) y las últimas notificaciones. */
 @Component({
@@ -72,28 +56,15 @@ export function rutaNotificacion(n: Notificacion): unknown[] | null {
 export class Campanita {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  protected readonly noLeidas = signal(0);
+  private readonly centro = inject(CentroNotificaciones);
+  protected readonly noLeidas = this.centro.noLeidas;
   protected readonly lista = signal<Notificacion[]>([]);
   protected readonly cargando = signal(false);
 
   constructor() {
-    void this.contar();
-    const cada = setInterval(() => void this.contar(), 60_000);
+    void this.centro.contar();
+    const cada = setInterval(() => void this.centro.contar(), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(cada));
-    // Un push que llega con la aplicación abierta (o una notificación abierta desde el sistema) actualiza el número.
-    const push = inject(PushNavegador);
-    effect(() => {
-      if (push.llegadas()) void this.contar();
-    });
-  }
-
-  private async contar(): Promise<void> {
-    try {
-      const r = await firstValueFrom(this.http.get<{ noLeidas: number }>(api('/api/v1/notificaciones/no-leidas')));
-      this.noLeidas.set(r.noLeidas);
-    } catch {
-      // Sin conexión: se vuelve a intentar en el siguiente minuto.
-    }
   }
 
   protected async abrir(): Promise<void> {
@@ -111,22 +82,14 @@ export class Campanita {
   }
 
   protected async ir(n: Notificacion): Promise<void> {
-    if (!n.leida) {
-      try {
-        await firstValueFrom(this.http.post(api(`/api/v1/notificaciones/${n.id}/leida`), {}));
-        this.noLeidas.update(x => Math.max(0, x - 1));
-      } catch {
-        // No impide abrir lo que avisa.
-      }
-    }
+    if (!n.leida) await this.centro.leer(n.id);
     const destino = rutaNotificacion(n);
     if (destino) await this.router.navigate(destino);
   }
 
   protected async todasLeidas(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post(api('/api/v1/notificaciones/leidas'), {}));
-      this.noLeidas.set(0);
+      await this.centro.leerTodas();
       this.lista.update(l => l.map(n => ({ ...n, leida: true })));
     } catch {
       // Se reintenta la próxima vez.

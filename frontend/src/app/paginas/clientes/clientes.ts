@@ -1,6 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,8 +10,10 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
-import { debounceTime, distinctUntilChanged, firstValueFrom, map, startWith } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
+import { valoresDe } from '../../core/filtros';
 import { Cliente, ClienteResumen, Pagina } from '../../core/modelos';
 import { DatosCliente, DialogoCliente } from './dialogo-cliente';
 
@@ -76,16 +77,13 @@ export class Clientes {
   protected readonly pagina = signal(0);
   protected readonly tamano = signal(20);
   protected readonly buscar = new FormControl('', { nonNullable: true });
-  private readonly texto = toSignal(
-    this.buscar.valueChanges.pipe(startWith(''), debounceTime(300), map(t => t.trim()), distinctUntilChanged()),
-    { initialValue: '' },
-  );
+  private readonly texto = valoresDe(this.buscar);
 
   constructor() {
     this.buscar.valueChanges.subscribe(() => this.pagina.set(0));
   }
 
-  protected readonly clientes = rxResource({
+  protected readonly clientes = consulta({
     params: () => ({ q: this.texto(), pagina: this.pagina(), tamano: this.tamano() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', params.tamano);

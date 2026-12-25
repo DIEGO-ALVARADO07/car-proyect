@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,6 +9,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Categoria, Marca } from '../../core/modelos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
 
@@ -80,8 +80,8 @@ export class Catalogo {
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
 
-  protected readonly categorias = rxResource({ stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')) });
-  protected readonly marcas = rxResource({ stream: () => this.http.get<Marca[]>(api('/api/v1/marcas')) });
+  protected readonly categorias = consulta({ stream: () => this.http.get<Categoria[]>(api('/api/v1/categorias')) });
+  protected readonly marcas = consulta({ stream: () => this.http.get<Marca[]>(api('/api/v1/marcas')) });
 
   protected readonly arbol = computed(() => {
     const todas = this.categorias.value() ?? [];

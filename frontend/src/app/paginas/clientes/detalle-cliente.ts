@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, UpperCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Cliente, FichaCliente } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ESTADOS_CREDITO } from '../../core/textos';
@@ -135,7 +135,7 @@ export class DetalleCliente {
   protected readonly habilitado = new FormControl(false, { nonNullable: true });
   protected readonly cupo = new FormControl(0, { nonNullable: true });
 
-  protected readonly ficha = rxResource({
+  protected readonly ficha = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<FichaCliente>(api(`/api/v1/clientes/${params}/ficha`)),
   });
@@ -155,7 +155,7 @@ export class DetalleCliente {
       this.dialogo.open<DialogoCliente, DatosCliente, Cliente>(DialogoCliente, { data: { cliente: c } }).afterClosed(),
     );
     if (r) {
-      this.ficha.update(f => f && { ...f, cliente: r });
+      this.ficha.update(f => ({ ...f, cliente: r }));
       this.avisos.ok('Cliente actualizado.');
     }
   }

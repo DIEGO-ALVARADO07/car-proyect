@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +9,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { Importacion, Pagina } from '../../core/modelos';
 import { ESTADOS_IMPORTACION } from '../../core/textos';
@@ -74,7 +74,7 @@ export class Importaciones {
   protected readonly estados = ESTADOS_IMPORTACION;
   protected readonly subiendo = signal(false);
 
-  protected readonly historial = rxResource({
+  protected readonly historial = consulta({
     stream: () => this.http.get<Pagina<Importacion>>(api('/api/v1/importaciones'), { params: new HttpParams().set('tamano', 20) }),
   });
 

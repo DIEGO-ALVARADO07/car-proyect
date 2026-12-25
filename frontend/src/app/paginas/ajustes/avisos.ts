@@ -1,7 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -14,6 +13,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { ConfiguracionAvisos, EnvioNotificacion, Pagina, ReglaNotificacion } from '../../core/modelos';
 import { DESTINATARIOS, ESTADOS_ENVIO } from '../../core/textos';
 
@@ -125,7 +125,7 @@ export class AvisosEmpresa {
   protected readonly ocupado = signal(false);
   protected readonly editables = signal<ReglaNotificacion[]>([]);
 
-  protected readonly configuracion = rxResource({ stream: () => this.http.get<ConfiguracionAvisos>(api('/api/v1/notificaciones/reglas')) });
+  protected readonly configuracion = consulta({ stream: () => this.http.get<ConfiguracionAvisos>(api('/api/v1/notificaciones/reglas')) });
 
   /** Las reglas que cambiaron frente a lo guardado. */
   protected readonly cambiadas = computed(() => {
@@ -164,7 +164,7 @@ export class AvisosEmpresa {
         ),
       );
       this.avisos.ok('Avisos guardados.');
-      this.configuracion.update(c => c && { ...c, reglas });
+      this.configuracion.update(c => ({ ...c, reglas }));
     } catch (e) {
       this.avisos.error(e);
     } finally {
@@ -240,7 +240,7 @@ export class Envios {
   protected readonly estado = signal('');
   protected readonly pagina = signal(0);
 
-  protected readonly envios = rxResource({
+  protected readonly envios = consulta({
     params: () => ({ canal: this.canal(), estado: this.estado(), pagina: this.pagina() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', 20);

@@ -94,7 +94,7 @@ export const routes: Routes = [
       {
         path: 'inventario/sin-movimiento',
         canActivate: [conPermiso('reportes.ver')],
-        loadComponent: () => import('./paginas/inventario/inventario-quieto').then(m => m.InventarioQuieto),
+        loadComponent: () => import('./paginas/inventario/inventario-quieto').then(m => m.PantallaInventarioQuieto),
         title: 'Inventario quieto',
       },
       {
@@ -118,7 +118,7 @@ export const routes: Routes = [
       {
         path: 'calendario',
         canActivate: [conPermiso('calendario.ver')],
-        loadComponent: () => import('./paginas/calendario/calendario').then(m => m.Calendario),
+        loadComponent: () => import('./paginas/calendario/calendario').then(m => m.PantallaCalendario),
         title: 'Calendario de pagos',
       },
       {

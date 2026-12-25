@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,6 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { AjustesEmpresa, PoliticaCredito, Sucursal } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { AvisosEmpresa, Envios } from './avisos';
@@ -247,7 +248,7 @@ export class Ajustes {
   protected readonly ocupado = signal(false);
   protected readonly stockNegativo = new FormControl(false, { nonNullable: true });
 
-  protected readonly ajustes = rxResource({
+  protected readonly ajustes = consulta({
     // Quien solo configura avisos entra a esta pantalla sin ninguna de estas secciones.
     params: () => ['empresa.configurar', 'sucursales.gestionar', 'cartera.politicas'].some(p => this.sesion.tiene(p)) || undefined,
     stream: () => this.http.get<AjustesEmpresa>(api('/api/v1/empresa/ajustes')),
@@ -293,7 +294,7 @@ export class Ajustes {
   protected async guardarPolitica(): Promise<void> {
     await this.hacer(async () => {
       const politica = await firstValueFrom(this.http.put<PoliticaCredito>(api('/api/v1/cartera/politica'), this.credito.getRawValue()));
-      this.ajustes.update(a => a && { ...a, politica });
+      this.ajustes.update(a => ({ ...a, politica }));
       this.avisos.ok('Política de crédito guardada. Aplica a los créditos nuevos.');
     });
   }
@@ -308,8 +309,8 @@ export class Ajustes {
   /** Cambia solo la lista de sucursales: volver a pedir los ajustes borraría lo que esté sin guardar en las otras pestañas. */
   private reemplazar(s: Sucursal): void {
     this.ajustes.update(a => {
-      const lista = a?.sucursales ?? [];
-      return a && { ...a, sucursales: lista.some(x => x.id === s.id) ? lista.map(x => (x.id === s.id ? s : x)) : [...lista, s] };
+      const lista = a.sucursales ?? [];
+      return { ...a, sucursales: lista.some(x => x.id === s.id) ? lista.map(x => (x.id === s.id ? s : x)) : [...lista, s] };
     });
   }
 

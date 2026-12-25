@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, model } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { api } from '../core/api';
+import { consulta } from '../core/consulta';
 import { ProveedorOpcion } from '../core/modelos';
 
 /** Lista desplegable de los proveedores activos. Uso: <app-selector-proveedor [(valor)]="proveedorId" />. */
@@ -31,5 +31,5 @@ export class SelectorProveedor {
   readonly deshabilitado = input(false);
 
   private readonly http = inject(HttpClient);
-  protected readonly proveedores = rxResource({ stream: () => this.http.get<ProveedorOpcion[]>(api('/api/v1/proveedores/opciones')) });
+  protected readonly proveedores = consulta({ stream: () => this.http.get<ProveedorOpcion[]>(api('/api/v1/proveedores/opciones')) });
 }

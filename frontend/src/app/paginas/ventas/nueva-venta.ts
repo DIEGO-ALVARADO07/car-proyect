@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,13 +15,16 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, firstValueFrom, map, of, startWith } from 'rxjs';
+import { firstValueFrom, map, of } from 'rxjs';
 import { api, codigoError, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { fechaIso, hoy, sumarDias } from '../../core/fechas';
+import { textoDe, valoresDe } from '../../core/filtros';
 import { ClienteResumen, MetodoPago, Pagina, PlanCredito, Producto, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { METODOS_PAGO } from '../../core/textos';
+import { BuscadorProducto } from '../../compartido/buscador-producto';
 import { DialogoCliente } from '../clientes/dialogo-cliente';
 
 interface LineaCarrito {
@@ -45,7 +48,7 @@ const COP = 'COP';
   imports: [
     ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, UpperCasePipe, MatAutocompleteModule, MatButtonModule,
     MatButtonToggleModule, MatCardModule, MatDatepickerModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, MatTooltipModule,
+    MatSelectModule, MatTooltipModule, BuscadorProducto,
   ],
   template: `
     <h1 class="titulo-pagina">Nueva venta</h1>
@@ -62,26 +65,7 @@ const COP = 'COP';
 
     <div class="venta">
       <section class="productos">
-        <mat-form-field class="buscador">
-          <mat-label>Buscar producto por referencia o nombre</mat-label>
-          <mat-icon matPrefix>search</mat-icon>
-          <input matInput [formControl]="buscarProducto" [matAutocomplete]="autoProducto" autocomplete="off" />
-          <mat-autocomplete #autoProducto="matAutocomplete" autoActiveFirstOption [displayWith]="sinTexto"
-            (optionSelected)="agregar($event)">
-            @for (p of encontrados.value() ?? []; track p.id) {
-              <mat-option [value]="p" [disabled]="!vendible(p)">
-                <div class="opcion">
-                  <span><strong>{{ p.referencia }}</strong> {{ p.nombre }}</span>
-                  <span class="detalle">
-                    @if (p.precioVenta !== null) { {{ p.precioVenta | currency: cop : 'symbol-narrow' : '1.0-0' }} · }
-                    stock {{ p.stock | number: '1.0-2' }}
-                    @if (!vendible(p)) { · sin precio o inactivo }
-                  </span>
-                </div>
-              </mat-option>
-            }
-          </mat-autocomplete>
-        </mat-form-field>
+        <app-buscador-producto etiqueta="Buscar producto por referencia o nombre" [paraVender]="true" (elegido)="agregar($event)" />
 
         @if (lineas().length === 0) {
           <p class="vacio">Busque un producto y selecciónelo para agregarlo a la venta.</p>
@@ -267,9 +251,7 @@ const COP = 'COP';
     .venta { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
     /* Según el espacio libre (el menú lateral ocupa parte de la ventana), no según la ventana. */
     @container (max-width: 860px) { .venta { grid-template-columns: 1fr; } }
-    .buscador, .ancho { width: 100%; }
-    .opcion { display: flex; flex-direction: column; line-height: 1.3; padding: 4px 0; }
-    .opcion .detalle { font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+    .ancho { width: 100%; }
     .vacio { color: var(--mat-sys-on-surface-variant); padding: 24px 0; }
     .carrito { width: 100%; border-collapse: collapse; }
     .carrito th, .carrito td { padding: 6px 8px; border-bottom: 1px solid var(--mat-sys-outline-variant); text-align: left; }
@@ -318,7 +300,6 @@ export class NuevaVenta {
   protected readonly cliente = signal<ClienteResumen | null>(null);
   protected readonly pagos = signal<PagoCarrito[]>([{ metodoPago: 'efectivo', valor: 0, referencia: '' }]);
 
-  protected readonly buscarProducto = new FormControl<string | Producto>('', { nonNullable: true });
   protected readonly buscarCliente = new FormControl<string | ClienteResumen>('', { nonNullable: true });
   protected readonly descuentoGeneral = new FormControl(0, { nonNullable: true, validators: Validators.min(0) });
   protected readonly recibido = new FormControl<number | null>(null);
@@ -331,23 +312,12 @@ export class NuevaVenta {
     primerVencimiento: [sumarDias(hoy(), 30), Validators.required],
   });
 
-  private readonly textoProducto = this.texto(this.buscarProducto);
-  private readonly textoCliente = this.texto(this.buscarCliente);
+  private readonly textoCliente = textoDe(this.buscarCliente);
   private readonly valorDescuento = toSignal(this.descuentoGeneral.valueChanges, { initialValue: 0 });
   private readonly valorRecibido = toSignal(this.recibido.valueChanges, { initialValue: null });
-  private readonly valoresCredito = toSignal(this.credito.valueChanges.pipe(startWith(this.credito.value), debounceTime(400)), {
-    initialValue: this.credito.value,
-  });
+  private readonly valoresCredito = valoresDe(this.credito, 400);
 
-  protected readonly encontrados = rxResource({
-    params: () => this.textoProducto(),
-    stream: ({ params }) =>
-      params.length < 2
-        ? of([] as Producto[])
-        : this.http.get<Producto[]>(api('/api/v1/productos/buscar'), { params: new HttpParams().set('q', params).set('limite', 10) }),
-  });
-
-  protected readonly clientes = rxResource({
+  protected readonly clientes = consulta({
     params: () => this.textoCliente(),
     stream: ({ params }) =>
       params.length < 2
@@ -370,7 +340,7 @@ export class NuevaVenta {
   );
   protected readonly cambio = computed(() => (Number(this.valorRecibido()) || 0) - this.efectivoACobrar());
 
-  protected readonly plan = rxResource({
+  protected readonly plan = consulta({
     params: () => {
       const v = this.valoresCredito();
       const capital = this.total() - (Number(v.cuotaInicial) || 0);
@@ -409,33 +379,16 @@ export class NuevaVenta {
     }
   }
 
-  private texto(control: FormControl<string | object>) {
-    return toSignal(
-      control.valueChanges.pipe(
-        map(v => (typeof v === 'string' ? v.trim() : '')),
-        debounceTime(250),
-        distinctUntilChanged(),
-      ),
-      { initialValue: '' },
-    );
-  }
-
-  protected vendible(p: Producto): boolean {
-    return p.estado === 'activo' && p.precioVenta !== null;
-  }
-
   protected subtotalLinea(l: LineaCarrito): number {
     return (l.producto.precioVenta ?? 0) * l.cantidad - l.descuento;
   }
 
-  protected agregar(e: MatAutocompleteSelectedEvent): void {
-    const p = e.option.value as Producto;
+  protected agregar(p: Producto): void {
     this.lineas.update(ls => {
       const i = ls.findIndex(l => l.producto.id === p.id);
       if (i < 0) return [...ls, { producto: p, cantidad: 1, descuento: 0 }];
       return ls.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l));
     });
-    this.buscarProducto.setValue('');
   }
 
   protected cambiar(i: number, campo: 'cantidad' | 'descuento', e: Event): void {

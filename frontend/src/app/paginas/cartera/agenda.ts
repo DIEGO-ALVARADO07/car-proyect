@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
 import { AgendaCobro } from '../../core/modelos';
 import { CANALES_GESTION, RESULTADOS_GESTION, texto } from '../../core/textos';
 
@@ -80,7 +80,7 @@ export class Agenda {
   protected readonly canal = (v: string | null) => texto(CANALES_GESTION, v);
   protected readonly resultado = (v: string | null) => texto(RESULTADOS_GESTION, v);
 
-  protected readonly agenda = rxResource({
+  protected readonly agenda = consulta({
     stream: () => this.http.get<AgendaCobro[]>(api('/api/v1/cartera/agenda')),
   });
 

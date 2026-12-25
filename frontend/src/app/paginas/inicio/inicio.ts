@@ -1,7 +1,6 @@
 import { CurrencyPipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -12,6 +11,7 @@ import { api, mensajeError } from '../../core/api';
 import { PanelFinanzas, Periodo } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 
 interface Indicador {
@@ -43,7 +43,7 @@ interface Indicador {
       @if (panel.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
       @if (panel.error(); as e) { <p class="error">{{ mensaje(e) }}</p> }
 
-      @if (panel.hasValue()) {
+      @if (panel.value(); as p) {
         <div class="indicadores">
           @for (i of indicadores(); track i.titulo) {
             <mat-card appearance="outlined">
@@ -64,10 +64,10 @@ interface Indicador {
         <mat-card appearance="outlined" class="tabla">
           <mat-card-header><mat-card-title>Lo más vendido</mat-card-title></mat-card-header>
           <mat-card-content>
-            @if (panel.value().topPorVentas.length === 0) {
+            @if (p.topPorVentas.length === 0) {
               <p>Todavía no hay ventas en este periodo.</p>
             } @else {
-              <table mat-table [dataSource]="panel.value().topPorVentas">
+              <table mat-table [dataSource]="p.topPorVentas">
                 <ng-container matColumnDef="producto">
                   <th mat-header-cell *matHeaderCellDef>Producto</th>
                   <td mat-cell *matCellDef="let p">{{ p.referencia }} · {{ p.descripcion }}</td>
@@ -121,14 +121,15 @@ export class Inicio {
     }
   }
 
-  protected readonly panel = rxResource({
+  protected readonly panel = consulta({
     params: () => (this.verFinanzas ? this.periodo() : undefined),
     stream: ({ params }) => this.http.get<PanelFinanzas>(api('/api/v1/finanzas/panel'), { params: { periodo: params } }),
   });
 
   protected readonly indicadores = computed<Indicador[]>(() => {
-    if (!this.panel.hasValue()) return [];
-    const { actual: a, variacion: v } = this.panel.value();
+    const panel = this.panel.value();
+    if (!panel) return [];
+    const { actual: a, variacion: v } = panel;
     return [
       { titulo: 'Ventas', valor: a.totalVentas, variacion: v.totalVentas },
       { titulo: 'Margen bruto', valor: a.margenBruto, variacion: v.margenBruto },

@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Devolucion, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { FACTURACION, metodoPago } from '../../core/textos';
@@ -155,7 +155,7 @@ export class DetalleVenta {
   protected readonly metodo = metodoPago;
   protected readonly error = mensajeError;
 
-  protected readonly venta = rxResource({
+  protected readonly venta = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<Venta>(api(`/api/v1/ventas/${params}`)),
   });

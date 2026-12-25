@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -18,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { Existencias, FichaProducto, MovimientoInventario, Pagina, ProductoDetalle, ProveedorDelProducto } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
@@ -355,12 +355,12 @@ export class DetalleProducto {
   protected readonly tipo = signal('');
   protected readonly pagina = signal(0);
 
-  protected readonly ficha = rxResource({
+  protected readonly ficha = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<FichaProducto>(api(`/api/v1/productos/${params}/ficha`)),
   });
   protected readonly variasSucursales = computed(() => (this.ficha.value()?.existencias.sucursales ?? []).length > 1);
-  protected readonly kardex = rxResource({
+  protected readonly kardex = consulta({
     params: () => ({ id: this.id(), tipo: this.tipo(), pagina: this.pagina() }),
     stream: ({ params }) => {
       let p = new HttpParams().set('pagina', params.pagina + 1).set('tamano', 20);
@@ -432,7 +432,7 @@ export class DetalleProducto {
   protected async cambiarEstado(p: ProductoDetalle, accion: 'activar' | 'inactivar'): Promise<void> {
     try {
       const producto = await firstValueFrom(this.http.post<ProductoDetalle>(api(`/api/v1/productos/${p.id}/${accion}`), {}));
-      this.ficha.update(f => f && { ...f, producto });
+      this.ficha.update(f => ({ ...f, producto }));
       this.avisos.ok(accion === 'activar' ? 'Producto reactivado.' : 'Producto inactivado.');
     } catch (e) {
       this.avisos.error(e);

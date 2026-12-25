@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,6 +12,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { PreferenciasNotificacion } from '../../core/modelos';
 import { ErrorPush, EstadoPush, PushNavegador } from '../../core/push';
 import { Sesion } from '../../core/sesion';
@@ -138,7 +138,7 @@ export class MiCuenta {
   });
 
   /** El Super Admin no es de una empresa: no tiene notificaciones. */
-  protected readonly preferencias = rxResource({
+  protected readonly preferencias = consulta({
     params: () => (this.sesion.usuario()?.tenantId ? true : undefined),
     stream: () => this.http.get<PreferenciasNotificacion>(api('/api/v1/notificaciones/preferencias')),
   });

@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,10 +11,11 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, map, startWith } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
+import { valoresDe } from '../../core/filtros';
 import { CreditoResumen, Pagina } from '../../core/modelos';
 import { ESTADOS_CREDITO } from '../../core/textos';
 
@@ -115,21 +115,13 @@ export class Cartera {
     estado: new FormControl('', { nonNullable: true }),
     moraMinima: new FormControl<number | null>(null),
   });
-  private readonly valores = toSignal(
-    this.filtros.valueChanges.pipe(
-      startWith(this.filtros.value),
-      debounceTime(300),
-      map(() => this.filtros.getRawValue()),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-    ),
-    { initialValue: this.filtros.getRawValue() },
-  );
+  private readonly valores = valoresDe(this.filtros);
 
   constructor() {
     this.filtros.valueChanges.subscribe(() => this.pagina.set(0));
   }
 
-  protected readonly creditos = rxResource({
+  protected readonly creditos = consulta({
     params: () => ({ ...this.valores(), pagina: this.pagina(), tamano: this.tamano() }),
     stream: ({ params }) =>
       this.http.get<Pagina<CreditoResumen>>(api('/api/v1/cartera/creditos'), {

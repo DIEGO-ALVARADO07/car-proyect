@@ -5,6 +5,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Messaging } from 'firebase/messaging';
 import { firstValueFrom } from 'rxjs';
 import { api } from './api';
+import { CentroNotificaciones } from './notificaciones';
 import { Sesion } from './sesion';
 
 /** Lo que la API entrega para pedir el token (GET /notificaciones/push/configuracion). */
@@ -44,10 +45,9 @@ export class PushNavegador {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly sesion = inject(Sesion);
+  private readonly centro = inject(CentroNotificaciones);
 
   readonly estado = signal<EstadoPush>('revisando');
-  /** Cambia con cada aviso que llega mientras la aplicación está abierta (la campanita vuelve a contar). */
-  readonly llegadas = signal(0);
 
   private configuracion?: Promise<ConfiguracionPush>;
   private mensajeria?: Messaging;
@@ -55,7 +55,7 @@ export class PushNavegador {
   constructor() {
     if (!this.soportado()) return;
     navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ tipo?: string; ruta?: string; notificacionId?: string }>) => {
-      if (e.data?.tipo === 'notificacion') this.llegadas.update(n => n + 1);
+      if (e.data?.tipo === 'notificacion') void this.centro.contar();
       if (e.data?.tipo === 'abrir' && e.data.ruta) void this.abrir(e.data.ruta, e.data.notificacionId);
     });
     navigator.serviceWorker.startMessages();
@@ -167,14 +167,7 @@ export class PushNavegador {
   }
 
   private async abrir(ruta: string, notificacionId?: string): Promise<void> {
-    if (notificacionId) {
-      try {
-        await firstValueFrom(this.http.post(api(`/api/v1/notificaciones/${notificacionId}/leida`), {}));
-        this.llegadas.update(n => n + 1);
-      } catch {
-        // No impide abrir lo que avisa.
-      }
-    }
+    if (notificacionId) await this.centro.leer(notificacionId);
     await this.router.navigateByUrl(ruta);
   }
 

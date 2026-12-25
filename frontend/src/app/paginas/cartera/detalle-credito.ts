@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,12 +11,13 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { Cargo, ComprobanteAbono, Credito, Gestion } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { CANALES_GESTION, ESTADOS_CREDITO, ESTADOS_CUOTA, FRECUENCIAS, RESULTADOS_GESTION, metodoPago, texto } from '../../core/textos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
 import { RecordatoriosCredito } from './recordatorios';
-import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, ResultadoAbono, ResultadoGestion } from './dialogos';
+import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, ResultadoAbono, DatosGestion } from './dialogos';
 
 /** RF-CAR-06 a 09, 25, 26: el crédito con su plan, abonos, gestiones de cobro y recargos por mora. */
 @Component({
@@ -169,7 +169,7 @@ export class DetalleCredito {
   protected readonly canal = (v: string) => texto(CANALES_GESTION, v);
   protected readonly resultado = (v: string) => texto(RESULTADOS_GESTION, v);
 
-  protected readonly credito = rxResource({
+  protected readonly credito = consulta({
     params: () => this.id(),
     stream: ({ params }) => this.http.get<Credito>(api(`/api/v1/cartera/creditos/${params}`)),
   });
@@ -210,7 +210,7 @@ export class DetalleCredito {
   }
 
   protected async gestionar(c: Credito): Promise<void> {
-    const r = await firstValueFrom(this.dialogo.open<DialogoGestion, unknown, ResultadoGestion>(DialogoGestion).afterClosed());
+    const r = await firstValueFrom(this.dialogo.open<DialogoGestion, unknown, DatosGestion>(DialogoGestion).afterClosed());
     if (!r) return;
     try {
       const g = await firstValueFrom(this.http.post<Gestion>(api(`/api/v1/cartera/creditos/${c.id}/gestiones`), r));

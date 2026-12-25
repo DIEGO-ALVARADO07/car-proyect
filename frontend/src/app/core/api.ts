@@ -28,7 +28,7 @@ export function codigoError(error: unknown): string | undefined {
   return error instanceof HttpErrorResponse ? (error.error as Problema | null)?.code : undefined;
 }
 
-/** Los recursos (rxResource) envuelven el error HTTP en otro con `cause`. */
+/** Las consultas (consulta.ts) envuelven el error HTTP en otro con `cause`. */
 function original(error: unknown): unknown {
   return error instanceof Error && error.cause instanceof HttpErrorResponse ? error.cause : error;
 }

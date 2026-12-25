@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -12,8 +11,10 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { catchError, debounceTime, map, of, startWith } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
+import { consulta } from '../../core/consulta';
+import { valoresDe } from '../../core/filtros';
 import { EmpresaAdmin, Pagina, RegistroAuditoria, Usuario } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ENTIDADES_AUDITORIA, accionAuditoria, entidad } from '../../core/textos';
@@ -186,25 +187,22 @@ export class Auditoria {
     accion: new FormControl<string | null>(null),
     tenantId: new FormControl<string | null>(null),
   });
-  private readonly valores = toSignal(
-    this.filtros.valueChanges.pipe(startWith(null), debounceTime(300), map(() => this.filtros.getRawValue())),
-    { initialValue: this.filtros.getRawValue() },
-  );
+  private readonly valores = valoresDe(this.filtros);
 
   /** La lista de usuarios solo la puede pedir quien los gestiona; sin ese permiso no hay filtro por usuario. */
-  protected readonly usuarios = rxResource({
+  protected readonly usuarios = consulta({
     stream: () =>
       this.sesion.tiene('usuarios.gestionar')
         ? this.http.get<Usuario[]>(api('/api/v1/usuarios')).pipe(catchError(() => of([] as Usuario[])))
         : of([] as Usuario[]),
   });
 
-  protected readonly empresas = rxResource({
+  protected readonly empresas = consulta({
     params: () => this.global() || undefined,
     stream: () => this.http.get<EmpresaAdmin[]>(api('/api/v1/admin/empresas')).pipe(catchError(() => of([] as EmpresaAdmin[]))),
   });
 
-  protected readonly registros = rxResource({
+  protected readonly registros = consulta({
     params: () => ({ ...this.valores(), pagina: this.pagina(), global: this.global() }),
     stream: ({ params: f }) => {
       let p = new HttpParams().set('pagina', f.pagina + 1).set('tamano', 30);

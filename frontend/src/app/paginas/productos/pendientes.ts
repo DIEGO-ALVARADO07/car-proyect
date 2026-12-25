@@ -1,7 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { OpcionesCatalogo, Pagina, Producto, ResumenPendientes } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { campoFaltante } from '../../core/textos';
@@ -150,17 +150,17 @@ export class Pendientes {
     return !!(v.nombre?.trim() || v.categoriaId || v.marcaId || v.proveedorId || v.precioVenta !== null || v.costo !== null);
   });
 
-  protected readonly resumen = rxResource({
+  protected readonly resumen = consulta({
     stream: () => this.http.get<ResumenPendientes>(api('/api/v1/productos/pendientes/resumen')),
   });
-  protected readonly productos = rxResource({
+  protected readonly productos = consulta({
     params: () => this.pagina(),
     stream: ({ params }) =>
       this.http.get<Pagina<Producto>>(api('/api/v1/productos'), {
         params: new HttpParams().set('estado', 'pendiente').set('pagina', params + 1).set('tamano', 50),
       }),
   });
-  protected readonly opciones = rxResource({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
+  protected readonly opciones = consulta({ stream: () => this.http.get<OpcionesCatalogo>(api('/api/v1/catalogo/opciones')) });
 
   protected readonly camposResumen = computed(() =>
     Object.entries(this.resumen.value()?.porCampo ?? {})

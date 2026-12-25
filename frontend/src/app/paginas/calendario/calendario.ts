@@ -1,7 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -13,8 +12,9 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
+import { consulta } from '../../core/consulta';
 import { hoy } from '../../core/fechas';
-import { Calendario as CalendarioDto, Ocurrencia } from '../../core/modelos';
+import { Calendario, Ocurrencia } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { ESTADOS_OCURRENCIA } from '../../core/textos';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
@@ -111,7 +111,7 @@ import { DialogoAjusteOcurrencia, DialogoPago } from './dialogos';
     .vacio { color: var(--mat-sys-on-surface-variant); padding: 24px 0; }
   `,
 })
-export class Calendario {
+export class PantallaCalendario {
   private readonly http = inject(HttpClient);
   private readonly dialogo = inject(MatDialog);
   private readonly avisos = inject(Avisos);
@@ -125,12 +125,12 @@ export class Calendario {
   protected readonly vista = signal<'proximos' | 'mes'>('proximos');
   protected readonly mes = signal(new Date(hoy().getFullYear(), hoy().getMonth(), 1));
 
-  protected readonly calendario = rxResource({
+  protected readonly calendario = consulta({
     params: () => ({ vista: this.vista(), mes: this.mes() }),
     stream: ({ params }) =>
       params.vista === 'proximos'
-        ? this.http.get<CalendarioDto>(api('/api/v1/calendario/proximos'))
-        : this.http.get<CalendarioDto>(api('/api/v1/calendario'), {
+        ? this.http.get<Calendario>(api('/api/v1/calendario/proximos'))
+        : this.http.get<Calendario>(api('/api/v1/calendario'), {
             params: new HttpParams().set('mes', `${params.mes.getFullYear()}-${String(params.mes.getMonth() + 1).padStart(2, '0')}`),
           }),
   });
