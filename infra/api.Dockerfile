@@ -1,13 +1,15 @@
 # Imagen de la API para producción (y para probar el despliegue en local).
 # Se construye desde la carpeta backend/:
 #   docker build -f infra/api.Dockerfile -t inventario-api backend
+# La misma imagen, con el argumento "migrar", pone la base de datos al día y termina.
 # La configuración y los secretos llegan por variables de entorno (ver docs/manuales/05-despliegue.md).
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
-RUN dotnet publish src/Api/Inventario.Api.csproj -c Release -o /app
+# Dos tareas a la vez: con más, un servidor de 4 GB se queda sin memoria.
+RUN dotnet publish src/Api/Inventario.Api.csproj -c Release -o /app -m:2 -nodeReuse:false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

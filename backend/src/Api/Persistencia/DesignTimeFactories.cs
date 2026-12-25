@@ -16,6 +16,19 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Inventario.Api.Persistencia;
 
+/// <summary>Conexión del administrador de la base. Solo la leen "dotnet ef" y el modo "migrar"; la API en ejecución, no.</summary>
+internal static class ConexionAdministrador
+{
+    public static string Leer() =>
+        new ConfigurationBuilder()
+            .AddUserSecrets<PlataformaDesignTimeFactory>(optional: true)
+            .AddEnvironmentVariables()
+            .Build()
+            .GetConnectionString(NpgsqlModuleOptions.MigrationsConnectionStringName)
+        ?? throw new InvalidOperationException(
+            $"Falta la cadena de conexión '{NpgsqlModuleOptions.MigrationsConnectionStringName}' (usuario administrador).");
+}
+
 /// <summary>
 /// Lo usa SOLO "dotnet ef" (migraciones). Se conecta con el usuario administrador
 /// (ConnectionStrings:InventarioMigraciones), dueño de las tablas; la API en ejecución usa
@@ -26,17 +39,8 @@ public abstract class ModuloDesignTimeFactory<TContext>(string modulo) : IDesign
 {
     public TContext CreateDbContext(string[] args)
     {
-        var config = new ConfigurationBuilder()
-            .AddUserSecrets<PlataformaDesignTimeFactory>(optional: true)
-            .AddEnvironmentVariables()
-            .Build();
-
-        var connectionString = config.GetConnectionString(NpgsqlModuleOptions.MigrationsConnectionStringName)
-            ?? throw new InvalidOperationException(
-                $"Falta la cadena de conexión '{NpgsqlModuleOptions.MigrationsConnectionStringName}' (usuario administrador).");
-
         var options = new DbContextOptionsBuilder<TContext>();
-        options.UseInventarioNpgsql(connectionString, modulo);
+        options.UseInventarioNpgsql(ConexionAdministrador.Leer(), modulo);
         return Crear(options.Options, new TenantContextSistema());
     }
 

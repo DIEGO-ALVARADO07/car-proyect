@@ -1,3 +1,4 @@
+using Inventario.Api.Persistencia;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Inventario.Caja.Infrastructure.Persistence;
@@ -65,51 +66,8 @@ public sealed class ApiFixture : IAsyncLifetime
         await _postgres.StartAsync();
         AdminConnectionString = _postgres.GetConnectionString();
 
-        // Mismo orden que en producción: Plataforma primero (tenants y funciones de RLS).
-        await using (var db = new PlataformaDbContext(OpcionesAdmin<PlataformaDbContext>(PlataformaDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new ProveedoresDbContext(OpcionesAdmin<ProveedoresDbContext>(ProveedoresDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new CatalogoDbContext(OpcionesAdmin<CatalogoDbContext>(CatalogoDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new ExistenciasDbContext(OpcionesAdmin<ExistenciasDbContext>(ExistenciasDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new ImportacionDbContext(OpcionesAdmin<ImportacionDbContext>(ImportacionDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new CajaDbContext(OpcionesAdmin<CajaDbContext>(CajaDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new VentasDbContext(OpcionesAdmin<VentasDbContext>(VentasDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new CarteraDbContext(OpcionesAdmin<CarteraDbContext>(CarteraDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new ComprasDbContext(OpcionesAdmin<ComprasDbContext>(ComprasDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new CalendarioDbContext(OpcionesAdmin<CalendarioDbContext>(CalendarioDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
-        await using (var db = new NotificacionesDbContext(OpcionesAdmin<NotificacionesDbContext>(NotificacionesDbContext.Modulo), new TenantContextSistema()))
-        {
-            await db.Database.MigrateAsync();
-        }
+        // Las mismas migraciones y en el mismo orden que al instalar o actualizar el servidor.
+        await Migrador.AplicarAsync(AdminConnectionString, TextWriter.Null);
 
         // La migración crea inventario_app sin login; aquí se le da contraseña, como haría el servidor.
         var appPassword = $"App{Guid.NewGuid():N}";

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Inventario.Api.Endpoints;
+using Inventario.Api.Persistencia;
 using Inventario.Api.Seguridad;
 using Inventario.Caja.Application;
 using Inventario.Caja.Infrastructure;
@@ -38,6 +39,9 @@ using Inventario.Ventas.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+
+// "Inventario.Api migrar" solo pone la base de datos al día y termina (ver Migrador).
+if (args is [Migrador.Comando]) return await Migrador.EjecutarAsync();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -246,3 +250,4 @@ await GuardiaBaseDatos.VerificarAsync(app.Services.GetRequiredService<NpgsqlData
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 
 await app.RunAsync();
+return 0;

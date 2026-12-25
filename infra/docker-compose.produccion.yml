@@ -1,8 +1,10 @@
 # Producción en un solo servidor: base de datos, API y túnel de Cloudflare.
 # NINGÚN servicio publica puertos: el túnel abre la conexión hacia afuera, así que el servidor no
 # recibe conexiones de internet y el dominio nunca muestra su IP. No agregue "ports:" aquí.
-# Paso a paso: docs/manuales/05-despliegue.md
-#   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env up -d
+#
+# Para instalar y para actualizar: bash infra/desplegar.sh
+# No usar "docker compose up" para actualizar: quita la API antes de migrar y, si una migración falla, el
+# sistema queda caído. El script migra primero, con la versión anterior atendiendo.
 name: inventario-produccion
 
 services:
@@ -23,6 +25,7 @@ services:
       - pgdata:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
       - ./postgres-produccion/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - conexion-local:/var/run/postgresql
     security_opt: ["no-new-privileges:true"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U inventario_admin -d inventario"]
@@ -30,8 +33,51 @@ services:
       timeout: 3s
       retries: 20
 
+  # Los dos pasos siguientes corren una vez y se apagan. Entran como administrador por el socket local de
+  # PostgreSQL (el volumen conexion-local), sin red y sin contraseña. Ningún otro servicio debe montarlo.
+  respaldo:
+    image: postgres:18-alpine
+    restart: "no"
+    command: ["sh", "/respaldo.sh"]
+    environment:
+      TZ: America/Bogota
+    network_mode: none
+    volumes:
+      - conexion-local:/var/run/postgresql
+      - respaldos:/respaldos
+      - ./postgres-produccion/respaldo.sh:/respaldo.sh:ro
+    # La imagen de PostgreSQL pide un volumen de datos que aquí no se usa: en memoria, para no dejar basura.
+    tmpfs: ["/var/lib/postgresql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+  # La misma imagen de la API, que con "migrar" solo pone la base al día y termina.
+  migraciones:
+    image: inventario-api:${VERSION_API:-local}
+    pull_policy: never
+    restart: "no"
+    command: ["migrar"]
+    environment:
+      ConnectionStrings__InventarioMigraciones: "Host=/var/run/postgresql;Database=inventario;Username=inventario_admin"
+    network_mode: none
+    volumes:
+      - conexion-local:/var/run/postgresql
+    depends_on:
+      respaldo:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
   api:
-    image: inventario-api:${VERSION_API:?Falta en infra/produccion.env}
+    image: inventario-api:${VERSION_API:-local}
+    build:
+      context: ../backend
+      dockerfile: ../infra/api.Dockerfile
     restart: unless-stopped
     # Configuración y secretos de la API. La contraseña del administrador NO va ahí: la API no la necesita.
     env_file: api.produccion.env
@@ -41,6 +87,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
     networks: [datos, salida]
     volumes:
       - archivos:/datos
@@ -73,3 +121,5 @@ networks:
 volumes:
   pgdata:
   archivos:
+  respaldos:
+  conexion-local:
