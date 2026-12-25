@@ -137,10 +137,9 @@ public sealed class ListarSolicitudesCreditoHandler(IVentasDbContext db, IUsuari
         };
 
         var total = await solicitudes.CountAsync(ct);
-        var ids = await solicitudes.OrderByDescending(s => s.CreadoEn)
-            .Skip((numero - 1) * tamano).Take(tamano).Select(s => s.Id).ToListAsync(ct);
-        var items = new List<SolicitudCreditoDto>(ids.Count);
-        foreach (var id in ids) items.Add((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, ct))!);
+        var pagina = await solicitudes.OrderByDescending(s => s.CreadoEn)
+            .Skip((numero - 1) * tamano).Take(tamano).ToListAsync(ct);
+        var items = await LecturaSolicitudes.SolicitudesAsync(db, pagina, ahora, ct);
         return Result.Success(new Pagina<SolicitudCreditoDto>(items, numero, tamano, total));
     }
 }
@@ -168,17 +167,25 @@ internal static class LecturaSolicitudes
 
     public static async Task<SolicitudCreditoDto?> SolicitudAsync(IVentasDbContext db, Guid id, DateTimeOffset ahora, CancellationToken ct)
     {
-        var s = await db.SolicitudesCredito.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (s is null) return null;
+        var solicitud = await db.SolicitudesCredito.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        return solicitud is null ? null : (await SolicitudesAsync(db, [solicitud], ahora, ct))[0];
+    }
 
-        var cliente = await db.Clientes.AsNoTracking().Where(c => c.Id == s.ClienteId)
+    /// <summary>Las solicitudes con su cliente y su vendedor, con las mismas consultas para una que para una página.</summary>
+    public static async Task<List<SolicitudCreditoDto>> SolicitudesAsync(
+        IVentasDbContext db, IReadOnlyList<SolicitudCredito> solicitudes, DateTimeOffset ahora, CancellationToken ct)
+    {
+        var clienteIds = solicitudes.Select(s => s.ClienteId).Distinct().ToList();
+        var vendedorIds = solicitudes.Select(s => s.SolicitadoPor).Distinct().ToList();
+        var clientes = await db.Clientes.AsNoTracking().Where(c => clienteIds.Contains(c.Id))
             .Select(c => new ClienteResumenDto(c.Id, c.TipoDocumento, c.NumeroDocumento, c.Nombre, c.Telefono))
-            .FirstAsync(ct);
-        var vendedor = await db.Usuarios.Where(u => u.Id == s.SolicitadoPor).Select(u => u.Nombre).FirstOrDefaultAsync(ct);
+            .ToDictionaryAsync(c => c.Id, ct);
+        var vendedores = await db.Usuarios.Where(u => vendedorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
 
-        return new SolicitudCreditoDto(
-            s.Id, s.SucursalId, cliente, s.SolicitadoPor, vendedor ?? "", s.Total, s.CuotaInicial, s.NumeroCuotas, s.Frecuencia,
-            s.FechaPrimerVencimiento, s.EstadoEn(ahora), s.CreadoEn, s.ExpiraEn, s.ResueltoPor, s.ResueltoEn, s.MotivoRechazo,
-            s.VentaId, s.Carrito.Lineas, s.Carrito.DescuentoGeneral, s.Carrito.Pagos, s.Carrito.Notas);
+        return [.. solicitudes.Select(s => new SolicitudCreditoDto(
+            s.Id, s.SucursalId, clientes[s.ClienteId], s.SolicitadoPor, vendedores.GetValueOrDefault(s.SolicitadoPor, ""), s.Total,
+            s.CuotaInicial, s.NumeroCuotas, s.Frecuencia, s.FechaPrimerVencimiento, s.EstadoEn(ahora), s.CreadoEn, s.ExpiraEn,
+            s.ResueltoPor, s.ResueltoEn, s.MotivoRechazo, s.VentaId, s.Carrito.Lineas, s.Carrito.DescuentoGeneral, s.Carrito.Pagos,
+            s.Carrito.Notas))];
     }
 }

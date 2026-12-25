@@ -8,9 +8,25 @@ namespace Inventario.Cartera.Application;
 /// <summary>Implementación del contrato que usa Ventas (ver <see cref="IRegistroCreditos"/>).</summary>
 internal sealed class RegistroCreditos(ICarteraDbContext db, ITenantContext tenant, TimeProvider clock) : IRegistroCreditos
 {
+    private CondicionesVigentes? _vigentes;
+
+    /// <summary>
+    /// La fecha de hoy, la política y la usura. Una venta a crédito las necesita al simular el plan y otra
+    /// vez al crearlo: se leen una sola vez por petición (el servicio vive lo que dura la petición).
+    /// </summary>
+    private async Task<CondicionesVigentes> VigentesAsync(CancellationToken ct)
+    {
+        if (_vigentes is not null) return _vigentes;
+        var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
+        return _vigentes = new CondicionesVigentes(
+            hoy, await ContextoCartera.PoliticaAsync(db, tenant, ct), await ContextoCartera.UsuraVigenteAsync(db, hoy, ct));
+    }
+
+    private sealed record CondicionesVigentes(DateOnly Hoy, PoliticaCredito Politica, decimal? Usura);
+
     public async Task<CondicionesCreditoDto> CondicionesAsync(CancellationToken ct)
     {
-        var politica = await ContextoCartera.PoliticaAsync(db, tenant, ct);
+        var (_, politica, _) = await VigentesAsync(ct);
         return new CondicionesCreditoDto(politica.RequiereAprobacionPrimerCredito, politica.BloquearSiMora, politica.HorasValidezSolicitud);
     }
 
@@ -26,9 +42,7 @@ internal sealed class RegistroCreditos(ICarteraDbContext db, ITenantContext tena
     public async Task<Result<PlanCreditoDto>> SimularAsync(PlanCreditoSolicitud solicitud, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(solicitud);
-        var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
-        var politica = await ContextoCartera.PoliticaAsync(db, tenant, ct);
-        var usura = await ContextoCartera.UsuraVigenteAsync(db, hoy, ct);
+        var (hoy, politica, usura) = await VigentesAsync(ct);
 
         var plan = Planificar(politica, usura, solicitud, hoy);
         return plan.IsSuccess
@@ -41,9 +55,7 @@ internal sealed class RegistroCreditos(ICarteraDbContext db, ITenantContext tena
         ArgumentNullException.ThrowIfNull(nuevo);
         if (tenant.TenantId is not { } tenantId) return Result.Failure<Guid>(CarteraErrores.SinEmpresa);
 
-        var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
-        var politica = await ContextoCartera.PoliticaAsync(db, tenant, ct);
-        var usura = await ContextoCartera.UsuraVigenteAsync(db, hoy, ct);
+        var (hoy, politica, usura) = await VigentesAsync(ct);
         var solicitud = new PlanCreditoSolicitud(
             nuevo.ValorTotal - nuevo.CuotaInicial, nuevo.NumeroCuotas, nuevo.Frecuencia, nuevo.FechaPrimerVencimiento);
 

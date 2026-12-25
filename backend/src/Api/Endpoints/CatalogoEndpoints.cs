@@ -121,17 +121,8 @@ internal static class CatalogoEndpoints
         grupo.MapGet("/", async (string? buscar, Guid? categoriaId, Guid? marcaId, string? estado,
                 int? pagina, int? tamano, ClaimsPrincipal user, ListarProductosHandler handler, CancellationToken ct) =>
             {
-                // El estado llega como en el JSON ("pendiente"); sin distinguir mayúsculas.
-                EstadoProducto? filtroEstado = null;
-                if (!string.IsNullOrWhiteSpace(estado))
-                {
-                    if (!Enum.TryParse<EstadoProducto>(estado, ignoreCase: true, out var valor) || !Enum.IsDefined(valor))
-                        return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
-                            title: "Estado no válido: use activo, pendiente o inactivo.",
-                            extensions: new Dictionary<string, object?> { ["code"] = "producto.estado" });
-                    filtroEstado = valor;
-                }
-
+                var filtroEstado = Filtros.Enum<EstadoProducto>(estado, "producto.estado", out var error);
+                if (error is not null) return error;
                 return Results.Ok(await handler.HandleAsync(new ListarProductosQuery(
                     buscar, categoriaId, marcaId, filtroEstado, pagina, tamano, user.VerCostos()), ct));
             })

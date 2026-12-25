@@ -160,20 +160,26 @@ public sealed class CrearConteoHandler(
     }
 }
 
-/// <summary>Conteos de la empresa (el que cuenta ve solo los suyos), el más reciente primero.</summary>
+/// <summary>
+/// Conteos de la empresa (el que cuenta ve solo los suyos), el más reciente primero. Sin las líneas: los
+/// totales los cuenta la base de datos, porque un conteo del inventario completo tiene miles.
+/// </summary>
 public sealed class ListarConteosHandler(IExistenciasDbContext db, IUsuarioActual usuario)
 {
     public async Task<List<ConteoDto>> HandleAsync(EstadoConteo? estado, bool supervisor, CancellationToken ct)
     {
-        var conteos = db.Conteos.AsNoTracking().Include(c => c.Detalles).AsQueryable();
+        var conteos = db.Conteos.AsNoTracking();
         if (!supervisor) conteos = conteos.Where(c => c.AsignadoA == usuario.UsuarioId);
         if (estado is { } e) conteos = conteos.Where(c => c.Estado == e);
-        var lista = await conteos.OrderByDescending(c => c.CreadoEn).Take(200).ToListAsync(ct);
-
-        var resultado = new List<ConteoDto>();
-        foreach (var conteo in lista)
-            resultado.Add((await LecturaConteos.DtoAsync(db, conteo, supervisor, ct)) with { Lineas = [] });
-        return resultado;
+        return await conteos.OrderByDescending(c => c.CreadoEn).Take(200)
+            .Select(c => new ConteoDto(
+                c.Id, c.Numero, c.Nombre, c.SucursalId,
+                db.Sucursales.Where(s => s.Id == c.SucursalId).Select(s => s.Nombre).FirstOrDefault() ?? "", c.Alcance, c.Estado, c.AsignadoA,
+                db.Usuarios.Where(u => u.Id == c.AsignadoA).Select(u => u.Nombre).FirstOrDefault(),
+                c.Detalles.Count, c.Detalles.Count(d => d.CantidadContada != null),
+                supervisor ? c.Detalles.Count(d => d.CantidadContada != null && d.CantidadContada != d.CantidadSistema) : 0,
+                c.CreadoEn, c.AprobadoEn, new List<ConteoLineaDto>()))
+            .ToListAsync(ct);
     }
 }
 

@@ -1,5 +1,7 @@
 global using static Inventario.Api.Endpoints.Respuestas;
+using Inventario.Plataforma.Domain.Tenants;
 using Inventario.SharedKernel.Application;
+using Inventario.SharedKernel.Domain;
 
 namespace Inventario.Api.Endpoints;
 
@@ -20,6 +22,7 @@ internal static class Respuestas
     public static IResult Excel(Result<byte[]> result, string prefijo, TimeProvider clock) =>
         result.IsSuccess ? Excel(result.Value, prefijo, clock) : result.Error!.ToProblem();
 
+    /// <remarks>El nombre lleva la fecha de Colombia: con la hora UTC, lo descargado después de las 7 p. m. diría "mañana".</remarks>
     public static IResult Excel(byte[] libro, string prefijo, TimeProvider clock) =>
-        Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo(prefijo, clock.GetUtcNow()));
+        Results.File(libro, Exportacion.TipoExcel, Exportacion.NombreArchivo(prefijo, FechaEmpresa.Local(clock.GetUtcNow(), Tenant.ZonaHorariaPorDefecto)));
 }

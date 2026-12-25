@@ -24,6 +24,17 @@ internal static class CarteraEndpoints
         bool RecordarDiaVencimiento,
         int RecordarMoraCadaDias);
 
+    /// <summary>Los filtros de la cartera, los mismos en la lista y en su Excel.</summary>
+    public sealed record FiltrosCreditos(Guid? ClienteId, string? Estado, Guid? ResponsableId, int? MoraMinima, int? MoraMaxima)
+    {
+        /// <summary>La consulta, o un 400 si el estado no es válido.</summary>
+        public CreditosQuery? Consulta(int? pagina, int? tamano, out IResult? error)
+        {
+            var estado = Filtros.Enum<EstadoCredito>(Estado, "credito.estado", out error);
+            return error is null ? new CreditosQuery(ClienteId, estado, ResponsableId, MoraMinima, MoraMaxima, pagina, tamano) : null;
+        }
+    }
+
     public sealed record SimulacionRequest(decimal Capital, int NumeroCuotas, FrecuenciaCuotas? Frecuencia, DateOnly FechaPrimerVencimiento);
 
     public sealed record AbonoRequest(decimal Valor, MetodoPago? MetodoPago, string? Referencia, string? Notas);
@@ -51,26 +62,19 @@ internal static class CarteraEndpoints
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Plan de cuotas con capital e interés antes de confirmar la venta (RF-CAR-03, 24)");
 
-        cartera.MapGet("/creditos", async (Guid? clienteId, string? estado, Guid? responsableId, int? moraMinima, int? moraMaxima,
-                int? pagina, int? tamano, ListarCreditosHandler handler, CancellationToken ct) =>
-            {
-                var filtroEstado = Filtros.Enum<EstadoCredito>(estado, "credito.estado", out var error);
-                if (error is not null) return error;
-                return Responder(await handler.HandleAsync(
-                    new CreditosQuery(clienteId, filtroEstado, responsableId, moraMinima, moraMaxima, pagina, tamano), ct));
-            })
+        cartera.MapGet("/creditos", async ([AsParameters] FiltrosCreditos filtros, int? pagina, int? tamano,
+                ListarCreditosHandler handler, CancellationToken ct) =>
+                filtros.Consulta(pagina, tamano, out var error) is { } consulta
+                    ? Responder(await handler.HandleAsync(consulta, ct))
+                    : error!)
             .RequirePermiso(Permisos.CarteraVer)
             .WithSummary("Cartera: saldo, próxima cuota, días de mora y estado; filtros por cliente, estado, responsable y mora (RF-CAR-05)");
 
-        cartera.MapGet("/creditos/excel", async (Guid? clienteId, string? estado, Guid? responsableId, int? moraMinima, int? moraMaxima,
-                ExportarCarteraHandler handler, TimeProvider clock, CancellationToken ct) =>
-            {
-                var filtroEstado = Filtros.Enum<EstadoCredito>(estado, "credito.estado", out var error);
-                if (error is not null) return error;
-                var result = await handler.HandleAsync(
-                    new CreditosQuery(clienteId, filtroEstado, responsableId, moraMinima, moraMaxima, null, null), ct);
-                return Excel(result, "cartera", clock);
-            })
+        cartera.MapGet("/creditos/excel", async ([AsParameters] FiltrosCreditos filtros, ExportarCarteraHandler handler,
+                TimeProvider clock, CancellationToken ct) =>
+                filtros.Consulta(null, null, out var error) is { } consulta
+                    ? Excel(await handler.HandleAsync(consulta, ct), "cartera", clock)
+                    : error!)
             .RequirePermiso(Permisos.CarteraVer)
             .WithSummary("Cartera en Excel con los mismos filtros, y una hoja con el saldo por edades de mora (RF-REP-01, RF-CAR-14)")
             .RequireRateLimiting(Limites.Archivos);

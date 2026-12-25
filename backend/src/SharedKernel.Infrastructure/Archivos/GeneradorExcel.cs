@@ -13,18 +13,29 @@ public sealed class GeneradorExcel : IGeneradorExcel
         foreach (var hoja in hojas)
         {
             var ws = libro.AddWorksheet(hoja.Nombre.Length > 31 ? hoja.Nombre[..31] : hoja.Nombre);
-            for (var c = 0; c < hoja.Encabezados.Count; c++) ws.Cell(1, c + 1).Value = hoja.Encabezados[c];
-            var titulos = ws.Range(1, 1, 1, hoja.Encabezados.Count);
+            var cabecera = hoja.Cabecera ?? [];
+            for (var i = 0; i < cabecera.Count; i++)
+            {
+                ws.Cell(i + 1, 1).Value = cabecera[i].Dato;
+                ws.Cell(i + 1, 1).Style.Font.Bold = true;
+                ws.Cell(i + 1, 2).Value = cabecera[i].Valor;
+            }
+
+            // La tabla empieza en la primera fila o, si hay cabecera, después de ella y de una fila en blanco.
+            var inicio = cabecera.Count == 0 ? 1 : cabecera.Count + 2;
+            var ultima = inicio + hoja.Filas.Count;
+            for (var c = 0; c < hoja.Encabezados.Count; c++) ws.Cell(inicio, c + 1).Value = hoja.Encabezados[c];
+            var titulos = ws.Range(inicio, 1, inicio, hoja.Encabezados.Count);
             titulos.Style.Font.Bold = true;
             titulos.Style.Fill.BackgroundColor = XLColor.FromHtml("#DCE6F1");
 
             for (var f = 0; f < hoja.Filas.Count; f++)
                 for (var c = 0; c < hoja.Filas[f].Length; c++)
-                    Escribir(ws.Cell(f + 2, c + 1), hoja.Filas[f][c]);
+                    Escribir(ws.Cell(inicio + 1 + f, c + 1), hoja.Filas[f][c]);
 
-            if (hoja.Filas.Count > 0) ws.Range(1, 1, hoja.Filas.Count + 1, hoja.Encabezados.Count).SetAutoFilter();
-            ws.SheetView.FreezeRows(1);
-            ws.Columns(1, hoja.Encabezados.Count).AdjustToContents(1, hoja.Filas.Count + 1, 10.0, 60.0);
+            if (hoja.Filas.Count > 0) ws.Range(inicio, 1, ultima, hoja.Encabezados.Count).SetAutoFilter();
+            ws.SheetView.FreezeRows(inicio);
+            ws.Columns(1, hoja.Encabezados.Count).AdjustToContents(inicio, ultima, 10.0, 60.0);
         }
 
         using var salida = new MemoryStream();
@@ -40,7 +51,8 @@ public sealed class GeneradorExcel : IGeneradorExcel
                 return;
             case decimal d:
                 celda.Value = d;
-                celda.Style.NumberFormat.Format = "#,##0.##";
+                // Con un solo formato, Excel muestra el entero 120000 como "120.000," (separador sin decimales).
+                celda.Style.NumberFormat.Format = d == decimal.Truncate(d) ? "#,##0" : "#,##0.###";
                 return;
             case int i:
                 celda.Value = i;
@@ -57,7 +69,9 @@ public sealed class GeneradorExcel : IGeneradorExcel
                 celda.Value = b ? "Sí" : "No";
                 return;
             default:
+                // Texto literal: si se edita la celda, una referencia "00123" no pierde sus ceros.
                 celda.Value = valor.ToString();
+                celda.Style.NumberFormat.Format = "@";
                 return;
         }
     }

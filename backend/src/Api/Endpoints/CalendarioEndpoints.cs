@@ -104,14 +104,12 @@ internal static class CalendarioEndpoints
                 if (mes is not null)
                 {
                     if (!DateOnly.TryParseExact($"{mes}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var primero))
-                        return Results.Problem(statusCode: 400, title: "El mes debe venir como aaaa-mm.",
-                            extensions: new Dictionary<string, object?> { ["code"] = "calendario.rango" });
+                        return AppError.Validation("calendario.rango", "El mes debe venir como aaaa-mm.").ToProblem();
                     desde = primero;
                     hasta = primero.AddMonths(1).AddDays(-1);
                 }
                 if (desde is null || hasta is null)
-                    return Results.Problem(statusCode: 400, title: "Indique el mes (aaaa-mm) o desde y hasta.",
-                        extensions: new Dictionary<string, object?> { ["code"] = "calendario.rango" });
+                    return AppError.Validation("calendario.rango", "Indique el mes (aaaa-mm) o desde y hasta.").ToProblem();
                 return Responder(await handler.HandleAsync(desde.Value, hasta.Value, ct));
             })
             .RequirePermiso(Permisos.CalendarioVer)

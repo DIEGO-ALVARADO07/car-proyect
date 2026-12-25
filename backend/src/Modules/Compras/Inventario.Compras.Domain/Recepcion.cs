@@ -105,21 +105,7 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
         Guid tenantId, Guid sucursalId, Guid proveedorId, Guid? ordenCompraId, DateOnly fecha, DatosRecepcion datos,
         IReadOnlyList<LineaRecepcionNueva> lineas, Guid usuarioId, DateTimeOffset ahora)
     {
-        if (tenantId == Guid.Empty || sucursalId == Guid.Empty || proveedorId == Guid.Empty || usuarioId == Guid.Empty)
-            throw new DomainException("La recepción necesita empresa, sucursal, proveedor y usuario.");
-
-        var recepcion = new Recepcion
-        {
-            TenantId = tenantId,
-            SucursalId = sucursalId,
-            ProveedorId = proveedorId,
-            OrdenCompraId = ordenCompraId,
-            Origen = OrigenRecepcion.Manual,
-            Estado = EstadoRecepcion.EnRevision,
-            Fecha = fecha,
-            RecibidoPor = usuarioId,
-            CreadoEn = ahora,
-        };
+        var recepcion = Nueva(tenantId, sucursalId, proveedorId, ordenCompraId, OrigenRecepcion.Manual, fecha, usuarioId, ahora);
         recepcion.Revisar(datos, lineas, ahora);
         recepcion.ActualizadoEn = null;
         return recepcion;
@@ -136,32 +122,39 @@ public sealed class Recepcion : Entity, ITenantEntity, IAuditable
     {
         ArgumentNullException.ThrowIfNull(archivo);
         ArgumentNullException.ThrowIfNull(advertencias);
-        if (tenantId == Guid.Empty || sucursalId == Guid.Empty || proveedorId == Guid.Empty || usuarioId == Guid.Empty)
-            throw new DomainException("La recepción necesita empresa, sucursal, proveedor y usuario.");
         if (string.IsNullOrWhiteSpace(archivo.Clave) || archivo.Tamano <= 0 || archivo.Sha256.Length != 64)
             throw new DomainException("Falta el archivo de la factura.");
 
         var nombre = string.IsNullOrWhiteSpace(archivo.Nombre) ? "factura.pdf" : Path.GetFileName(archivo.Nombre.Trim());
-        var recepcion = new Recepcion
+        var recepcion = Nueva(tenantId, sucursalId, proveedorId, ordenCompraId, OrigenRecepcion.FacturaPdf, fecha, usuarioId, ahora);
+        recepcion.ArchivoClave = archivo.Clave;
+        recepcion.ArchivoNombre = nombre.Length > MaxNombreArchivo ? nombre[^MaxNombreArchivo..] : nombre;
+        recepcion.ArchivoTamano = archivo.Tamano;
+        recepcion.ArchivoSha256 = archivo.Sha256.ToLowerInvariant();
+        recepcion.AdvertenciasLectura = [.. advertencias.Take(MaxAdvertencias)];
+        recepcion.Aplicar(datos, lineas, exigirLineas: false, ahora);
+        recepcion.ActualizadoEn = null;
+        return recepcion;
+    }
+
+    private static Recepcion Nueva(
+        Guid tenantId, Guid sucursalId, Guid proveedorId, Guid? ordenCompraId, OrigenRecepcion origen, DateOnly fecha, Guid usuarioId,
+        DateTimeOffset ahora)
+    {
+        if (tenantId == Guid.Empty || sucursalId == Guid.Empty || proveedorId == Guid.Empty || usuarioId == Guid.Empty)
+            throw new DomainException("La recepción necesita empresa, sucursal, proveedor y usuario.");
+        return new Recepcion
         {
             TenantId = tenantId,
             SucursalId = sucursalId,
             ProveedorId = proveedorId,
             OrdenCompraId = ordenCompraId,
-            Origen = OrigenRecepcion.FacturaPdf,
+            Origen = origen,
             Estado = EstadoRecepcion.EnRevision,
             Fecha = fecha,
             RecibidoPor = usuarioId,
             CreadoEn = ahora,
-            ArchivoClave = archivo.Clave,
-            ArchivoNombre = nombre.Length > MaxNombreArchivo ? nombre[^MaxNombreArchivo..] : nombre,
-            ArchivoTamano = archivo.Tamano,
-            ArchivoSha256 = archivo.Sha256.ToLowerInvariant(),
-            AdvertenciasLectura = [.. advertencias.Take(MaxAdvertencias)],
         };
-        recepcion.Aplicar(datos, lineas, exigirLineas: false, ahora);
-        recepcion.ActualizadoEn = null;
-        return recepcion;
     }
 
     /// <summary>RF-COM-10: en la revisión se corrigen datos de la factura, cantidades, costos y precios.</summary>

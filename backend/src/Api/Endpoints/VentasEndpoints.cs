@@ -55,6 +55,25 @@ internal static class VentasEndpoints
 
     public sealed record FacturacionRequest(string? NumeroFactura);
 
+    /// <summary>Los filtros del historial, los mismos en la lista y en su Excel.</summary>
+    public sealed record FiltrosVentas(
+        DateTimeOffset? Desde, DateTimeOffset? Hasta, Guid? VendedorId, string? Tipo, Guid? ClienteId, string? Estado,
+        string? Facturacion, bool? RequiereFacturaElectronica, string? Numero)
+    {
+        /// <summary>La consulta del usuario (el vendedor, solo sus ventas) o un 400 si un filtro no es válido.</summary>
+        public VentasQuery? Consulta(ClaimsPrincipal user, int? pagina, int? tamano, out IResult? error)
+        {
+            var tipo = Filtros.Enum<TipoVenta>(Tipo, "venta.tipo", out error);
+            if (error is not null) return null;
+            var estado = Filtros.Enum<EstadoVenta>(Estado, "venta.estado", out error);
+            if (error is not null) return null;
+            var facturacion = Filtros.Enum<EstadoFacturacion>(Facturacion, "venta.facturacion", out error);
+            if (error is not null) return null;
+            return new VentasQuery(Desde, Hasta, VendedorId, tipo, ClienteId, estado, facturacion, RequiereFacturaElectronica, Numero,
+                pagina, tamano, user.VeLoDeTodos());
+        }
+    }
+
     public sealed record DevolucionRequest(string? Motivo, bool? ReintegraStock, string? MetodoReembolso, List<LineaDevolucionCommand>? Lineas);
 
     public static IEndpointRouteBuilder MapVentasEndpoints(this IEndpointRouteBuilder app)
@@ -79,21 +98,11 @@ internal static class VentasEndpoints
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Registra una venta de contado o a crédito (RF-VEN-01 a 09). 201 = venta; 202 = solicitud de crédito al Dueño (RF-CAR-15)");
 
-        ventas.MapGet("", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
-                string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero, int? pagina, int? tamano,
-                ClaimsPrincipal user, ListarVentasHandler handler, CancellationToken ct) =>
-            {
-                var filtroTipo = Filtros.Enum<TipoVenta>(tipo, "venta.tipo", out var error);
-                if (error is not null) return error;
-                var filtroEstado = Filtros.Enum<EstadoVenta>(estado, "venta.estado", out error);
-                if (error is not null) return error;
-                var filtroFacturacion = Filtros.Enum<EstadoFacturacion>(facturacion, "venta.facturacion", out error);
-                if (error is not null) return error;
-
-                return Responder(await handler.HandleAsync(new VentasQuery(
-                    desde, hasta, vendedorId, filtroTipo, clienteId, filtroEstado, filtroFacturacion,
-                    requiereFacturaElectronica, numero, pagina, tamano, user.VeLoDeTodos()), ct));
-            })
+        ventas.MapGet("", async ([AsParameters] FiltrosVentas filtros, int? pagina, int? tamano, ClaimsPrincipal user,
+                ListarVentasHandler handler, CancellationToken ct) =>
+                filtros.Consulta(user, pagina, tamano, out var error) is { } consulta
+                    ? Responder(await handler.HandleAsync(consulta, ct))
+                    : error!)
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Historial de ventas con filtros; facturacion=por_facturar es la bandeja por facturar (RF-VEN-14)");
 
@@ -108,20 +117,11 @@ internal static class VentasEndpoints
             .RequirePermiso(Permisos.VentasAnular)
             .WithSummary("Devolución parcial o total (líneas y cantidades), con o sin reingreso al stock; reembolsa por la caja o baja el crédito (RF-VEN-13)");
 
-        ventas.MapGet("/excel", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
-                string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero,
-                ClaimsPrincipal user, ExportarVentasHandler handler, TimeProvider clock, CancellationToken ct) =>
-            {
-                var filtroTipo = Filtros.Enum<TipoVenta>(tipo, "venta.tipo", out var error);
-                if (error is not null) return error;
-                var filtroEstado = Filtros.Enum<EstadoVenta>(estado, "venta.estado", out error);
-                if (error is not null) return error;
-                var filtroFacturacion = Filtros.Enum<EstadoFacturacion>(facturacion, "venta.facturacion", out error);
-                if (error is not null) return error;
-                var result = await handler.HandleAsync(new VentasQuery(desde, hasta, vendedorId, filtroTipo, clienteId, filtroEstado,
-                    filtroFacturacion, requiereFacturaElectronica, numero, null, null, user.VeLoDeTodos()), ct);
-                return Excel(result, "ventas", clock);
-            })
+        ventas.MapGet("/excel", async ([AsParameters] FiltrosVentas filtros, ClaimsPrincipal user, ExportarVentasHandler handler,
+                TimeProvider clock, CancellationToken ct) =>
+                filtros.Consulta(user, null, null, out var error) is { } consulta
+                    ? Excel(await handler.HandleAsync(consulta, ct), "ventas", clock)
+                    : error!)
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Ventas en Excel con los mismos filtros del historial; el vendedor, solo las suyas (RF-REP-01)")
             .RequireRateLimiting(Limites.Archivos);

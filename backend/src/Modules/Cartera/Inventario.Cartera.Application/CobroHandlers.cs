@@ -120,8 +120,9 @@ public sealed class AgendaCobroHandler(ICarteraDbContext db, ITenantContext tena
         var clientes = await db.Clientes.Where(c => clienteIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var usuarios = await db.Usuarios.Where(u => responsables.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
         var ventas = await db.Ventas.Where(v => ventaIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Numero, ct);
-        var ultimas = (await db.Gestiones.AsNoTracking().Where(g => creditoIds.Contains(g.CreditoId)).ToListAsync(ct))
-            .GroupBy(g => g.CreditoId).ToDictionary(g => g.Key, g => g.MaxBy(x => x.Fecha)!);
+        var ultimas = await db.Gestiones.AsNoTracking().Where(g => creditoIds.Contains(g.CreditoId))
+            .GroupBy(g => g.CreditoId).Select(g => g.OrderByDescending(x => x.Fecha).First())
+            .ToDictionaryAsync(g => g.CreditoId, ct);
 
         var agenda = creditos.Select(c =>
         {

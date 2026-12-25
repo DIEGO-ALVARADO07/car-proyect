@@ -13,6 +13,8 @@ namespace Inventario.Finanzas.Application;
 /// </summary>
 public sealed class PanelFinanzasHandler(IFinanzasDbContext db, ITenantContext tenant, TimeProvider clock)
 {
+    private const int MaxTop = 10;
+
     public async Task<Result<PanelFinanzasDto>> HandleAsync(PanelQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -28,13 +30,14 @@ public sealed class PanelFinanzasHandler(IFinanzasDbContext db, ITenantContext t
         var anterior = await CalculoFinanciero.CargarAsync(db, desdeAnterior, hastaAnterior, query.SucursalId, zona, ct);
         var resumen = actual.Resumen();
         var resumenAnterior = anterior.Resumen();
+        var productos = await actual.ProductosVendidosAsync(db, ct);
 
         return Result.Success(new PanelFinanzasDto(
             periodo, query.SucursalId, resumen, resumenAnterior, Variacion(resumen, resumenAnterior),
             actual.PorDia(), actual.PorMetodoPago(),
             await actual.PorVendedorAsync(db, ct),
-            await CalculoFinanciero.TopProductosAsync(db, actual, porMargen: false, ct),
-            await CalculoFinanciero.TopProductosAsync(db, actual, porMargen: true, ct),
+            [.. productos.OrderByDescending(p => p.TotalVentas).ThenBy(p => p.Referencia, StringComparer.Ordinal).Take(MaxTop)],
+            [.. productos.OrderByDescending(p => p.MargenBruto).ThenBy(p => p.Referencia, StringComparer.Ordinal).Take(MaxTop)],
             await actual.GastosPorCategoriaAsync(db, ct)));
     }
 
@@ -263,17 +266,15 @@ internal sealed class CalculoFinanciero
 
     public async Task<List<VendedorFinDto>> PorVendedorAsync(IFinanzasDbContext db, CancellationToken ct)
     {
-        var grupos = Registradas.GroupBy(v => v.VendedorId).ToList();
-        var ids = grupos.Select(g => g.Key).ToList();
+        // También quien en el periodo solo tuvo devoluciones: si no, el desglose no suma el total del resumen.
+        var ventas = Registradas.ToLookup(v => v.VendedorId);
+        var devueltas = Devoluciones.ToLookup(d => d.VendedorId);
+        var ids = ventas.Select(g => g.Key).Union(devueltas.Select(g => g.Key)).ToList();
         var nombres = await db.Usuarios.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
-        var devueltas = Devoluciones.GroupBy(d => d.VendedorId).ToDictionary(g => g.Key, g => g.ToList());
-        return [.. grupos
-            .Select(g =>
-            {
-                var d = devueltas.GetValueOrDefault(g.Key) ?? [];
-                return new VendedorFinDto(g.Key, nombres.GetValueOrDefault(g.Key, ""), g.Count(), g.Sum(v => v.Total) - d.Sum(x => x.Total),
-                    g.Sum(v => v.Total - v.CostoTotal) - d.Sum(x => x.Total - x.CostoDevuelto));
-            })
+        return [.. ids
+            .Select(id => new VendedorFinDto(id, nombres.GetValueOrDefault(id, ""), ventas[id].Count(),
+                ventas[id].Sum(v => v.Total) - devueltas[id].Sum(d => d.Total),
+                ventas[id].Sum(v => v.Total - v.CostoTotal) - devueltas[id].Sum(d => d.Total - d.CostoDevuelto)))
             .OrderByDescending(v => v.TotalVentas)];
     }
 
@@ -286,11 +287,11 @@ internal sealed class CalculoFinanciero
             .OrderByDescending(g => g.Total)];
     }
 
-    /// <summary>RF-FIN-02: los 10 productos que más vendieron (en pesos) o que más margen dejaron.</summary>
-    public static async Task<List<ProductoTopDto>> TopProductosAsync(IFinanzasDbContext db, CalculoFinanciero c, bool porMargen, CancellationToken ct)
+    /// <summary>RF-FIN-02: lo vendido de cada producto en el periodo; de aquí salen los que más venden y los que más margen dejan.</summary>
+    public async Task<List<ProductoTopDto>> ProductosVendidosAsync(IFinanzasDbContext db, CancellationToken ct)
     {
-        var (inicio, fin, sucursalId) = (c.Inicio, c.Fin, c.SucursalId);
-        var productos = db.VentaDetalles
+        var (inicio, fin, sucursalId) = (Inicio, Fin, SucursalId);
+        var productos = await db.VentaDetalles
             .Where(d => db.Ventas.Any(v => v.Id == d.VentaId && v.Estado == Textos.VentaRegistrada && v.Fecha >= inicio && v.Fecha < fin
                 && (sucursalId == null || v.SucursalId == sucursalId)))
             .GroupBy(d => d.ProductoId)
@@ -302,12 +303,8 @@ internal sealed class CalculoFinanciero
                 Cantidad = g.Sum(d => d.Cantidad),
                 Total = g.Sum(d => d.Subtotal),
                 Costo = g.Sum(d => d.Cantidad * d.CostoUnitario),
-            });
-        var ordenados = porMargen
-            ? productos.OrderByDescending(p => p.Total - p.Costo).ThenBy(p => p.Referencia)
-            : productos.OrderByDescending(p => p.Total).ThenBy(p => p.Referencia);
-        var top = await ordenados.Take(10).ToListAsync(ct);
-        return [.. top.Select(p =>
+            }).ToListAsync(ct);
+        return [.. productos.Select(p =>
         {
             var costo = decimal.Round(p.Costo, 2, MidpointRounding.AwayFromZero);
             return new ProductoTopDto(p.ProductoId, p.Referencia ?? "", p.Descripcion ?? "", p.Cantidad, p.Total, costo, p.Total - costo);

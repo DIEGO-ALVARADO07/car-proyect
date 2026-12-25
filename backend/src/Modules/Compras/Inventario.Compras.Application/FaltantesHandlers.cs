@@ -47,12 +47,12 @@ public sealed class FaltantesPorProveedorHandler(IComprasDbContext db, ITenantCo
 /// RF-COM-03: Excel de los faltantes filtrados o seleccionados, con el código/alias y la
 /// referencia del proveedor para pasárselo tal cual.
 /// </summary>
-public sealed class ExportarFaltantesHandler(IComprasDbContext db, IExcelCompras excel, ITenantContext tenant, TimeProvider clock)
+public sealed class ExportarFaltantesHandler(IComprasDbContext db, IGeneradorExcel excel, ITenantContext tenant, TimeProvider clock)
 {
     public async Task<Result<ArchivoDto>> HandleAsync(FaltantesQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (tenant.TenantId is null) return Result.Failure<ArchivoDto>(ComprasErrores.SinEmpresa);
+        if (tenant.TenantId is not { } tenantId) return Result.Failure<ArchivoDto>(ComprasErrores.SinEmpresa);
         var faltantes = await ConsultaFaltantes.CalcularAsync(db, query, ct);
 
         string[] encabezados =
@@ -67,8 +67,9 @@ public sealed class ExportarFaltantesHandler(IComprasDbContext db, IExcelCompras
             .. (query.VerCostos ? new object?[] { f.CostoProveedor } : []),
         ]).ToList();
 
-        var hoy = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var contenido = excel.Tabla("Faltantes", [("Faltantes al", hoy.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))], encabezados, filas);
+        var hoy = await ContextoCompras.HoyAsync(db, tenantId, clock, ct);
+        var contenido = excel.Libro([new HojaExcel("Faltantes", encabezados, filas,
+            [("Faltantes al", hoy.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))])]);
         return Result.Success(new ArchivoDto(contenido, $"faltantes-{hoy:yyyyMMdd}.xlsx"));
     }
 }

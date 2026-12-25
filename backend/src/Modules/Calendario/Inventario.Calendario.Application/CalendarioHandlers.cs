@@ -90,11 +90,8 @@ public sealed class ListarObligacionesHandler(ICalendarioDbContext db, ITenantCo
         var obligaciones = db.Obligaciones.AsNoTracking();
         if (activa is { } a) obligaciones = obligaciones.Where(o => o.Activa == a);
         if (proveedorId is { } p) obligaciones = obligaciones.Where(o => o.ProveedorId == p);
-        var ids = await obligaciones.OrderByDescending(o => o.Activa).ThenBy(o => o.Nombre).Select(o => o.Id).ToListAsync(ct);
-
-        var lista = new List<ObligacionDto>(ids.Count);
-        foreach (var id in ids) lista.Add((await LecturaCalendario.ObligacionAsync(db, id, tenant, clock, ct))!);
-        return lista;
+        var lista = await obligaciones.OrderByDescending(o => o.Activa).ThenBy(o => o.Nombre).ToListAsync(ct);
+        return await LecturaCalendario.ObligacionesAsync(db, lista, tenant, clock, ct);
     }
 }
 
@@ -305,21 +302,26 @@ internal static class LecturaCalendario
     public static async Task<List<OcurrenciaDto>> OcurrenciasAsync(
         ICalendarioDbContext db, DateOnly desde, DateOnly hasta, DateOnly hoy, CancellationToken ct)
     {
-        // Una ocurrencia ajustada pudo moverse hasta un año: se amplía la búsqueda de la regla.
+        var guardadas = (await db.Ocurrencias.AsNoTracking()
+            .Where(p => (p.FechaVencimiento >= desde && p.FechaVencimiento <= hasta) || (p.FechaOriginal >= desde && p.FechaOriginal <= hasta))
+            .ToListAsync(ct)).ToLookup(p => p.ObligacionId);
+        var conGuardadas = guardadas.Select(g => g.Key).ToList();
+
+        // Las que tienen algo guardado en el rango (una ocurrencia ajustada pudo moverse de fecha) y las que
+        // la regla puede poner en él. Una obligación única ya pasada no se lee: cada factura de compra deja
+        // una y se acumulan. Los 31 días: el día de vencimiento puede caer antes que la fecha de inicio.
+        var ultimoInicio = hasta.AddDays(31);
         var obligaciones = await db.Obligaciones.AsNoTracking()
-            .Where(o => o.FechaInicio <= hasta.AddDays(366) && (o.FechaFin == null || o.FechaFin >= desde.AddDays(-366)))
-            .ToListAsync(ct);
-        var ids = obligaciones.Select(o => o.Id).ToList();
-        var guardadas = await db.Ocurrencias.AsNoTracking()
-            .Where(p => ids.Contains(p.ObligacionId)
-                && ((p.FechaVencimiento >= desde && p.FechaVencimiento <= hasta) || (p.FechaOriginal >= desde && p.FechaOriginal <= hasta)))
+            .Where(o => conGuardadas.Contains(o.Id)
+                || (o.Activa && o.FechaInicio <= ultimoInicio && (o.FechaFin == null || o.FechaFin >= desde)
+                    && (o.Tipo != TipoObligacion.Unica || o.FechaInicio >= desde)))
             .ToListAsync(ct);
         var nombres = await NombresAsync(db, obligaciones, ct);
 
         var resultado = new List<OcurrenciaDto>();
         foreach (var o in obligaciones)
         {
-            var propias = guardadas.Where(p => p.ObligacionId == o.Id).ToDictionary(p => p.FechaOriginal);
+            var propias = guardadas[o.Id].ToDictionary(p => p.FechaOriginal);
             foreach (var fecha in o.FechasEntre(desde, hasta).Where(f => !propias.ContainsKey(f)))
                 resultado.Add(Dto(o, nombres, null, fecha, hoy));
             foreach (var p in propias.Values.Where(p => p.FechaVencimiento >= desde && p.FechaVencimiento <= hasta))
@@ -342,21 +344,33 @@ internal static class LecturaCalendario
         ICalendarioDbContext db, Guid id, ITenantContext tenant, TimeProvider clock, CancellationToken ct)
     {
         var o = await db.Obligaciones.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (o is null) return null;
+        return o is null ? null : (await ObligacionesAsync(db, [o], tenant, clock, ct))[0];
+    }
 
-        var nombres = await NombresAsync(db, [o], ct);
+    /// <summary>Las obligaciones con sus nombres y su próximo vencimiento, con las mismas consultas para una que para cien.</summary>
+    public static async Task<List<ObligacionDto>> ObligacionesAsync(
+        ICalendarioDbContext db, IReadOnlyList<Obligacion> obligaciones, ITenantContext tenant, TimeProvider clock, CancellationToken ct)
+    {
+        if (obligaciones.Count == 0) return [];
+        var nombres = await NombresAsync(db, obligaciones, ct);
         var hoy = await HoyAsync(db, tenant, clock, ct);
-        var cerradas = await db.Ocurrencias.AsNoTracking()
-            .Where(p => p.ObligacionId == id && p.Estado != EstadoOcurrencia.Pendiente)
-            .Select(p => p.FechaOriginal).ToListAsync(ct);
-        // El próximo vencimiento sin pagar: el más antiguo pendiente desde un año atrás.
-        var proximo = o.FechasEntre(hoy.AddDays(-365), hoy.AddDays(800)).Where(f => !cerradas.Contains(f)).Cast<DateOnly?>().FirstOrDefault();
+        var desde = hoy.AddDays(-365);
+        var ids = obligaciones.Select(o => o.Id).ToList();
+        var cerradas = (await db.Ocurrencias.AsNoTracking()
+            .Where(p => ids.Contains(p.ObligacionId) && p.Estado != EstadoOcurrencia.Pendiente && p.FechaOriginal >= desde)
+            .Select(p => new { p.ObligacionId, p.FechaOriginal }).ToListAsync(ct))
+            .ToLookup(p => p.ObligacionId, p => p.FechaOriginal);
 
-        return new ObligacionDto(
-            o.Id, o.Nombre, o.Descripcion, o.CategoriaGastoId, nombres.Categorias.GetValueOrDefault(o.CategoriaGastoId, ""),
-            o.ProveedorId, o.ProveedorId is { } p ? nombres.Proveedores.GetValueOrDefault(p) : null, o.SucursalId, o.RecepcionId,
-            o.MontoEstimado, o.Tipo, o.Frecuencia, o.DiaVencimiento, o.FechaInicio, o.FechaFin, o.DiasAviso, o.NotificarWhatsapp,
-            o.Activa, proximo, o.CreadoEn);
+        return [.. obligaciones.Select(o =>
+        {
+            // El próximo vencimiento sin pagar: el más antiguo pendiente desde un año atrás.
+            var proximo = o.FechasEntre(desde, hoy.AddDays(800)).Except(cerradas[o.Id]).Cast<DateOnly?>().FirstOrDefault();
+            return new ObligacionDto(
+                o.Id, o.Nombre, o.Descripcion, o.CategoriaGastoId, nombres.Categorias.GetValueOrDefault(o.CategoriaGastoId, ""),
+                o.ProveedorId, o.ProveedorId is { } p ? nombres.Proveedores.GetValueOrDefault(p) : null, o.SucursalId, o.RecepcionId,
+                o.MontoEstimado, o.Tipo, o.Frecuencia, o.DiaVencimiento, o.FechaInicio, o.FechaFin, o.DiasAviso, o.NotificarWhatsapp,
+                o.Activa, proximo, o.CreadoEn);
+        })];
     }
 
     private sealed record Nombres(Dictionary<Guid, string> Categorias, Dictionary<Guid, string> Proveedores);

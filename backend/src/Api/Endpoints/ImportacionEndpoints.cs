@@ -44,13 +44,8 @@ internal static class ImportacionEndpoints
         grupo.MapGet("/{id:guid}/filas", async (Guid id, string? resultado, int? pagina, int? tamano,
                 ListarFilasHandler handler, CancellationToken ct) =>
             {
-                ResultadoFila? filtro = null;
-                if (!string.IsNullOrWhiteSpace(resultado))
-                {
-                    if (!Enum.TryParse<ResultadoFila>(resultado, ignoreCase: true, out var valor) || !Enum.IsDefined(valor))
-                        return Problema("importacion.resultado", "Resultado no válido: use ok, pendiente, duplicada o error.");
-                    filtro = valor;
-                }
+                var filtro = Filtros.Enum<ResultadoFila>(resultado, "importacion.resultado", out var error);
+                if (error is not null) return error;
                 return Responder(await handler.HandleAsync(id, filtro, pagina, tamano, ct));
             })
             .WithSummary("Filas de la vista previa (filtro opcional por resultado)");
@@ -58,10 +53,11 @@ internal static class ImportacionEndpoints
         grupo.MapPut("/{id:guid}/duplicados", async (Guid id, AccionDuplicadosRequest r,
                 ElegirAccionDuplicadosHandler handler, CancellationToken ct) =>
             {
-                if (!Enum.TryParse<AccionDuplicado>((r.Accion ?? "").Replace("_", "", StringComparison.Ordinal), ignoreCase: true, out var accion)
-                    || !Enum.IsDefined(accion))
-                    return Problema("importacion.accion", "Acción no válida: use omitir, actualizar o crear_nuevo.");
-                return Responder(await handler.HandleAsync(id, new AccionDuplicadosCommand(accion, r.Filas), ct));
+                var accion = Filtros.Enum<AccionDuplicado>(r.Accion, "importacion.accion", out var error);
+                if (error is not null) return error;
+                return accion is null
+                    ? AppError.Validation("importacion.accion", "Indique la acción: omitir, actualizar o crear_nuevo.").ToProblem()
+                    : Responder(await handler.HandleAsync(id, new AccionDuplicadosCommand(accion.Value, r.Filas), ct));
             })
             .WithSummary("Qué hacer con las duplicadas: omitir, actualizar o crear_nuevo (todas, o las filas indicadas)");
 
@@ -88,8 +84,4 @@ internal static class ImportacionEndpoints
 
         return app;
     }
-
-    private static IResult Problema(string codigo, string mensaje) =>
-        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: mensaje,
-            extensions: new Dictionary<string, object?> { ["code"] = codigo });
 }

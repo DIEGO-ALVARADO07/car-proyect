@@ -12,7 +12,6 @@ public static class DependencyInjection
     {
         services.AddModuloDbContext<ComprasDbContext>(ComprasDbContext.Modulo);
         services.AddScoped<IComprasDbContext>(sp => sp.GetRequiredService<ComprasDbContext>());
-        services.AddSingleton<IExcelCompras, ExcelCompras>();
         services.AddSingleton<ILectorPdf, LectorPdf>();
         return services;
     }

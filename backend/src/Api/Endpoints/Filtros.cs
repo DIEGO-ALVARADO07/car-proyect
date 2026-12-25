@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Inventario.SharedKernel.Application;
+
 namespace Inventario.Api.Endpoints;
 
 /// <summary>Lectura de filtros de la URL que son enums ("por_facturar", "ingreso_otro"...).</summary>
@@ -15,10 +18,8 @@ internal static class Filtros
             && System.Enum.IsDefined(valor))
             return valor;
 
-        error = Results.Problem(
-            statusCode: StatusCodes.Status400BadRequest,
-            title: $"El valor '{texto}' no es válido.",
-            extensions: new Dictionary<string, object?> { ["code"] = codigo });
+        var validos = System.Enum.GetNames<TEnum>().Select(JsonNamingPolicy.SnakeCaseLower.ConvertName);
+        error = AppError.Validation(codigo, $"El valor '{texto}' no es válido. Use: {string.Join(", ", validos)}.").ToProblem();
         return null;
     }
 }

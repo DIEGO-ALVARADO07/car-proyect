@@ -17,6 +17,7 @@ public sealed record CargarFacturaPdfCommand(
 /// precios ni calendario hasta que el empleado oprime Guardar (RN-27).
 /// </summary>
 public sealed class CargarFacturaPdfHandler(
+    IComprasDbContext db,
     ServicioRecepciones servicio,
     ILectorPdf lector,
     IAlmacenArchivos almacen,
@@ -37,33 +38,20 @@ public sealed class CargarFacturaPdfHandler(
             return Falla(ComprasErrores.Archivo("El archivo está vacío o supera 10 MB."));
         if (!EsPdf(command.Contenido))
             return Falla(ComprasErrores.Archivo("El archivo no es un PDF. Si la factura llegó como foto, guárdela como PDF."));
-        var db = servicio.Db;
 
-        var proveedor = await db.Proveedores.FirstOrDefaultAsync(p => p.Id == command.ProveedorId, ct);
-        if (proveedor is null) return Falla(ComprasErrores.ProveedorNoEncontrado);
-        if (!proveedor.Activo) return Falla(ComprasErrores.ProveedorInactivo);
-
-        OrdenCompra? orden = null;
-        if (command.OrdenCompraId is { } ordenId)
-        {
-            orden = await db.OrdenesCompra.AsNoTracking().Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == ordenId, ct);
-            if (orden is null) return Falla(ComprasErrores.OrdenNoEncontrada);
-            if (orden.ProveedorId != proveedor.Id) return Falla(ComprasErrores.OrdenOtroProveedor);
-            if (!orden.AdmiteRecepcion) return Falla(ComprasErrores.OrdenCerrada);
-        }
-
-        var sucursal = await ContextoCompras.SucursalAsync(db, command.SucursalId ?? orden?.SucursalId, ct);
-        if (sucursal is null) return Falla(ComprasErrores.SucursalNoEncontrada);
+        var destino = await servicio.DestinoAsync(command.ProveedorId, command.OrdenCompraId, command.SucursalId, ct);
+        if (!destino.IsSuccess) return Falla(destino.Error!);
+        var (proveedorId, sucursalId, orden) = destino.Value;
 
         // RN-29: el mismo archivo no se carga dos veces, aunque no se haya podido leer el número.
         var sha256 = Convert.ToHexStringLower(SHA256.HashData(command.Contenido));
-        if (await servicio.ArchivoYaCargadoAsync(proveedor.Id, sha256, ct) is { } cargadoEl)
+        if (await servicio.ArchivoYaCargadoAsync(proveedorId, sha256, ct) is { } cargadoEl)
             return Falla(ComprasErrores.ArchivoDuplicado(cargadoEl));
 
         var texto = lector.Leer(command.Contenido);
         if (!texto.IsSuccess) return Falla(texto.Error!);
 
-        var (refsProveedor, refsPropias) = await ReferenciasAsync(proveedor.Id, ct);
+        var (refsProveedor, refsPropias) = await ReferenciasAsync(proveedorId, ct);
         var leida = InterpreteFactura.Interpretar(texto.Value, refsProveedor, refsPropias);
         var advertencias = leida.Advertencias.ToList();
 
@@ -72,7 +60,7 @@ public sealed class CargarFacturaPdfHandler(
             advertencias.Add($"La factura trae {leida.Lineas.Count} líneas; se cargaron las primeras {Recepcion.MaxLineas}.");
         var pedidas = lecturas.Select(l => new LineaRecepcionCommand(
             l.ProductoId, Cantidad(l.Cantidad), l.CostoUnitario, null, l.Referencia, true, l.Descripcion)).ToList();
-        var lineas = await servicio.PrepararLineasAsync(proveedor.Id, orden, pedidas, ct);
+        var lineas = await servicio.PrepararLineasAsync(proveedorId, orden, pedidas, ct);
         if (!lineas.IsSuccess) return Falla(lineas.Error!);
 
         var hoy = await ContextoCompras.HoyAsync(db, tenantId, clock, ct);
@@ -81,7 +69,7 @@ public sealed class CargarFacturaPdfHandler(
         try
         {
             // RN-30: la fecha es HOY, el día en que llega y se carga la factura (no la impresa en ella).
-            recepcion = Recepcion.CrearDesdeFactura(tenantId, sucursal.Value, proveedor.Id, orden?.Id, hoy,
+            recepcion = Recepcion.CrearDesdeFactura(tenantId, sucursalId, proveedorId, orden?.Id, hoy,
                 new DatosRecepcion(Recortar(leida.Numero, Recepcion.MaxNumeroFactura), leida.Fecha, null, leida.Total),
                 lineas.Value, archivo, advertencias, usuarioId, clock.GetUtcNow());
         }
@@ -114,7 +102,6 @@ public sealed class CargarFacturaPdfHandler(
     private async Task<(Dictionary<string, Guid> DelProveedor, Dictionary<string, Guid> Propias)> ReferenciasAsync(
         Guid proveedorId, CancellationToken ct)
     {
-        var db = servicio.Db;
         var vigentes = db.Productos.Where(p => p.Estado != "inactivo");
         var delProveedor = await db.ProductoProveedores
             .Where(pp => pp.ProveedorId == proveedorId && pp.ReferenciaProveedor != null)

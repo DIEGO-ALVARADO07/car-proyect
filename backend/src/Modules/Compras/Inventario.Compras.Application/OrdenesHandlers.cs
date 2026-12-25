@@ -20,7 +20,7 @@ public sealed record SeleccionFaltante(Guid ProductoId, decimal? Cantidad, Guid?
 public sealed record OrdenesQuery(Guid? ProveedorId, EstadoOrdenCompra? Estado, DateOnly? Desde, DateOnly? Hasta, int? Pagina, int? Tamano);
 
 /// <summary>RF-COM-04: orden de compra a un proveedor, armada a mano (queda en borrador).</summary>
-public sealed class CrearOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabajo unidad, ITenantContext tenant)
+public sealed class CrearOrdenHandler(IComprasDbContext db, ServicioOrdenes servicio, IUnidadDeTrabajo unidad, ITenantContext tenant)
 {
     public async Task<Result<OrdenCompraDto>> HandleAsync(CrearOrdenCommand command, CancellationToken ct)
     {
@@ -32,7 +32,7 @@ public sealed class CrearOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabajo
         {
             var orden = await servicio.CrearAsync(command, ct2);
             return orden.IsSuccess
-                ? Result.Success((await LecturaCompras.OrdenAsync(servicio.Db, orden.Value, ct2))!)
+                ? Result.Success((await LecturaCompras.OrdenAsync(db, orden.Value, ct2))!)
                 : Result.Failure<OrdenCompraDto>(orden.Error!);
         }, ct);
     }
@@ -42,7 +42,8 @@ public sealed class CrearOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabajo
 /// RF-COM-04: de los faltantes seleccionados genera UNA orden por proveedor (el que se eligió o el
 /// principal de cada producto), con la cantidad sugerida si no se indicó otra.
 /// </summary>
-public sealed class OrdenesDesdeFaltantesHandler(ServicioOrdenes servicio, IUnidadDeTrabajo unidad, ITenantContext tenant)
+public sealed class OrdenesDesdeFaltantesHandler(
+    IComprasDbContext db, ServicioOrdenes servicio, IUnidadDeTrabajo unidad, ITenantContext tenant)
 {
     public async Task<Result<List<OrdenCompraDto>>> HandleAsync(
         IReadOnlyList<SeleccionFaltante> seleccion, Guid? sucursalId, CancellationToken ct)
@@ -51,7 +52,6 @@ public sealed class OrdenesDesdeFaltantesHandler(ServicioOrdenes servicio, IUnid
         if (tenant.TenantId is null) return Result.Failure<List<OrdenCompraDto>>(ComprasErrores.SinEmpresa);
         if (seleccion.Count == 0) return Result.Failure<List<OrdenCompraDto>>(ComprasErrores.SinSeleccion);
 
-        var db = servicio.Db;
         var ids = seleccion.Select(s => s.ProductoId).Distinct().ToList();
         var productos = await db.Productos.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         if (ids.FirstOrDefault(id => !productos.ContainsKey(id)) is var faltante && faltante != Guid.Empty)
@@ -102,7 +102,7 @@ public sealed class OrdenesDesdeFaltantesHandler(ServicioOrdenes servicio, IUnid
 }
 
 /// <summary>Solo en borrador: cambia productos, cantidades, costos esperados, fecha y notas.</summary>
-public sealed class EditarOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
+public sealed class EditarOrdenHandler(IComprasDbContext db, ServicioOrdenes servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<OrdenCompraDto>> HandleAsync(Guid id, EditarOrdenCommand command, CancellationToken ct)
     {
@@ -112,7 +112,6 @@ public sealed class EditarOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabaj
 
     private async Task<Result<OrdenCompraDto>> EditarAsync(Guid id, EditarOrdenCommand command, CancellationToken ct)
     {
-        var db = servicio.Db;
         await db.BloquearOrdenAsync(id, ct);
         var orden = await db.OrdenesCompra.Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (orden is null) return Result.Failure<OrdenCompraDto>(ComprasErrores.OrdenNoEncontrada);
@@ -197,7 +196,7 @@ public sealed class ListarOrdenesHandler(IComprasDbContext db)
 }
 
 /// <summary>RF-COM-05: la orden en Excel para enviársela al proveedor (con su referencia de cada producto).</summary>
-public sealed class ExportarOrdenHandler(IComprasDbContext db, IExcelCompras excel)
+public sealed class ExportarOrdenHandler(IComprasDbContext db, IGeneradorExcel excel)
 {
     public async Task<Result<ArchivoDto>> HandleAsync(Guid id, bool verCostos, CancellationToken ct)
     {
@@ -224,7 +223,7 @@ public sealed class ExportarOrdenHandler(IComprasDbContext db, IExcelCompras exc
             .. (verCostos ? new object?[] { l.CostoUnitario, l.CostoUnitario is { } c ? decimal.Round(c * l.CantidadPedida, 2) : null } : []),
         ]).ToList();
 
-        return Result.Success(new ArchivoDto(excel.Tabla("Orden de compra", cabecera, encabezados, filas), $"{orden.Numero}.xlsx"));
+        return Result.Success(new ArchivoDto(excel.Libro([new HojaExcel("Orden de compra", encabezados, filas, cabecera)]), $"{orden.Numero}.xlsx"));
     }
 }
 
@@ -233,8 +232,6 @@ public sealed class ServicioOrdenes(
     IComprasDbContext db, IConsecutivos consecutivos, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
 {
     public const string PrefijoOrden = "OC-";
-
-    public IComprasDbContext Db => db;
 
     /// <summary>Dentro de la transacción: toma el consecutivo y guarda la orden. Devuelve su Id.</summary>
     public async Task<Result<Guid>> CrearAsync(CrearOrdenCommand command, CancellationToken ct)

@@ -134,10 +134,10 @@ public sealed class SubirImportacionHandler(
         if (command.Tamano is 0 or > ImportacionConsultas.MaxBytes)
             return Falla(ImportacionErrores.Archivo("El archivo está vacío o supera 10 MB."));
 
-        var sucursalId = command.SucursalId
-            ?? await db.Sucursales.Where(s => s.EsPrincipal && s.Activa).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
-        if (sucursalId is null || !await db.Sucursales.AnyAsync(s => s.Id == sucursalId && s.Activa, ct))
-            return Falla(ImportacionErrores.SucursalNoEncontrada);
+        var sucursalId = await db.Sucursales
+            .Where(s => s.Activa && (command.SucursalId == null ? s.EsPrincipal : s.Id == command.SucursalId))
+            .Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
+        if (sucursalId is null) return Falla(ImportacionErrores.SucursalNoEncontrada);
 
         var leida = excel.Leer(command.Archivo, ImportacionConsultas.MaxFilas);
         if (!leida.IsSuccess) return Falla(leida.Error!);

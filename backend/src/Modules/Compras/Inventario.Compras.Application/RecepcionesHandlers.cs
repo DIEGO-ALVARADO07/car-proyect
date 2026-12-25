@@ -47,36 +47,24 @@ public sealed record RecepcionesQuery(
 /// RF-COM-06: carga una recepción (con o sin orden) que queda EN REVISIÓN: todavía no cambia
 /// stock, costos, precios ni calendario (RN-27). Una factura del proveedor se carga una sola vez (RN-29).
 /// </summary>
-public sealed class CrearRecepcionHandler(ServicioRecepciones servicio, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
+public sealed class CrearRecepcionHandler(
+    IComprasDbContext db, ServicioRecepciones servicio, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<RecepcionDto>> HandleAsync(CrearRecepcionCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         if (tenant.TenantId is not { } tenantId) return Falla(ComprasErrores.SinEmpresa);
         if (usuario.UsuarioId is not { } usuarioId) return Falla(ComprasErrores.SinUsuario);
-        var db = servicio.Db;
 
-        var proveedor = await db.Proveedores.FirstOrDefaultAsync(p => p.Id == command.ProveedorId, ct);
-        if (proveedor is null) return Falla(ComprasErrores.ProveedorNoEncontrado);
-        if (!proveedor.Activo) return Falla(ComprasErrores.ProveedorInactivo);
-
-        OrdenCompra? orden = null;
-        if (command.OrdenCompraId is { } ordenId)
-        {
-            orden = await db.OrdenesCompra.AsNoTracking().Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == ordenId, ct);
-            if (orden is null) return Falla(ComprasErrores.OrdenNoEncontrada);
-            if (orden.ProveedorId != proveedor.Id) return Falla(ComprasErrores.OrdenOtroProveedor);
-            if (!orden.AdmiteRecepcion) return Falla(ComprasErrores.OrdenCerrada);
-        }
-
-        var sucursal = await ContextoCompras.SucursalAsync(db, command.SucursalId ?? orden?.SucursalId, ct);
-        if (sucursal is null) return Falla(ComprasErrores.SucursalNoEncontrada);
+        var destino = await servicio.DestinoAsync(command.ProveedorId, command.OrdenCompraId, command.SucursalId, ct);
+        if (!destino.IsSuccess) return Falla(destino.Error!);
+        var (proveedorId, sucursalId, orden) = destino.Value;
 
         // Con orden y sin líneas: llega lo que falta de la orden (recepción total por defecto).
         var pedidas = command.Lineas is { Count: > 0 } || orden is null
             ? command.Lineas ?? []
             : [.. orden.Lineas.Where(l => l.Pendiente > 0).Select(l => new LineaRecepcionCommand(l.ProductoId, l.Pendiente, null, null, null, true))];
-        var lineas = await servicio.PrepararLineasAsync(proveedor.Id, orden, pedidas, ct);
+        var lineas = await servicio.PrepararLineasAsync(proveedorId, orden, pedidas, ct);
         if (!lineas.IsSuccess) return Falla(lineas.Error!);
 
         var datos = new DatosRecepcion(command.NumeroFacturaProveedor, command.FechaFactura, command.Notas, command.TotalFactura);
@@ -87,7 +75,7 @@ public sealed class CrearRecepcionHandler(ServicioRecepciones servicio, ITenantC
         Recepcion recepcion;
         try
         {
-            recepcion = Recepcion.Crear(tenantId, sucursal.Value, proveedor.Id, orden?.Id, command.Fecha ?? hoy, datos,
+            recepcion = Recepcion.Crear(tenantId, sucursalId, proveedorId, orden?.Id, command.Fecha ?? hoy, datos,
                 lineas.Value, usuarioId, clock.GetUtcNow());
         }
         catch (DomainException ex)
@@ -106,7 +94,8 @@ public sealed class CrearRecepcionHandler(ServicioRecepciones servicio, ITenantC
 }
 
 /// <summary>RF-COM-10: pantalla de revisión: corrige cantidades, costos, precio de venta y líneas que no llegaron.</summary>
-public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
+public sealed class RevisarRecepcionHandler(
+    IComprasDbContext db, ServicioRecepciones servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<RecepcionDto>> HandleAsync(Guid id, RevisarRecepcionCommand command, CancellationToken ct)
     {
@@ -116,7 +105,6 @@ public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, IUnida
 
     private async Task<Result<RecepcionDto>> RevisarAsync(Guid id, RevisarRecepcionCommand command, CancellationToken ct)
     {
-        var db = servicio.Db;
         await db.BloquearRecepcionAsync(id, ct);
         var recepcion = await db.Recepciones.Include(r => r.Lineas).FirstOrDefaultAsync(r => r.Id == id, ct);
         if (recepcion is null) return Result.Failure<RecepcionDto>(ComprasErrores.RecepcionNoEncontrada);
@@ -152,6 +140,7 @@ public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, IUnida
 /// agenda el pago en el calendario: día de llegada + días de crédito del proveedor (RN-30, RF-COM-07).
 /// </summary>
 public sealed class ConfirmarRecepcionHandler(
+    IComprasDbContext db,
     ServicioRecepciones servicio,
     IRegistroMovimientos kardex,
     RecepcionCatalogo catalogo,
@@ -163,7 +152,6 @@ public sealed class ConfirmarRecepcionHandler(
     public async Task<Result<RecepcionDto>> HandleAsync(Guid id, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<RecepcionDto>(ComprasErrores.SinUsuario);
-        var db = servicio.Db;
 
         return await unidad.EjecutarAsync(async ct2 =>
         {
@@ -293,10 +281,34 @@ public sealed class ListarRecepcionesHandler(IComprasDbContext db)
     }
 }
 
-/// <summary>Pasos comunes de la recepción.</summary>
+/// <summary>A dónde entra la mercancía: el proveedor y la sucursal ya validados, y la orden que la espera (si hay).</summary>
+public sealed record DestinoRecepcion(Guid ProveedorId, Guid SucursalId, OrdenCompra? Orden);
+
+/// <summary>Pasos comunes de la recepción, a mano o desde la factura PDF.</summary>
 public sealed class ServicioRecepciones(IComprasDbContext db)
 {
-    public IComprasDbContext Db => db;
+    /// <summary>El proveedor activo, la orden suya que todavía admite recepción y la sucursal (la indicada, la de la orden o la principal).</summary>
+    public async Task<Result<DestinoRecepcion>> DestinoAsync(Guid proveedorId, Guid? ordenCompraId, Guid? sucursalId, CancellationToken ct)
+    {
+        var proveedor = await db.Proveedores.FirstOrDefaultAsync(p => p.Id == proveedorId, ct);
+        if (proveedor is null) return Falla(ComprasErrores.ProveedorNoEncontrado);
+        if (!proveedor.Activo) return Falla(ComprasErrores.ProveedorInactivo);
+
+        OrdenCompra? orden = null;
+        if (ordenCompraId is { } ordenId)
+        {
+            orden = await db.OrdenesCompra.AsNoTracking().Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == ordenId, ct);
+            if (orden is null) return Falla(ComprasErrores.OrdenNoEncontrada);
+            if (orden.ProveedorId != proveedorId) return Falla(ComprasErrores.OrdenOtroProveedor);
+            if (!orden.AdmiteRecepcion) return Falla(ComprasErrores.OrdenCerrada);
+        }
+
+        return await ContextoCompras.SucursalAsync(db, sucursalId ?? orden?.SucursalId, ct) is { } sucursal
+            ? Result.Success(new DestinoRecepcion(proveedorId, sucursal, orden))
+            : Falla(ComprasErrores.SucursalNoEncontrada);
+
+        static Result<DestinoRecepcion> Falla(AppError error) => Result.Failure<DestinoRecepcion>(error);
+    }
 
     /// <summary>
     /// Valida los productos y completa cada línea: enlace con la línea de la orden (por producto),

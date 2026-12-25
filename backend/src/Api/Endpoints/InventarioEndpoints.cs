@@ -11,10 +11,10 @@ namespace Inventario.Api.Endpoints;
 
 internal static class InventarioEndpoints
 {
-    /// <summary>Ajuste manual: cantidadFinal (lo contado) o diferencia (+/−), solo una de las dos.</summary>
     public sealed record ConteoRequest(
         Guid? SucursalId, string? Nombre, string? Alcance, Guid? CategoriaId, string? Ubicacion, List<Guid>? Productos, Guid? AsignadoA);
 
+    /// <summary>Ajuste manual: cantidadFinal (lo contado) o diferencia (+/−), solo una de las dos.</summary>
     public sealed record AjusteRequest(
         Guid ProductoId, Guid? SucursalId, decimal? CantidadFinal, decimal? Diferencia, string? Motivo);
 
@@ -25,18 +25,8 @@ internal static class InventarioEndpoints
         productos.MapGet("/kardex", async (Guid id, Guid? sucursalId, DateTimeOffset? desde, DateTimeOffset? hasta,
                 string? tipo, int? pagina, int? tamano, ClaimsPrincipal user, ConsultarKardexHandler handler, CancellationToken ct) =>
             {
-                TipoMovimiento? filtroTipo = null;
-                if (!string.IsNullOrWhiteSpace(tipo))
-                {
-                    // Llega como en el JSON ("ajuste_manual"), sin distinguir mayúsculas.
-                    if (!Enum.TryParse<TipoMovimiento>(tipo.Replace("_", "", StringComparison.Ordinal), ignoreCase: true, out var valor)
-                        || !Enum.IsDefined(valor))
-                        return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
-                            title: "Tipo de movimiento no válido.",
-                            extensions: new Dictionary<string, object?> { ["code"] = "inventario.tipo" });
-                    filtroTipo = valor;
-                }
-
+                var filtroTipo = Filtros.Enum<TipoMovimiento>(tipo, "inventario.tipo", out var error);
+                if (error is not null) return error;
                 return Responder(await handler.HandleAsync(
                     new KardexQuery(id, sucursalId, desde, hasta, filtroTipo, pagina, tamano, user.VerCostos()), ct));
             })

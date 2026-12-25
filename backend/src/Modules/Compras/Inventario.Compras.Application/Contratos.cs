@@ -29,15 +29,6 @@ public interface IComprasDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>Arma los .xlsx que se exportan (lo implementa Infrastructure con ClosedXML).</summary>
-public interface IExcelCompras
-{
-    /// <param name="cabecera">Pares "dato: valor" que van arriba de la tabla (número de orden, proveedor...).</param>
-    /// <param name="filas">Valores por columna: números y fechas quedan como tales para poder sumar en Excel.</param>
-    byte[] Tabla(string hoja, IReadOnlyList<(string Dato, string Valor)> cabecera, IReadOnlyList<string> encabezados,
-        IReadOnlyList<object?[]> filas);
-}
-
 /// <summary>Saca el texto de un PDF digital (lo implementa Infrastructure con PdfPig).</summary>
 public interface ILectorPdf
 {

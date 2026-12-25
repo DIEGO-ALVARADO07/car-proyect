@@ -1,7 +1,9 @@
 namespace Inventario.SharedKernel.Application;
 
 /// <summary>Una hoja de Excel: encabezados y filas (decimal, int, fechas o texto).</summary>
-public sealed record HojaExcel(string Nombre, IReadOnlyList<string> Encabezados, IReadOnlyList<object?[]> Filas);
+/// <param name="Cabecera">Pares "dato: valor" que van arriba de la tabla (número de orden, proveedor...).</param>
+public sealed record HojaExcel(
+    string Nombre, IReadOnlyList<string> Encabezados, IReadOnlyList<object?[]> Filas, IReadOnlyList<(string Dato, string Valor)>? Cabecera = null);
 
 /// <summary>RF-REP-01: genera un libro de Excel (lo implementa SharedKernel.Infrastructure con ClosedXML).</summary>
 public interface IGeneradorExcel
