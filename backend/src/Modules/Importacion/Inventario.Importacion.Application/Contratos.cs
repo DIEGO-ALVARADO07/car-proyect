@@ -9,6 +9,9 @@ public interface IImportacionDbContext
     DbSet<ImportacionInventario> Importaciones { get; }
     DbSet<FilaImportacion> Filas { get; }
 
+    /// <summary>Reserva la fila hasta el fin de la transacción: confirmar dos veces a la vez no crea el producto dos veces.</summary>
+    Task BloquearFilaAsync(Guid filaId, CancellationToken ct);
+
     /// <summary>Sucursales de Plataforma, solo para leer (la importación carga el stock en una).</summary>
     IQueryable<SucursalImportacion> Sucursales { get; }
 

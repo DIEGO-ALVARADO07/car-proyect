@@ -22,6 +22,14 @@ public sealed class CatalogoDbContext(DbContextOptions<CatalogoDbContext> option
     public DbSet<ProductoProveedor> ProductoProveedores => Set<ProductoProveedor>();
     public DbSet<ProveedorMarca> ProveedorMarcas => Set<ProveedorMarca>();
     public DbSet<CompatibilidadVehicular> Compatibilidades => Set<CompatibilidadVehicular>();
+
+    // NO KEY: una venta que inserta líneas de estos productos (llave foránea) no tiene que esperar.
+    public Task BloquearProductosAsync(IReadOnlyCollection<Guid> productoIds, CancellationToken ct)
+    {
+        var ids = productoIds.ToArray();
+        return Database.ExecuteSqlAsync($"SELECT 1 FROM productos WHERE id = ANY({ids}) ORDER BY id FOR NO KEY UPDATE", ct);
+    }
+
     public IQueryable<ProveedorRef> Proveedores => Set<ProveedorRef>().AsNoTracking();
     public IQueryable<ExistenciaRef> Existencias => Set<ExistenciaRef>().AsNoTracking();
     public IQueryable<EmpresaRef> Empresas => Set<EmpresaRef>().AsNoTracking();

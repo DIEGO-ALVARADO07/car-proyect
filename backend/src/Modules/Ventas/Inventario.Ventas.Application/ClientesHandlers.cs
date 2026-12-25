@@ -22,7 +22,7 @@ public sealed class CrearClienteHandler(IVentasDbContext db, ITenantContext tena
 
         db.Clientes.Add(cliente);
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { return Result.Failure<ClienteDto>(VentasErrores.ClienteDuplicado); }
+        catch (DbUpdateException ex) when (ex.EsDuplicado()) { return Result.Failure<ClienteDto>(VentasErrores.ClienteDuplicado); }
         return Result.Success(LecturaClientes.ADto(cliente));
     }
 }
@@ -42,7 +42,7 @@ public sealed class ActualizarClienteHandler(IVentasDbContext db, TimeProvider c
             return Result.Failure<ClienteDto>(VentasErrores.ClienteDuplicado);
 
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { return Result.Failure<ClienteDto>(VentasErrores.ClienteDuplicado); }
+        catch (DbUpdateException ex) when (ex.EsDuplicado()) { return Result.Failure<ClienteDto>(VentasErrores.ClienteDuplicado); }
         return Result.Success(LecturaClientes.ADto(cliente));
     }
 }

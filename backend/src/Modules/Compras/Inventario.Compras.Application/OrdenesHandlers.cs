@@ -102,12 +102,18 @@ public sealed class OrdenesDesdeFaltantesHandler(ServicioOrdenes servicio, IUnid
 }
 
 /// <summary>Solo en borrador: cambia productos, cantidades, costos esperados, fecha y notas.</summary>
-public sealed class EditarOrdenHandler(ServicioOrdenes servicio, TimeProvider clock)
+public sealed class EditarOrdenHandler(ServicioOrdenes servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<OrdenCompraDto>> HandleAsync(Guid id, EditarOrdenCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        return await unidad.EjecutarAsync(t => EditarAsync(id, command, t), ct);
+    }
+
+    private async Task<Result<OrdenCompraDto>> EditarAsync(Guid id, EditarOrdenCommand command, CancellationToken ct)
+    {
         var db = servicio.Db;
+        await db.BloquearOrdenAsync(id, ct);
         var orden = await db.OrdenesCompra.Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (orden is null) return Result.Failure<OrdenCompraDto>(ComprasErrores.OrdenNoEncontrada);
         if (await db.Recepciones.AnyAsync(r => r.OrdenCompraId == id && r.Estado != EstadoRecepcion.Descartada, ct))
@@ -132,25 +138,29 @@ public enum AccionOrden
 }
 
 /// <summary>RF-COM-05: marcar la orden como enviada al proveedor, o cancelarla si no ha llegado nada.</summary>
-public sealed class CambiarEstadoOrdenHandler(IComprasDbContext db, TimeProvider clock)
+public sealed class CambiarEstadoOrdenHandler(IComprasDbContext db, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<OrdenCompraDto>> HandleAsync(Guid id, AccionOrden accion, CancellationToken ct)
     {
-        var orden = await db.OrdenesCompra.Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == id, ct);
-        if (orden is null) return Result.Failure<OrdenCompraDto>(ComprasErrores.OrdenNoEncontrada);
-
-        try
+        return await unidad.EjecutarAsync(async t =>
         {
-            if (accion == AccionOrden.MarcarEnviada) orden.MarcarEnviada(clock.GetUtcNow());
-            else orden.Cancelar(clock.GetUtcNow());
-        }
-        catch (DomainException ex)
-        {
-            return Result.Failure<OrdenCompraDto>(AppError.Conflict("orden_compra.estado", ex.Message));
-        }
+            await db.BloquearOrdenAsync(id, t);
+            var orden = await db.OrdenesCompra.Include(o => o.Lineas).FirstOrDefaultAsync(o => o.Id == id, t);
+            if (orden is null) return Result.Failure<OrdenCompraDto>(ComprasErrores.OrdenNoEncontrada);
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaCompras.OrdenAsync(db, id, ct))!);
+            try
+            {
+                if (accion == AccionOrden.MarcarEnviada) orden.MarcarEnviada(clock.GetUtcNow());
+                else orden.Cancelar(clock.GetUtcNow());
+            }
+            catch (DomainException ex)
+            {
+                return Result.Failure<OrdenCompraDto>(AppError.Conflict("orden_compra.estado", ex.Message));
+            }
+
+            await db.SaveChangesAsync(t);
+            return Result.Success((await LecturaCompras.OrdenAsync(db, id, t))!);
+        }, ct);
     }
 }
 

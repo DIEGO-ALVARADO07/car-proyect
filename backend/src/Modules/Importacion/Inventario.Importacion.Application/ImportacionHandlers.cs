@@ -310,8 +310,10 @@ public sealed class ConfirmarImportacionHandler(
             }
             catch (DbUpdateException ex)
             {
-                // Por ejemplo, otra persona creó la misma referencia mientras tanto.
-                error = "No se pudo guardar: " + (ex.InnerException?.Message ?? ex.Message);
+                // El detalle técnico queda en el registro del servidor; a la persona se le dice qué hacer.
+                error = ex.EsDuplicado()
+                    ? "No se pudo guardar: otra persona creó la misma referencia mientras tanto. Confirme de nuevo."
+                    : "No se pudo guardar por un dato que no se admite. Corrija la fila y confirme de nuevo.";
             }
             unidad.LimpiarSeguimiento();
             if (error is null) continue;
@@ -353,6 +355,7 @@ public sealed class ConfirmarImportacionHandler(
 
     private async Task<Result<bool>> ProcesarFilaAsync(Guid filaId, Guid importacionId, string archivo, Guid sucursalId, CancellationToken ct)
     {
+        await db.BloquearFilaAsync(filaId, ct);
         var fila = await db.Filas.FirstAsync(f => f.Id == filaId, ct);
         if (fila.Procesada) return Result.Success(true);
 

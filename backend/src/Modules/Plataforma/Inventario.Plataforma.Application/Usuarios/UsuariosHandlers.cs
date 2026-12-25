@@ -161,7 +161,7 @@ public sealed class CrearUsuarioHandler(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.EsDuplicado())
         {
             // Otra persona registró el mismo correo al mismo tiempo.
             return Result.Failure<InvitacionDto>(UsuariosErrores.CorreoEnUso);

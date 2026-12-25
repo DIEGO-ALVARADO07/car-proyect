@@ -15,6 +15,10 @@ public sealed class ImportacionDbContext(DbContextOptions<ImportacionDbContext> 
 
     public DbSet<ImportacionInventario> Importaciones => Set<ImportacionInventario>();
     public DbSet<FilaImportacion> Filas => Set<FilaImportacion>();
+
+    public Task BloquearFilaAsync(Guid filaId, CancellationToken ct) =>
+        Database.ExecuteSqlAsync($"SELECT 1 FROM importacion_filas WHERE id = {filaId} FOR UPDATE", ct);
+
     public IQueryable<SucursalImportacion> Sucursales => Set<SucursalImportacion>().AsNoTracking();
 }
 

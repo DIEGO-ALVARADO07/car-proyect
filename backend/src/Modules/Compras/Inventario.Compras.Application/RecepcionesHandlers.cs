@@ -106,12 +106,18 @@ public sealed class CrearRecepcionHandler(ServicioRecepciones servicio, ITenantC
 }
 
 /// <summary>RF-COM-10: pantalla de revisión: corrige cantidades, costos, precio de venta y líneas que no llegaron.</summary>
-public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, TimeProvider clock)
+public sealed class RevisarRecepcionHandler(ServicioRecepciones servicio, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<RecepcionDto>> HandleAsync(Guid id, RevisarRecepcionCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        return await unidad.EjecutarAsync(t => RevisarAsync(id, command, t), ct);
+    }
+
+    private async Task<Result<RecepcionDto>> RevisarAsync(Guid id, RevisarRecepcionCommand command, CancellationToken ct)
+    {
         var db = servicio.Db;
+        await db.BloquearRecepcionAsync(id, ct);
         var recepcion = await db.Recepciones.Include(r => r.Lineas).FirstOrDefaultAsync(r => r.Id == id, ct);
         if (recepcion is null) return Result.Failure<RecepcionDto>(ComprasErrores.RecepcionNoEncontrada);
 
@@ -176,6 +182,8 @@ public sealed class ConfirmarRecepcionHandler(
 
             var incluidas = recepcion.LineasIncluidas.ToList();
             var ids = incluidas.Select(l => l.ProductoId!.Value).Distinct().ToList();
+            // Antes de leer el stock: dos recepciones del mismo producto a la vez perderían un costo promedio (RN-14).
+            await catalogo.ReservarProductosAsync(ids, ct2);
             var stockAnterior = await db.Existencias.Where(e => ids.Contains(e.ProductoId))
                 .GroupBy(e => e.ProductoId)
                 .Select(g => new { g.Key, Cantidad = g.Sum(e => e.Cantidad) })
@@ -228,18 +236,22 @@ public sealed class ConfirmarRecepcionHandler(
 }
 
 /// <summary>RN-27: descartar una recepción en revisión no deja ningún efecto.</summary>
-public sealed class DescartarRecepcionHandler(IComprasDbContext db, TimeProvider clock)
+public sealed class DescartarRecepcionHandler(IComprasDbContext db, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public async Task<Result<RecepcionDto>> HandleAsync(Guid id, CancellationToken ct)
     {
-        var recepcion = await db.Recepciones.Include(r => r.Lineas).FirstOrDefaultAsync(r => r.Id == id, ct);
-        if (recepcion is null) return Result.Failure<RecepcionDto>(ComprasErrores.RecepcionNoEncontrada);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearRecepcionAsync(id, t);
+            var recepcion = await db.Recepciones.Include(r => r.Lineas).FirstOrDefaultAsync(r => r.Id == id, t);
+            if (recepcion is null) return Result.Failure<RecepcionDto>(ComprasErrores.RecepcionNoEncontrada);
 
-        try { recepcion.Descartar(clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<RecepcionDto>(AppError.Conflict("recepcion.estado", ex.Message)); }
+            try { recepcion.Descartar(clock.GetUtcNow()); }
+            catch (DomainException ex) { return Result.Failure<RecepcionDto>(AppError.Conflict("recepcion.estado", ex.Message)); }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaCompras.RecepcionAsync(db, id, ct))!);
+            await db.SaveChangesAsync(t);
+            return Result.Success((await LecturaCompras.RecepcionAsync(db, id, t))!);
+        }, ct);
     }
 }
 

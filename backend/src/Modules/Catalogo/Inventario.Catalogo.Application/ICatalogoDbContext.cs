@@ -14,6 +14,12 @@ public interface ICatalogoDbContext
     DbSet<ProveedorMarca> ProveedorMarcas { get; }
     DbSet<CompatibilidadVehicular> Compatibilidades { get; }
 
+    /// <summary>
+    /// Reserva los productos (siempre en el mismo orden) hasta el fin de la transacción. No estorba a las
+    /// ventas: solo hace esperar a quien también vaya a cambiar esos productos.
+    /// </summary>
+    Task BloquearProductosAsync(IReadOnlyCollection<Guid> productoIds, CancellationToken ct);
+
     /// <summary>Proveedores del módulo Proveedores, solo para leer.</summary>
     IQueryable<ProveedorRef> Proveedores { get; }
 

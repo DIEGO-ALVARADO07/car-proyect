@@ -43,15 +43,16 @@ public sealed class ActualizarObligacionHandler(
     public async Task<Result<ObligacionDto>> HandleAsync(Guid id, DatosObligacion datos, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(datos);
-        var obligacion = await db.Obligaciones.FirstOrDefaultAsync(o => o.Id == id, ct);
-        if (obligacion is null) return Result.Failure<ObligacionDto>(CalendarioErrores.ObligacionNoEncontrada);
-        if (await ValidacionesObligacion.ValidarAsync(db, gastos, datos, ct) is { } error) return Result.Failure<ObligacionDto>(error);
-
-        try { obligacion.Actualizar(datos, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<ObligacionDto>(CalendarioErrores.Datos(ex)); }
-
         return await unidad.EjecutarAsync(async t =>
         {
+            await db.BloquearObligacionAsync(id, t);
+            var obligacion = await db.Obligaciones.FirstOrDefaultAsync(o => o.Id == id, t);
+            if (obligacion is null) return Result.Failure<ObligacionDto>(CalendarioErrores.ObligacionNoEncontrada);
+            if (await ValidacionesObligacion.ValidarAsync(db, gastos, datos, t) is { } error) return Result.Failure<ObligacionDto>(error);
+
+            try { obligacion.Actualizar(datos, clock.GetUtcNow()); }
+            catch (DomainException ex) { return Result.Failure<ObligacionDto>(CalendarioErrores.Datos(ex)); }
+
             await db.SaveChangesAsync(t);
             var dto = (await LecturaCalendario.ObligacionAsync(db, id, tenant, clock, t))!;
             await AvisoCalendario.ObligacionAsync(notificador, dto, "Cambió una obligación de pago", t);
@@ -142,14 +143,15 @@ public sealed class AjustarOcurrenciaHandler(
         Guid obligacionId, DateOnly fechaOriginal, decimal? monto, DateOnly? fecha, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<OcurrenciaDto>(CalendarioErrores.SinUsuario);
-        var ocurrencia = await Ocurrencias.ObtenerOCrearAsync(db, obligacionId, fechaOriginal, ct);
-        if (!ocurrencia.IsSuccess) return Result.Failure<OcurrenciaDto>(ocurrencia.Error!);
-
-        try { ocurrencia.Value.Ajustar(monto, fecha, usuarioId, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<OcurrenciaDto>(CalendarioErrores.Estado(ex)); }
-
         return await unidad.EjecutarAsync(async t =>
         {
+            await db.BloquearObligacionAsync(obligacionId, t);
+            var ocurrencia = await Ocurrencias.ObtenerOCrearAsync(db, obligacionId, fechaOriginal, t);
+            if (!ocurrencia.IsSuccess) return Result.Failure<OcurrenciaDto>(ocurrencia.Error!);
+
+            try { ocurrencia.Value.Ajustar(monto, fecha, usuarioId, clock.GetUtcNow()); }
+            catch (DomainException ex) { return Result.Failure<OcurrenciaDto>(CalendarioErrores.Estado(ex)); }
+
             await db.SaveChangesAsync(t);
             var dto = await LecturaCalendario.OcurrenciaAsync(db, obligacionId, fechaOriginal, tenant, clock, t);
             await notificador.NotificarAsync(new Aviso(EventosNotificacion.CalendarioModificado, "Cambió una fecha de pago",
@@ -164,19 +166,24 @@ public sealed class AjustarOcurrenciaHandler(
 }
 
 /// <summary>Esta vez no se paga: la ocurrencia queda omitida.</summary>
-public sealed class OmitirOcurrenciaHandler(ICalendarioDbContext db, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
+public sealed class OmitirOcurrenciaHandler(
+    ICalendarioDbContext db, IUnidadDeTrabajo unidad, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<OcurrenciaDto>> HandleAsync(Guid obligacionId, DateOnly fechaOriginal, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<OcurrenciaDto>(CalendarioErrores.SinUsuario);
-        var ocurrencia = await Ocurrencias.ObtenerOCrearAsync(db, obligacionId, fechaOriginal, ct);
-        if (!ocurrencia.IsSuccess) return Result.Failure<OcurrenciaDto>(ocurrencia.Error!);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearObligacionAsync(obligacionId, t);
+            var ocurrencia = await Ocurrencias.ObtenerOCrearAsync(db, obligacionId, fechaOriginal, t);
+            if (!ocurrencia.IsSuccess) return Result.Failure<OcurrenciaDto>(ocurrencia.Error!);
 
-        try { ocurrencia.Value.Omitir(usuarioId, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<OcurrenciaDto>(CalendarioErrores.Estado(ex)); }
+            try { ocurrencia.Value.Omitir(usuarioId, clock.GetUtcNow()); }
+            catch (DomainException ex) { return Result.Failure<OcurrenciaDto>(CalendarioErrores.Estado(ex)); }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await LecturaCalendario.OcurrenciaAsync(db, obligacionId, fechaOriginal, tenant, clock, ct));
+            await db.SaveChangesAsync(t);
+            return Result.Success(await LecturaCalendario.OcurrenciaAsync(db, obligacionId, fechaOriginal, tenant, clock, t));
+        }, ct);
     }
 }
 

@@ -66,42 +66,51 @@ public sealed class AprobarSolicitudCreditoHandler(
 }
 
 /// <summary>RF-CAR-16: el Dueño rechaza la solicitud con motivo. No queda venta.</summary>
-public sealed class RechazarSolicitudCreditoHandler(IVentasDbContext db, IUsuarioActual usuario, INotificador notificador, TimeProvider clock)
+public sealed class RechazarSolicitudCreditoHandler(
+    IVentasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<SolicitudCreditoDto>> HandleAsync(Guid id, string? motivo, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<SolicitudCreditoDto>(VentasErrores.SinUsuario);
-        var solicitud = await db.SolicitudesCredito.FirstOrDefaultAsync(s => s.Id == id, ct);
-        if (solicitud is null) return Result.Failure<SolicitudCreditoDto>(VentasErrores.SolicitudNoEncontrada);
-        var ahora = clock.GetUtcNow();
-        if (LecturaSolicitudes.Error(solicitud, ahora) is { } error) return Result.Failure<SolicitudCreditoDto>(error);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearSolicitudAsync(id, t);
+            var solicitud = await db.SolicitudesCredito.FirstOrDefaultAsync(s => s.Id == id, t);
+            if (solicitud is null) return Result.Failure<SolicitudCreditoDto>(VentasErrores.SolicitudNoEncontrada);
+            var ahora = clock.GetUtcNow();
+            if (LecturaSolicitudes.Error(solicitud, ahora) is { } error) return Result.Failure<SolicitudCreditoDto>(error);
 
-        try { solicitud.Rechazar(motivo, usuarioId, ahora); }
-        catch (DomainException ex) { return Result.Failure<SolicitudCreditoDto>(VentasErrores.Datos(ex)); }
+            try { solicitud.Rechazar(motivo, usuarioId, ahora); }
+            catch (DomainException ex) { return Result.Failure<SolicitudCreditoDto>(VentasErrores.Datos(ex)); }
 
-        await db.SaveChangesAsync(ct);
-        await notificador.NotificarAsync(new Aviso(EventosNotificacion.CreditoSolicitudResuelta, "Crédito rechazado",
-            $"Se rechazó la solicitud de crédito por {Formato.Pesos(solicitud.Total)}." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"))
-            { EntidadTipo = "solicitud_credito", EntidadId = solicitud.Id, UsuarioDestino = solicitud.SolicitadoPor }, ct);
-        return Result.Success((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, ct))!);
+            await db.SaveChangesAsync(t);
+            await notificador.NotificarAsync(new Aviso(EventosNotificacion.CreditoSolicitudResuelta, "Crédito rechazado",
+                $"Se rechazó la solicitud de crédito por {Formato.Pesos(solicitud.Total)}." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"))
+                { EntidadTipo = "solicitud_credito", EntidadId = solicitud.Id, UsuarioDestino = solicitud.SolicitadoPor }, t);
+            return Result.Success((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, t))!);
+        }, ct);
     }
 }
 
 /// <summary>El vendedor que la pidió (o el Dueño) retira una solicitud pendiente.</summary>
-public sealed class CancelarSolicitudCreditoHandler(IVentasDbContext db, IUsuarioActual usuario, TimeProvider clock)
+public sealed class CancelarSolicitudCreditoHandler(IVentasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<SolicitudCreditoDto>> HandleAsync(Guid id, bool puedeAprobar, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<SolicitudCreditoDto>(VentasErrores.SinUsuario);
-        var solicitud = await db.SolicitudesCredito.FirstOrDefaultAsync(s => s.Id == id, ct);
-        if (solicitud is null || (!puedeAprobar && solicitud.SolicitadoPor != usuarioId))
-            return Result.Failure<SolicitudCreditoDto>(VentasErrores.SolicitudNoEncontrada);
-        var ahora = clock.GetUtcNow();
-        if (LecturaSolicitudes.Error(solicitud, ahora) is { } error) return Result.Failure<SolicitudCreditoDto>(error);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearSolicitudAsync(id, t);
+            var solicitud = await db.SolicitudesCredito.FirstOrDefaultAsync(s => s.Id == id, t);
+            if (solicitud is null || (!puedeAprobar && solicitud.SolicitadoPor != usuarioId))
+                return Result.Failure<SolicitudCreditoDto>(VentasErrores.SolicitudNoEncontrada);
+            var ahora = clock.GetUtcNow();
+            if (LecturaSolicitudes.Error(solicitud, ahora) is { } error) return Result.Failure<SolicitudCreditoDto>(error);
 
-        solicitud.Cancelar(usuarioId, ahora);
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, ct))!);
+            solicitud.Cancelar(usuarioId, ahora);
+            await db.SaveChangesAsync(t);
+            return Result.Success((await LecturaSolicitudes.SolicitudAsync(db, id, ahora, t))!);
+        }, ct);
     }
 }
 

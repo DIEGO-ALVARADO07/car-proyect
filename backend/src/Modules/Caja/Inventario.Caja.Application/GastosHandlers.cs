@@ -158,7 +158,7 @@ public sealed class ListarCategoriasGastoHandler(ICajaDbContext db, ITenantConte
             foreach (var nombre in CategoriaGasto.PorDefecto.Where(n => !existentes.Contains(n)))
                 db.CategoriasGasto.Add(CategoriaGasto.Crear(tenantId, nombre));
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException) { /* Otra petición las creó al mismo tiempo: basta con leerlas. */ }
+            catch (DbUpdateException ex) when (ex.EsDuplicado()) { /* Otra petición las creó al mismo tiempo: basta con leerlas. */ }
         }
 
         var categorias = db.CategoriasGasto.AsNoTracking();

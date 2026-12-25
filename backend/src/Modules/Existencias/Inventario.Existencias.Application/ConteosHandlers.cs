@@ -188,31 +188,35 @@ public sealed class ObtenerConteoHandler(IExistenciasDbContext db, IUsuarioActua
 }
 
 /// <summary>RF-INV-07: el asignado registra lo contado (se puede corregir mientras el conteo esté abierto).</summary>
-public sealed class RegistrarConteoHandler(IExistenciasDbContext db, IUsuarioActual usuario, TimeProvider clock)
+public sealed class RegistrarConteoHandler(IExistenciasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<ConteoDto>> HandleAsync(Guid id, IReadOnlyList<CantidadContadaCommand> cantidades, bool supervisor, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(cantidades);
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ConteoDto>(ExistenciasErrores.SinUsuario);
-        var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, ct);
-        if (!resultado.IsSuccess) return Result.Failure<ConteoDto>(resultado.Error!);
-        var conteo = resultado.Value;
-        var referencias = await LecturaConteos.ReferenciasAsync(db, conteo, ct);
-
-        var ahora = clock.GetUtcNow();
-        foreach (var c in cantidades)
+        return await unidad.EjecutarAsync(async t =>
         {
-            var productoId = c.ProductoId ?? (c.Referencia is { } r ? referencias.GetValueOrDefault(r.Trim().ToUpperInvariant()) : Guid.Empty);
-            try { conteo.Registrar(productoId, c.Cantidad, usuarioId, ahora); }
-            catch (DomainException ex)
+            await db.BloquearConteoAsync(id, t);
+            var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, t);
+            if (!resultado.IsSuccess) return Result.Failure<ConteoDto>(resultado.Error!);
+            var conteo = resultado.Value;
+            var referencias = await LecturaConteos.ReferenciasAsync(db, conteo, t);
+
+            var ahora = clock.GetUtcNow();
+            foreach (var c in cantidades)
             {
-                return Result.Failure<ConteoDto>(conteo.Estado == EstadoConteo.Abierto
-                    ? ConteosErrores.Datos($"{c.Referencia ?? c.ProductoId?.ToString()}: {ex.Message}")
-                    : ConteosErrores.Estado(ex));
+                var productoId = c.ProductoId ?? (c.Referencia is { } r ? referencias.GetValueOrDefault(r.Trim().ToUpperInvariant()) : Guid.Empty);
+                try { conteo.Registrar(productoId, c.Cantidad, usuarioId, ahora); }
+                catch (DomainException ex)
+                {
+                    return Result.Failure<ConteoDto>(conteo.Estado == EstadoConteo.Abierto
+                        ? ConteosErrores.Datos($"{c.Referencia ?? c.ProductoId?.ToString()}: {ex.Message}")
+                        : ConteosErrores.Estado(ex));
+                }
             }
-        }
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await LecturaConteos.DtoAsync(db, conteo, supervisor, ct));
+            await db.SaveChangesAsync(t);
+            return Result.Success(await LecturaConteos.DtoAsync(db, conteo, supervisor, t));
+        }, ct);
     }
 }
 
@@ -235,7 +239,8 @@ public sealed class ExportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
 /// RF-INV-07: sube el Excel del conteo lleno. Lee las columnas "Referencia" y "Cantidad contada"
 /// (las filas sin cantidad se saltan); lo que no se puede leer vuelve como error con su fila.
 /// </summary>
-public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActual usuario, ILectorExcel lector, TimeProvider clock)
+public sealed class ImportarConteoHandler(
+    IExistenciasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, ILectorExcel lector, TimeProvider clock)
 {
     public const int MaxFilas = 20_000;
     public const long MaxBytes = 10 * 1024 * 1024;
@@ -248,16 +253,25 @@ public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
         if (archivo.Tamano is 0 or > MaxBytes)
             return Result.Failure<ImportacionConteoDto>(AppError.Validation("excel.archivo", "El archivo está vacío o supera 10 MB."));
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ImportacionConteoDto>(ExistenciasErrores.SinUsuario);
+
+        // El Excel se lee antes de reservar el conteo: es lo que más tarda.
+        var tabla = lector.Leer(archivo.Contenido, MaxFilas);
+        if (!tabla.IsSuccess) return Result.Failure<ImportacionConteoDto>(tabla.Error!);
+        return await unidad.EjecutarAsync(t => RegistrarAsync(id, usuarioId, tabla.Value, supervisor, t), ct);
+    }
+
+    private async Task<Result<ImportacionConteoDto>> RegistrarAsync(
+        Guid id, Guid usuarioId, TablaExcel tabla, bool supervisor, CancellationToken ct)
+    {
+        await db.BloquearConteoAsync(id, ct);
         var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, ct);
         if (!resultado.IsSuccess) return Result.Failure<ImportacionConteoDto>(resultado.Error!);
         var conteo = resultado.Value;
         if (conteo.Estado != EstadoConteo.Abierto)
             return Result.Failure<ImportacionConteoDto>(ConteosErrores.Estado(new DomainException("El conteo ya no está abierto.")));
 
-        var tabla = lector.Leer(archivo.Contenido, MaxFilas);
-        if (!tabla.IsSuccess) return Result.Failure<ImportacionConteoDto>(tabla.Error!);
-        var colReferencia = tabla.Value.Columna("Referencia");
-        var colCantidad = tabla.Value.Columna("Cantidad contada");
+        var colReferencia = tabla.Columna("Referencia");
+        var colCantidad = tabla.Columna("Cantidad contada");
         if (colReferencia < 0 || colCantidad < 0)
             return Result.Failure<ImportacionConteoDto>(ConteosErrores.Datos("El archivo debe tener las columnas \"Referencia\" y \"Cantidad contada\"."));
 
@@ -265,7 +279,7 @@ public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
         var ahora = clock.GetUtcNow();
         var registradas = 0;
         var errores = new List<string>();
-        foreach (var (numero, celdas) in tabla.Value.Filas)
+        foreach (var (numero, celdas) in tabla.Filas)
         {
             var referencia = celdas[colReferencia].Trim().ToUpperInvariant();
             var texto = celdas[colCantidad].Trim();
@@ -296,7 +310,7 @@ public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
 }
 
 /// <summary>Terminar (el que cuenta), reabrir o cancelar (quien aprueba).</summary>
-public sealed class CambiarEstadoConteoHandler(IExistenciasDbContext db, IUsuarioActual usuario)
+public sealed class CambiarEstadoConteoHandler(IExistenciasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario)
 {
     public enum Accion
     {
@@ -308,25 +322,29 @@ public sealed class CambiarEstadoConteoHandler(IExistenciasDbContext db, IUsuari
     public async Task<Result<ConteoDto>> HandleAsync(Guid id, Accion accion, bool supervisor, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ConteoDto>(ExistenciasErrores.SinUsuario);
-        var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, ct);
-        if (!resultado.IsSuccess) return Result.Failure<ConteoDto>(resultado.Error!);
-        var conteo = resultado.Value;
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearConteoAsync(id, t);
+            var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, t);
+            if (!resultado.IsSuccess) return Result.Failure<ConteoDto>(resultado.Error!);
+            var conteo = resultado.Value;
 
-        try
-        {
-            switch (accion)
+            try
             {
-                case Accion.Terminar: conteo.Terminar(); break;
-                case Accion.Reabrir: conteo.Reabrir(); break;
-                default: conteo.Cancelar(); break;
+                switch (accion)
+                {
+                    case Accion.Terminar: conteo.Terminar(); break;
+                    case Accion.Reabrir: conteo.Reabrir(); break;
+                    default: conteo.Cancelar(); break;
+                }
             }
-        }
-        catch (DomainException ex)
-        {
-            return Result.Failure<ConteoDto>(ConteosErrores.Estado(ex));
-        }
-        await db.SaveChangesAsync(ct);
-        return Result.Success(await LecturaConteos.DtoAsync(db, conteo, supervisor, ct));
+            catch (DomainException ex)
+            {
+                return Result.Failure<ConteoDto>(ConteosErrores.Estado(ex));
+            }
+            await db.SaveChangesAsync(t);
+            return Result.Success(await LecturaConteos.DtoAsync(db, conteo, supervisor, t));
+        }, ct);
     }
 }
 
@@ -342,6 +360,7 @@ public sealed class AprobarConteoHandler(IExistenciasDbContext db, IRegistroMovi
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ConteoDto>(ExistenciasErrores.SinUsuario);
         return await unidad.EjecutarAsync(async t =>
         {
+            await db.BloquearConteoAsync(id, t);
             var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, true, t);
             if (!resultado.IsSuccess) return Result.Failure<ConteoDto>(resultado.Error!);
             var conteo = resultado.Value;

@@ -28,6 +28,9 @@ public sealed class RecepcionCatalogo(ICatalogoDbContext db, IUsuarioActual usua
     public static readonly AppError ProductoNoEncontrado =
         AppError.NotFound("producto.no_encontrado", "Uno de los productos de la recepción no existe.");
 
+    /// <summary>Se llama antes de leer el stock: el costo promedio depende del stock y del costo que haya en ese momento.</summary>
+    public Task ReservarProductosAsync(IReadOnlyCollection<Guid> productoIds, CancellationToken ct) => db.BloquearProductosAsync(productoIds, ct);
+
     public async Task<Result> AplicarAsync(Guid proveedorId, IReadOnlyList<EntradaCompra> entradas, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entradas);

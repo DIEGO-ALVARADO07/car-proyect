@@ -22,6 +22,9 @@ public interface IExistenciasDbContext
     /// <summary>RF-INV-06: conteos físicos (los movimientos los registra <see cref="IRegistroMovimientos"/>).</summary>
     DbSet<ConteoInventario> Conteos { get; }
 
+    /// <summary>Reserva el conteo hasta el fin de la transacción: dos aprobaciones a la vez no ajustan el stock dos veces.</summary>
+    Task BloquearConteoAsync(Guid conteoId, CancellationToken ct);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

@@ -159,6 +159,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ManejadorErroresBaseDatos>();
 // Un cuerpo mal formado (JSON inválido, texto que no es UTF-8) es error del cliente: 400, no 500.
 builder.Services.Configure<ExceptionHandlerOptions>(options =>
     options.StatusCodeSelector = ex => ex is BadHttpRequestException malo ? malo.StatusCode : StatusCodes.Status500InternalServerError);

@@ -544,19 +544,23 @@ public sealed class AnularVentaHandler(
 }
 
 /// <summary>RF-VEN-11: registra el número de la factura emitida a mano y marca la venta como facturada.</summary>
-public sealed class FacturarVentaHandler(IVentasDbContext db, IUsuarioActual usuario, TimeProvider clock)
+public sealed class FacturarVentaHandler(IVentasDbContext db, IUnidadDeTrabajo unidad, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<VentaDto>> HandleAsync(Guid ventaId, string? numeroFactura, bool verCostos, CancellationToken ct)
     {
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<VentaDto>(VentasErrores.SinUsuario);
-        var venta = await db.Ventas.FirstOrDefaultAsync(v => v.Id == ventaId, ct);
-        if (venta is null) return Result.Failure<VentaDto>(VentasErrores.VentaNoEncontrada);
+        return await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearVentaAsync(ventaId, t);
+            var venta = await db.Ventas.FirstOrDefaultAsync(v => v.Id == ventaId, t);
+            if (venta is null) return Result.Failure<VentaDto>(VentasErrores.VentaNoEncontrada);
 
-        try { venta.MarcarFacturada(numeroFactura, usuarioId, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<VentaDto>(VentasErrores.Datos(ex)); }
+            try { venta.MarcarFacturada(numeroFactura, usuarioId, clock.GetUtcNow()); }
+            catch (DomainException ex) { return Result.Failure<VentaDto>(VentasErrores.Datos(ex)); }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success((await LecturaVentas.VentaAsync(db, venta.Id, verCostos, ct))!);
+            await db.SaveChangesAsync(t);
+            return Result.Success((await LecturaVentas.VentaAsync(db, venta.Id, verCostos, t))!);
+        }, ct);
     }
 }
 

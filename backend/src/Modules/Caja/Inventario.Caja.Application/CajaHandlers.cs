@@ -66,7 +66,7 @@ public sealed class AbrirCajaHandler(ICajaDbContext db, ITenantContext tenant, I
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.EsDuplicado())
         {
             // Dos aperturas simultáneas: los índices únicos dejan pasar solo una.
             return Result.Failure<SesionCajaDto>(

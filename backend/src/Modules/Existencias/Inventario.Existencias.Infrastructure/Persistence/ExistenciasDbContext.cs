@@ -25,4 +25,7 @@ public sealed class ExistenciasDbContext(DbContextOptions<ExistenciasDbContext> 
     public IQueryable<CategoriaRef> Categorias => Set<CategoriaRef>().AsNoTracking();
     public IQueryable<UsuarioRef> Usuarios => Set<UsuarioRef>().AsNoTracking();
     public DbSet<ConteoInventario> Conteos => Set<ConteoInventario>();
+
+    public Task BloquearConteoAsync(Guid conteoId, CancellationToken ct) =>
+        Database.ExecuteSqlAsync($"SELECT 1 FROM conteos_inventario WHERE id = {conteoId} FOR UPDATE", ct);
 }

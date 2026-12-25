@@ -126,7 +126,7 @@ public sealed class RecordatoriosDeCobro(
             }, ct);
             return true;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.EsDuplicado())
         {
             return false;
         }
