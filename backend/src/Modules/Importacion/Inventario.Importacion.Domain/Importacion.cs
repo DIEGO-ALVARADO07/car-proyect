@@ -7,7 +7,7 @@ public enum EstadoImportacion
 {
     /// <summary>Archivo leído y validado; el usuario revisa antes de confirmar (RF-IMP-03).</summary>
     VistaPrevia,
-    /// <summary>Confirmada y guardando filas; si algo la interrumpe, confirmar de nuevo continúa.</summary>
+    /// <summary>Confirmada: un servicio guarda las filas en segundo plano; si algo lo interrumpe, continúa donde iba.</summary>
     Procesando,
     Procesada,
     Cancelada,
@@ -72,6 +72,7 @@ public sealed record DatosFila
 public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
 {
     public const int MaxNombreArchivo = 200;
+    public const int MaxIp = 45;
 
     private readonly List<FilaImportacion> _filas = [];
 
@@ -91,6 +92,10 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
     public int FilasFallidas { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? ProcesadaEn { get; private set; }
+
+    /// <summary>Quién confirmó y desde dónde: los productos, el kardex y la auditoría quedan a su nombre.</summary>
+    public Guid? ConfirmadaPor { get; private set; }
+    public string? ConfirmadaIp { get; private set; }
 
     /// <summary>Claves de las columnas del archivo que se reconocieron.</summary>
     public string[] ColumnasReconocidas { get; private set; } = [];
@@ -149,11 +154,16 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
             throw new DomainException("La importación ya fue confirmada o cancelada; no se puede cambiar.");
     }
 
-    public void IniciarProceso()
+    /// <summary>Deja la importación lista para guardarse en segundo plano. Confirmar otra vez mientras se guarda no cambia nada.</summary>
+    public void Confirmar(Guid usuarioId, string? ip)
     {
         if (Estado is EstadoImportacion.Procesada or EstadoImportacion.Cancelada)
             throw new DomainException("La importación ya fue procesada o cancelada.");
+        if (Estado == EstadoImportacion.Procesando) return;
+
         Estado = EstadoImportacion.Procesando;
+        ConfirmadaPor = usuarioId;
+        ConfirmadaIp = ip is { Length: > MaxIp } ? ip[..MaxIp] : ip;
     }
 
     /// <summary>RF-IMP-09: deja el resumen final.</summary>

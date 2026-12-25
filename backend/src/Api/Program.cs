@@ -66,7 +66,9 @@ var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOption
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ContextoTrabajo>();
-builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<HttpTenantContext>();
+builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<HttpTenantContext>());
+builder.Services.AddScoped<IContextoAuditoria>(sp => sp.GetRequiredService<HttpTenantContext>());
 builder.Services.AddScoped<IUsuarioActual, HttpUsuarioActual>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 
@@ -97,7 +99,7 @@ builder.Services.AddCatalogoInfrastructure();
 builder.Services.AddExistenciasApplication();
 builder.Services.AddExistenciasInfrastructure();
 builder.Services.AddImportacionApplication();
-builder.Services.AddImportacionInfrastructure();
+builder.Services.AddImportacionInfrastructure(builder.Configuration);
 builder.Services.AddCajaApplication();
 builder.Services.AddCajaInfrastructure();
 builder.Services.AddVentasApplication();

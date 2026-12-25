@@ -18,6 +18,14 @@ public static class ErroresBaseDatos
     /// <summary>Dos operaciones se esperaban entre sí y la base de datos canceló una: se puede repetir.</summary>
     public static bool EsChoqueEntreOperaciones(this Exception excepcion) => Codigo(excepcion) is Serializacion or BloqueoMutuo;
 
+    /// <summary>La base de datos no estaba disponible un momento (reinicio, red): lo mismo puede funcionar más tarde.</summary>
+    public static bool EsPasajero(this Exception? excepcion)
+    {
+        for (; excepcion is not null; excepcion = excepcion.InnerException)
+            if (excepcion is DbException { IsTransient: true } or TimeoutException) return true;
+        return false;
+    }
+
     private static string? Codigo(Exception? excepcion)
     {
         for (; excepcion is not null; excepcion = excepcion.InnerException)

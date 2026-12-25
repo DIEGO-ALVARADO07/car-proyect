@@ -16,6 +16,9 @@ public sealed class ImportacionDbContext(DbContextOptions<ImportacionDbContext> 
     public DbSet<ImportacionInventario> Importaciones => Set<ImportacionInventario>();
     public DbSet<FilaImportacion> Filas => Set<FilaImportacion>();
 
+    public Task BloquearImportacionAsync(Guid importacionId, CancellationToken ct) =>
+        Database.ExecuteSqlAsync($"SELECT 1 FROM importaciones_inventario WHERE id = {importacionId} FOR UPDATE", ct);
+
     public Task BloquearFilaAsync(Guid filaId, CancellationToken ct) =>
         Database.ExecuteSqlAsync($"SELECT 1 FROM importacion_filas WHERE id = {filaId} FOR UPDATE", ct);
 
@@ -33,6 +36,7 @@ internal sealed class ImportacionConfiguration : IEntityTypeConfiguration<Import
         builder.Property(i => i.Id).ValueGeneratedNever();
         builder.Property(i => i.NombreArchivo).HasMaxLength(ImportacionInventario.MaxNombreArchivo).IsRequired();
         builder.Property(i => i.Estado).ComoTexto();
+        builder.Property(i => i.ConfirmadaIp).HasMaxLength(ImportacionInventario.MaxIp);
         builder.Property(i => i.ColumnasReconocidas).IsRequired();
         builder.Property(i => i.ProveedoresNoEncontrados).IsRequired();
 
@@ -41,6 +45,8 @@ internal sealed class ImportacionConfiguration : IEntityTypeConfiguration<Import
         builder.HasOne<SucursalImportacion>().WithMany().HasForeignKey(i => i.SucursalId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_importaciones_inventario_sucursales_sucursal_id");
         builder.HasIndex(i => new { i.TenantId, i.CreadoEn });
+        // La cola del servicio en segundo plano: solo las que faltan por guardar, de todas las empresas.
+        builder.HasIndex(i => i.CreadoEn).HasFilter("estado = 'procesando'").HasDatabaseName("ix_importaciones_inventario_en_cola");
         builder.Ignore(i => i.DomainEvents);
     }
 }

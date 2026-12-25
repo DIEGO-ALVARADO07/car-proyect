@@ -145,6 +145,15 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("columnas_reconocidas");
 
+                    b.Property<string>("ConfirmadaIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("confirmada_ip");
+
+                    b.Property<Guid?>("ConfirmadaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmada_por");
+
                     b.Property<DateTimeOffset>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
@@ -220,6 +229,10 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_importaciones_inventario");
+
+                    b.HasIndex("CreadoEn")
+                        .HasDatabaseName("ix_importaciones_inventario_en_cola")
+                        .HasFilter("estado = 'procesando'");
 
                     b.HasIndex("SucursalId")
                         .HasDatabaseName("ix_importaciones_inventario_sucursal_id");

@@ -66,8 +66,11 @@ internal static class ImportacionEndpoints
             .WithSummary("Validar de nuevo (por ejemplo, después de crear los proveedores que faltaban)");
 
         grupo.MapPost("/{id:guid}/confirmar", async (Guid id, ConfirmarImportacionHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
-            .WithSummary("Guardar: crea o actualiza productos y registra la carga inicial en el kardex");
+            {
+                var resultado = await handler.HandleAsync(id, ct);
+                return resultado.IsSuccess ? Results.Accepted($"/api/v1/importaciones/{id}", resultado.Value) : resultado.Error!.ToProblem();
+            })
+            .WithSummary("Guardar en segundo plano: crea o actualiza productos y registra la carga inicial en el kardex. Responde de inmediato; el avance se consulta en la importación (filasProcesadas de totalFilas)");
 
         grupo.MapPost("/{id:guid}/cancelar", async (Guid id, CancelarImportacionHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))

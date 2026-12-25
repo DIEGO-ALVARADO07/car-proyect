@@ -139,6 +139,9 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Almacenamiento:Ruta", _almacen);
             // Las pruebas despachan y corren las tareas a mano; los envíos van a enviadores falsos.
             web.UseSetting("Notificaciones:Trabajos:Activo", "false");
+            // Las importaciones confirmadas las guarda el servicio de verdad; revisa seguido lo que quedó a medias.
+            web.UseSetting("Importacion:SegundosRevision", "1");
+            web.UseSetting("Importacion:EmpresasALaVez", "4");
             // Firma de los webhooks de Twilio (los envíos reales los reemplaza EnviadoresFalsos).
             web.UseSetting("Twilio:AuthToken", TwilioAuthToken);
             web.UseSetting("Twilio:UrlPublica", TwilioUrlPublica);

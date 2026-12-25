@@ -9,6 +9,9 @@ public interface IImportacionDbContext
     DbSet<ImportacionInventario> Importaciones { get; }
     DbSet<FilaImportacion> Filas { get; }
 
+    /// <summary>Reserva la importación hasta el fin de la transacción: confirmar, cancelar y validar de nuevo van de a uno.</summary>
+    Task BloquearImportacionAsync(Guid importacionId, CancellationToken ct);
+
     /// <summary>Reserva la fila hasta el fin de la transacción: confirmar dos veces a la vez no crea el producto dos veces.</summary>
     Task BloquearFilaAsync(Guid filaId, CancellationToken ct);
 

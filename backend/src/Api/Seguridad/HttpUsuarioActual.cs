@@ -4,11 +4,12 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Inventario.Api.Seguridad;
 
-/// <summary>Lee el usuario de la petición desde el claim "sub" del token.</summary>
-internal sealed class HttpUsuarioActual(IHttpContextAccessor httpContextAccessor) : IUsuarioActual
+/// <summary>
+/// El usuario de la petición, desde el claim "sub" del token; en un trabajo en segundo plano, quien lo pidió.
+/// </summary>
+internal sealed class HttpUsuarioActual(IHttpContextAccessor httpContextAccessor, ContextoTrabajo trabajo) : IUsuarioActual
 {
-    public Guid? UsuarioId =>
-        Guid.TryParse(httpContextAccessor.HttpContext?.User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id)
-            ? id
-            : null;
+    public Guid? UsuarioId => httpContextAccessor.HttpContext is not { } http
+        ? trabajo.UsuarioId
+        : Guid.TryParse(http.User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
 }

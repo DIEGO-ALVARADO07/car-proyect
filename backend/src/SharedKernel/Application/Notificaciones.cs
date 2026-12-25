@@ -95,6 +95,12 @@ public sealed class ContextoTrabajo
 {
     public Guid? TenantId { get; set; }
 
+    /// <summary>Persona que pidió el trabajo, si la hubo: el historial y la auditoría quedan a su nombre.</summary>
+    public Guid? UsuarioId { get; set; }
+
+    /// <summary>Dirección desde la que lo pidió (auditoría).</summary>
+    public string? Ip { get; set; }
+
     /// <summary>Momento de la corrida; null = la hora del servidor (las pruebas lo fijan).</summary>
     public DateTimeOffset? Ahora { get; set; }
 }

@@ -23,10 +23,12 @@ internal sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor
 
     public override bool IsSuperAdmin => User?.IsInRole(SesionService.RolSuperAdmin) ?? false;
 
-    public Guid? UsuarioId => Guid.TryParse(User?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
+    public Guid? UsuarioId => httpContextAccessor.HttpContext is null
+        ? trabajo.UsuarioId
+        : Guid.TryParse(User?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
 
     /// <summary>Todavía no hay modo soporte: el Super Admin actúa con su propio usuario.</summary>
     public Guid? ImpersonadoPor => null;
 
-    public string? Ip => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+    public string? Ip => httpContextAccessor.HttpContext is { } http ? http.Connection.RemoteIpAddress?.ToString() : trabajo.Ip;
 }

@@ -5,9 +5,11 @@ using Inventario.Importacion.Domain;
 using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Inventario.Importacion.Application;
 
+/// <param name="FilasProcesadas">Avance mientras se guarda: filas ya resueltas (guardadas, omitidas, fallidas o con error) de TotalFilas.</param>
 public sealed record ImportacionDto(
     Guid Id,
     string NombreArchivo,
@@ -22,6 +24,7 @@ public sealed record ImportacionDto(
     int ProductosActualizados,
     int FilasOmitidas,
     int FilasFallidas,
+    int FilasProcesadas,
     string[] ColumnasReconocidas,
     string[] ProveedoresNoEncontrados,
     DateTimeOffset CreadoEn,
@@ -58,6 +61,10 @@ internal static class ImportacionConsultas
     public static readonly System.Linq.Expressions.Expression<Func<ImportacionInventario, ImportacionDto>> ADto = i =>
         new ImportacionDto(i.Id, i.NombreArchivo, i.Estado, i.SucursalId, i.TotalFilas, i.FilasOk, i.FilasPendientes,
             i.FilasDuplicadas, i.FilasError, i.ProductosCreados, i.ProductosActualizados, i.FilasOmitidas, i.FilasFallidas,
+            i.Estado == EstadoImportacion.Procesada ? i.TotalFilas
+                : i.Estado == EstadoImportacion.Procesando
+                    ? i.Filas.Count(f => f.Procesada || f.ErrorProceso != null || f.Resultado == ResultadoFila.Error)
+                    : 0,
             i.ColumnasReconocidas, i.ProveedoresNoEncontrados, i.CreadoEn, i.ProcesadaEn);
 
     public static Task<ImportacionInventario?> CargarAsync(IImportacionDbContext db, Guid id, CancellationToken ct) =>
@@ -216,11 +223,17 @@ public sealed class ListarFilasHandler(IImportacionDbContext db)
 }
 
 /// <summary>RF-IMP-06: qué hacer con las duplicadas (todas o algunas filas).</summary>
-public sealed class ElegirAccionDuplicadosHandler(IImportacionDbContext db)
+public sealed class ElegirAccionDuplicadosHandler(IImportacionDbContext db, IUnidadDeTrabajo unidad)
 {
-    public async Task<Result<ImportacionDto>> HandleAsync(Guid id, AccionDuplicadosCommand command, CancellationToken ct)
+    public Task<Result<ImportacionDto>> HandleAsync(Guid id, AccionDuplicadosCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        return unidad.EjecutarAsync(t => ElegirAsync(id, command, t), ct);
+    }
+
+    private async Task<Result<ImportacionDto>> ElegirAsync(Guid id, AccionDuplicadosCommand command, CancellationToken ct)
+    {
+        await db.BloquearImportacionAsync(id, ct);
         var importacion = await ImportacionConsultas.CargarAsync(db, id, ct);
         if (importacion is null) return Result.Failure<ImportacionDto>(ImportacionErrores.NoEncontrada);
 
@@ -247,10 +260,13 @@ public sealed class ElegirAccionDuplicadosHandler(IImportacionDbContext db)
 }
 
 /// <summary>RF-IMP-07: vuelve a validar (por ejemplo, después de crear los proveedores que faltaban).</summary>
-public sealed class RevalidarImportacionHandler(IImportacionDbContext db, ValidadorFilas validador)
+public sealed class RevalidarImportacionHandler(IImportacionDbContext db, ValidadorFilas validador, IUnidadDeTrabajo unidad)
 {
-    public async Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct)
+    public Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct) => unidad.EjecutarAsync(t => RevalidarAsync(id, t), ct);
+
+    private async Task<Result<ImportacionDto>> RevalidarAsync(Guid id, CancellationToken ct)
     {
+        await db.BloquearImportacionAsync(id, ct);
         var importacion = await ImportacionConsultas.CargarAsync(db, id, ct);
         if (importacion is null) return Result.Failure<ImportacionDto>(ImportacionErrores.NoEncontrada);
 
@@ -263,10 +279,13 @@ public sealed class RevalidarImportacionHandler(IImportacionDbContext db, Valida
     }
 }
 
-public sealed class CancelarImportacionHandler(IImportacionDbContext db)
+public sealed class CancelarImportacionHandler(IImportacionDbContext db, IUnidadDeTrabajo unidad)
 {
-    public async Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct)
+    public Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct) => unidad.EjecutarAsync(t => CancelarAsync(id, t), ct);
+
+    private async Task<Result<ImportacionDto>> CancelarAsync(Guid id, CancellationToken ct)
     {
+        await db.BloquearImportacionAsync(id, ct);
         var importacion = await db.Importaciones.FirstOrDefaultAsync(i => i.Id == id, ct);
         if (importacion is null) return Result.Failure<ImportacionDto>(ImportacionErrores.NoEncontrada);
 
@@ -279,42 +298,58 @@ public sealed class CancelarImportacionHandler(IImportacionDbContext db)
 }
 
 /// <summary>
-/// RF-IMP-04/06/08/09: guarda cada fila en su propia transacción (producto + kardex + fila): si
-/// una falla, queda marcada con el error y las demás siguen. Si el proceso se interrumpe,
-/// confirmar de nuevo continúa con las filas que faltan.
+/// RNF-REN-03: deja la importación en la cola y responde de inmediato. Las filas las guarda
+/// <see cref="GuardarImportacionHandler"/> en segundo plano; la pantalla consulta el avance.
 /// </summary>
 public sealed class ConfirmarImportacionHandler(
-    IImportacionDbContext db, ImportacionCatalogo catalogo, IRegistroMovimientos kardex, IUnidadDeTrabajo unidad,
-    INotificador notificador, TimeProvider clock)
+    IImportacionDbContext db, IUnidadDeTrabajo unidad, IContextoAuditoria quien, AvisoImportaciones aviso)
 {
     public async Task<Result<ImportacionDto>> HandleAsync(Guid id, CancellationToken ct)
     {
-        var importacion = await db.Importaciones.FirstOrDefaultAsync(i => i.Id == id, ct);
-        if (importacion is null) return Result.Failure<ImportacionDto>(ImportacionErrores.NoEncontrada);
+        if (quien.UsuarioId is not { } usuarioId) return Result.Failure<ImportacionDto>(ImportacionErrores.SinUsuario);
 
-        try { importacion.IniciarProceso(); }
-        catch (DomainException ex) { return Result.Failure<ImportacionDto>(ImportacionErrores.Estado(ex.Message)); }
-        await db.SaveChangesAsync(ct);
+        var resultado = await unidad.EjecutarAsync(async t =>
+        {
+            await db.BloquearImportacionAsync(id, t);
+            var importacion = await db.Importaciones.FirstOrDefaultAsync(i => i.Id == id, t);
+            if (importacion is null) return Result.Failure<ImportacionDto>(ImportacionErrores.NoEncontrada);
 
-        var (archivo, sucursalId) = (importacion.NombreArchivo, importacion.SucursalId);
+            try { importacion.Confirmar(usuarioId, quien.Ip); }
+            catch (DomainException ex) { return Result.Failure<ImportacionDto>(ImportacionErrores.Estado(ex.Message)); }
+
+            await db.SaveChangesAsync(t);
+            return Result.Success((await ImportacionConsultas.ObtenerAsync(db, id, t))!);
+        }, ct);
+
+        if (resultado.IsSuccess) aviso.Avisar();
+        return resultado;
+    }
+}
+
+/// <summary>
+/// RF-IMP-04/06/08/09: guarda cada fila de una importación confirmada en su propia transacción
+/// (producto + kardex + fila): si una falla, queda marcada con el error y las demás siguen. Si se
+/// interrumpe, llamarlo otra vez continúa con las filas que faltan. Corre en segundo plano, con la
+/// empresa y el usuario que confirmó en <see cref="ContextoTrabajo"/>.
+/// </summary>
+public sealed partial class GuardarImportacionHandler(
+    IImportacionDbContext db, ImportacionCatalogo catalogo, IRegistroMovimientos kardex, IUnidadDeTrabajo unidad,
+    INotificador notificador, TimeProvider clock, ILogger<GuardarImportacionHandler> log)
+{
+    public async Task HandleAsync(Guid id, CancellationToken ct)
+    {
+        var importacion = await db.Importaciones.AsNoTracking()
+            .Where(i => i.Id == id && i.Estado == EstadoImportacion.Procesando)
+            .Select(i => new { i.NombreArchivo, i.SucursalId }).FirstOrDefaultAsync(ct);
+        if (importacion is null) return; // otro ya la terminó
+
         var pendientes = await db.Filas.Where(f => f.ImportacionId == id && !f.Procesada)
             .OrderBy(f => f.NumeroFila).Select(f => f.Id).ToListAsync(ct);
 
         foreach (var filaId in pendientes)
         {
-            string? error;
-            try
-            {
-                var resultado = await unidad.EjecutarAsync(t => ProcesarFilaAsync(filaId, id, archivo, sucursalId, t), ct);
-                error = resultado.IsSuccess ? null : resultado.Error!.Message;
-            }
-            catch (DbUpdateException ex)
-            {
-                // El detalle técnico queda en el registro del servidor; a la persona se le dice qué hacer.
-                error = ex.EsDuplicado()
-                    ? "No se pudo guardar: otra persona creó la misma referencia mientras tanto. Confirme de nuevo."
-                    : "No se pudo guardar por un dato que no se admite. Corrija la fila y confirme de nuevo.";
-            }
+            ct.ThrowIfCancellationRequested();
+            var error = await GuardarFilaAsync(filaId, id, importacion.NombreArchivo, importacion.SucursalId, ct);
             unidad.LimpiarSeguimiento();
             if (error is null) continue;
 
@@ -325,33 +360,67 @@ public sealed class ConfirmarImportacionHandler(
             unidad.LimpiarSeguimiento();
         }
 
-        // RF-IMP-09: resumen final.
+        await unidad.EjecutarAsync(t => TerminarAsync(id, t), ct);
+    }
+
+    /// <summary>
+    /// Guarda la fila y devuelve el motivo si no se pudo. Una caída momentánea de la base de datos no es
+    /// culpa de la fila: se deja pasar la excepción para retomar la importación más tarde.
+    /// </summary>
+    private async Task<string?> GuardarFilaAsync(Guid filaId, Guid id, string archivo, Guid sucursalId, CancellationToken ct)
+    {
+        try
+        {
+            var resultado = await unidad.EjecutarAsync(t => ProcesarFilaAsync(filaId, id, archivo, sucursalId, t), ct);
+            return resultado.IsSuccess ? null : resultado.Error!.Message;
+        }
+        catch (DbUpdateException ex) when (ex.EsDuplicado())
+        {
+            return "No se pudo guardar: otra persona creó la misma referencia mientras tanto. Vuelva a importar esa fila.";
+        }
+#pragma warning disable CA1031 // Una fila que falla no detiene las demás; el detalle técnico queda en el registro del servidor.
+        catch (Exception ex) when (ex is not OperationCanceledException && !ex.EsPasajero())
+#pragma warning restore CA1031
+        {
+            FilaFallida(log, ex, filaId, id);
+            return ex is DbUpdateException
+                ? "No se pudo guardar por un dato que no se admite. Corrija la fila y vuelva a importarla."
+                : "No se pudo guardar por un error del sistema. Vuelva a importar esa fila.";
+        }
+    }
+
+    /// <summary>RF-IMP-09/13: deja el resumen y, en la misma transacción, el aviso de los productos por completar.</summary>
+    private async Task<Result<bool>> TerminarAsync(Guid id, CancellationToken ct)
+    {
+        await db.BloquearImportacionAsync(id, ct);
+        var importacion = await db.Importaciones.FirstAsync(i => i.Id == id, ct);
+        if (importacion.Estado != EstadoImportacion.Procesando) return Result.Success(true);
+
         var filas = await db.Filas.AsNoTracking().Where(f => f.ImportacionId == id)
-            .Select(f => new { f.Procesada, f.ProductoId, f.Resultado, f.AccionDuplicado, f.ErrorProceso }).ToListAsync(ct);
+            .Select(f => new { f.Procesada, f.ProductoId, f.Resultado, f.AccionDuplicado }).ToListAsync(ct);
         var actualizados = filas.Count(f => f.Procesada && f.ProductoId != null && f.AccionDuplicado == AccionDuplicado.Actualizar);
         var creados = filas.Count(f => f.Procesada && f.ProductoId != null) - actualizados;
         var omitidos = filas.Count(f => f.Procesada && f.ProductoId == null);
         var fallidos = filas.Count(f => !f.Procesada && f.Resultado != ResultadoFila.Error);
-
-        importacion = await db.Importaciones.FirstAsync(i => i.Id == id, ct);
         importacion.Terminar(creados, actualizados, omitidos, fallidos, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
 
-        // RF-IMP-13: los productos que quedaron pendientes por completar se avisan al Dueño (una vez por importación).
-        var pendientesPorCompletar = filas.Count(f => f.Procesada && f.ProductoId != null && f.Resultado == ResultadoFila.Pendiente);
-        if (pendientesPorCompletar > 0)
+        var porCompletar = filas.Count(f => f.Procesada && f.ProductoId != null && f.Resultado == ResultadoFila.Pendiente);
+        if (porCompletar > 0)
         {
             await notificador.NotificarAsync(new Aviso(EventosNotificacion.ImportacionPendientes, "Productos pendientes por completar",
-                $"La importación de {importacion.NombreArchivo} dejó {pendientesPorCompletar} producto(s) pendientes por completar.")
+                $"La importación de {importacion.NombreArchivo} dejó {porCompletar} producto(s) pendientes por completar.")
             {
                 EntidadTipo = "importacion",
                 EntidadId = id,
                 Clave = $"importacion:{id:N}",
             }, ct);
         }
-
-        return Result.Success((await ImportacionConsultas.ObtenerAsync(db, id, ct))!);
+        return Result.Success(true);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No se pudo guardar la fila {FilaId} de la importación {ImportacionId}")]
+    private static partial void FilaFallida(ILogger logger, Exception ex, Guid filaId, Guid importacionId);
 
     private async Task<Result<bool>> ProcesarFilaAsync(Guid filaId, Guid importacionId, string archivo, Guid sucursalId, CancellationToken ct)
     {

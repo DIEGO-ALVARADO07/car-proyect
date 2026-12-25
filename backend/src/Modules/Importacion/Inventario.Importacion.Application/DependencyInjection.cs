@@ -17,6 +17,8 @@ public static class DependencyInjection
         services.AddScoped<RevalidarImportacionHandler>();
         services.AddScoped<CancelarImportacionHandler>();
         services.AddScoped<ConfirmarImportacionHandler>();
+        services.AddScoped<GuardarImportacionHandler>();
+        services.AddSingleton<AvisoImportaciones>();
         services.AddScoped<ReporteImportacionHandler>();
         return services;
     }

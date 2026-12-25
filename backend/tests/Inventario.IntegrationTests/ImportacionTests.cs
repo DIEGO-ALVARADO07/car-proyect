@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Inventario.SharedKernel.Application;
+using Inventario.Plataforma.Domain.Seguridad;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Inventario.IntegrationTests;
 
@@ -78,9 +80,10 @@ public sealed class ImportacionTests(ApiFixture fixture)
         await PutAsync(client, $"/api/v1/importaciones/{vista.Id}/duplicados", new { accion = "actualizar", filas = FilaSeis });
         await PutAsync(client, $"/api/v1/importaciones/{vista.Id}/duplicados", new { accion = "crear_nuevo", filas = FilaSiete });
 
-        var final = await PostAsync<ImportacionDto>(client, $"/api/v1/importaciones/{vista.Id}/confirmar");
+        var final = await ConfirmarYEsperarAsync(client, vista.Id);
 
         Assert.Equal("procesada", final.Estado);
+        Assert.Equal(7, final.FilasProcesadas);
         Assert.Equal(5, final.ProductosCreados);   // A-1, A-2, SINREF, A-3 y A-1-2
         Assert.Equal(1, final.ProductosActualizados); // EXIST-1
         Assert.Equal(0, final.FilasFallidas);
@@ -118,6 +121,103 @@ public sealed class ImportacionTests(ApiFixture fixture)
         // No se puede confirmar dos veces.
         var otraVez = await client.PostAsync($"/api/v1/importaciones/{vista.Id}/confirmar", null, Ct);
         await AssertProblemaAsync(otraVez, HttpStatusCode.Conflict, "importacion.estado");
+    }
+
+    [Fact]
+    public async Task Confirmar_RespondeSinEsperarYQuedaANombreDeQuienConfirmo()
+    {
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        using var sube = await ClienteDuenoAsync(empresa);
+        var email = await fixture.CrearVendedorAsync(empresa, Ct);
+        await SqlAsync("UPDATE usuario_roles SET rol_id = @rol WHERE usuario_id = (SELECT id FROM usuarios WHERE email = @email)",
+            ("rol", Rol.DuenoId), ("email", email));
+        var sesion = await fixture.LoginAsync(email, empresa.DuenoPassword, Ct);
+        using var confirma = fixture.CrearCliente(sesion.AccessToken);
+        var filas = Enumerable.Range(1, 60).Select(n => new object?[] { $"SEG-{n:00}", $"Producto {n}", 1000m, 2000m, 3 }).ToArray();
+        var vista = await SubirAsync(sube, Excel(["Referencia", "Nombre", "Costo", "Precio", "Cantidad"], filas), "seg.xlsx");
+
+        var respuesta = await confirma.PostAsync($"/api/v1/importaciones/{vista.Id}/confirmar", null, Ct);
+        var aceptada = (await respuesta.Content.ReadFromJsonAsync<ImportacionDto>(Ct))!;
+        var final = await EsperarAsync(sube, vista.Id);
+
+        Assert.Equal(HttpStatusCode.Accepted, respuesta.StatusCode);
+        Assert.Equal(("procesando", 0), (aceptada.Estado, aceptada.FilasProcesadas));
+        Assert.Equal((60, 0, 60), (final.ProductosCreados, final.FilasFallidas, final.FilasProcesadas));
+
+        // El kardex, el historial de precios y la auditoría son de quien confirmó, no de quien subió el archivo.
+        var producto = await ProductoAsync(sube, "SEG-60");
+        var movimiento = Assert.Single((await sube.GetFromJsonAsync<PaginaDto<MovimientoDto>>($"/api/v1/productos/{producto.Id}/kardex", Ct))!.Items);
+        Assert.Equal(sesion.Usuario.Id, movimiento.UsuarioId);
+        var auditoria = await sube.GetFromJsonAsync<JsonElement>($"/api/v1/auditoria?entidadId={producto.Id}", Ct);
+        Assert.All(auditoria.GetProperty("items").EnumerateArray(), a => Assert.Equal(sesion.Usuario.Id, a.GetProperty("usuarioId").GetGuid()));
+        Assert.NotEqual(0, auditoria.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task InterrumpidaPorUnReinicio_ContinuaSolaSinRepetirFilas()
+    {
+        using var client = await ClienteDuenoAsync();
+        var vista = await SubirAsync(client, Excel(["Referencia", "Nombre", "Cantidad"],
+            ["RET-1", "Uno", 1], ["RET-2", "Dos", 2], ["RET-3", "Tres", 3], ["RET-4", "Cuatro", 4]), "ret.xlsx");
+
+        // Como la deja un servidor que se apagó a mitad de camino: confirmada y con las dos primeras filas ya guardadas.
+        await SqlAsync("UPDATE importacion_filas SET procesada = true WHERE importacion_id = @id AND numero_fila <= 3", ("id", vista.Id));
+        await SqlAsync("UPDATE importaciones_inventario SET estado = 'procesando' WHERE id = @id", ("id", vista.Id));
+
+        var final = await EsperarAsync(client, vista.Id); // nadie vuelve a confirmar
+
+        Assert.Equal((2, 2, 0), (final.ProductosCreados, final.FilasOmitidas, final.FilasFallidas));
+        var buscados = await client.GetFromJsonAsync<PaginaDto<ProductoDto>>("/api/v1/productos?buscar=RET-", Ct);
+        Assert.Equal(["RET-3", "RET-4"], buscados!.Items.Select(p => p.Referencia).Order());
+        Assert.Equal(3m, (await ProductoAsync(client, "RET-3")).Stock);
+        Assert.Equal(4m, (await ProductoAsync(client, "RET-4")).Stock);
+    }
+
+    [Fact]
+    public async Task ConfirmarVariasVecesYCancelarALaVez_DejaUnSoloResultado()
+    {
+        using var client = await ClienteDuenoAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            var vista = await SubirAsync(client, Excel(["Referencia", "Nombre", "Cantidad"],
+                [$"VEZ-{i}-A", "Uno", 5], [$"VEZ-{i}-B", "Dos", 5]), "vez.xlsx");
+            var ruta = $"/api/v1/importaciones/{vista.Id}";
+
+            var confirmar = Enumerable.Range(0, 3).Select(_ => client.PostAsync($"{ruta}/confirmar", null, Ct)).ToList();
+            var cancelar = client.PostAsync($"{ruta}/cancelar", null, Ct);
+            var revalidar = client.PostAsync($"{ruta}/revalidar", null, Ct);
+            var respuestas = await Task.WhenAll([.. confirmar, cancelar, revalidar]);
+
+            Assert.All(respuestas, r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Accepted, HttpStatusCode.Conflict }));
+            var cancelada = (await cancelar).IsSuccessStatusCode;
+            Assert.All(confirmar, c => Assert.Equal(cancelada ? HttpStatusCode.Conflict : HttpStatusCode.Accepted, c.Result.StatusCode));
+
+            var final = await EsperarAsync(client, vista.Id);
+            Assert.Equal(cancelada ? ("cancelada", 0) : ("procesada", 2), (final.Estado, final.ProductosCreados));
+            var guardados = await client.GetFromJsonAsync<PaginaDto<ProductoDto>>($"/api/v1/productos?buscar=VEZ-{i}-", Ct);
+            Assert.Equal(cancelada ? 0 : 2, guardados!.Total);
+            Assert.All(guardados.Items, p => Assert.Equal(5m, p.Stock));
+        }
+    }
+
+    [Fact]
+    public async Task DosImportacionesDeLaMismaEmpresa_VanDeAUna()
+    {
+        using var client = await ClienteDuenoAsync();
+        // Las dos traen la misma marca y categoría nuevas: a la vez chocarían al crearlas.
+        var primera = await SubirAsync(client, Excel(["Referencia", "Nombre", "Marca", "Categoria"],
+            [.. Enumerable.Range(1, 30).Select(n => new object?[] { $"UNA-{n:00}", "Producto", "Marca nueva", "Categoría nueva" })]), "una.xlsx");
+        var segunda = await SubirAsync(client, Excel(["Referencia", "Nombre", "Marca", "Categoria"],
+            [.. Enumerable.Range(1, 30).Select(n => new object?[] { $"DOS-{n:00}", "Producto", "Marca nueva", "Categoría nueva" })]), "dos.xlsx");
+
+        await Task.WhenAll(client.PostAsync($"/api/v1/importaciones/{primera.Id}/confirmar", null, Ct),
+            client.PostAsync($"/api/v1/importaciones/{segunda.Id}/confirmar", null, Ct));
+
+        foreach (var id in new[] { primera.Id, segunda.Id })
+        {
+            var final = await EsperarAsync(client, id);
+            Assert.Equal((30, 0), (final.ProductosCreados, final.FilasFallidas));
+        }
     }
 
     [Fact]
@@ -277,6 +377,34 @@ public sealed class ImportacionTests(ApiFixture fixture)
     private static async Task<List<FilaDto>> FilasAsync(HttpClient client, Guid id, string filtros) =>
         (await client.GetFromJsonAsync<PaginaDto<FilaDto>>($"/api/v1/importaciones/{id}/filas?tamano=100{filtros}", Ct))!.Items;
 
+    private static async Task<ImportacionDto> ConfirmarYEsperarAsync(HttpClient client, Guid id)
+    {
+        var response = await client.PostAsync($"/api/v1/importaciones/{id}/confirmar", null, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        return await EsperarAsync(client, id);
+    }
+
+    /// <summary>Consulta la importación, como la pantalla, hasta que el servicio en segundo plano la termina.</summary>
+    private static async Task<ImportacionDto> EsperarAsync(HttpClient client, Guid id)
+    {
+        for (var intento = 0; intento < 300; intento++)
+        {
+            var actual = (await client.GetFromJsonAsync<ImportacionDto>($"/api/v1/importaciones/{id}", Ct))!;
+            if (actual.Estado != "procesando") return actual;
+            await Task.Delay(100, Ct);
+        }
+        throw new TimeoutException("La importación no terminó en 30 segundos.");
+    }
+
+    private async Task SqlAsync(string sql, params (string Nombre, object Valor)[] parametros)
+    {
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync(Ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (nombre, valor) in parametros) cmd.Parameters.AddWithValue(nombre, valor);
+        Assert.NotEqual(0, await cmd.ExecuteNonQueryAsync(Ct));
+    }
+
     private static async Task<T> PostAsync<T>(HttpClient client, string url)
     {
         var response = await client.PostAsync(url, null, Ct);
@@ -305,7 +433,7 @@ public sealed class ImportacionTests(ApiFixture fixture)
 public sealed record ImportacionDto(
     Guid Id, string NombreArchivo, string Estado, Guid SucursalId, int TotalFilas, int FilasOk, int FilasPendientes,
     int FilasDuplicadas, int FilasError, int ProductosCreados, int ProductosActualizados, int FilasOmitidas,
-    int FilasFallidas, List<string> ColumnasReconocidas, List<string> ProveedoresNoEncontrados,
+    int FilasFallidas, int FilasProcesadas, List<string> ColumnasReconocidas, List<string> ProveedoresNoEncontrados,
     DateTimeOffset CreadoEn, DateTimeOffset? ProcesadaEn);
 
 public sealed record FilaDto(
