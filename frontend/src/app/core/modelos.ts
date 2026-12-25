@@ -449,6 +449,8 @@ export interface ProductoDetalle extends Producto {
   proveedorPrincipalNombre: string | null;
   creadoEn: string;
   actualizadoEn: string | null;
+  /** Se devuelve al editar: así la API sabe si el producto cambió mientras tanto. */
+  version: string;
 }
 
 export interface Categoria {
