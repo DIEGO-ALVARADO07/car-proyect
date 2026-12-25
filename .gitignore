@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+*.env
+infra/secretos/
 *.pfx
 *.p12
 *.key

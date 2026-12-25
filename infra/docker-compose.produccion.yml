@@ -1,0 +1,75 @@
+# Producción en un solo servidor: base de datos, API y túnel de Cloudflare.
+# NINGÚN servicio publica puertos: el túnel abre la conexión hacia afuera, así que el servidor no
+# recibe conexiones de internet y el dominio nunca muestra su IP. No agregue "ports:" aquí.
+# Paso a paso: docs/manuales/05-despliegue.md
+#   docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env up -d
+name: inventario-produccion
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      TZ: America/Bogota
+      POSTGRES_DB: inventario
+      POSTGRES_USER: inventario_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta en infra/produccion.env}
+      APP_DB_USER: inventario_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Falta en infra/produccion.env}
+    # Quién puede entrar: por la red solo inventario_app; el administrador, solo desde el contenedor.
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    networks: [datos]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./postgres-produccion/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U inventario_admin -d inventario"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: inventario-api:${VERSION_API:?Falta en infra/produccion.env}
+    restart: unless-stopped
+    # Configuración y secretos de la API. La contraseña del administrador NO va ahí: la API no la necesita.
+    env_file: api.produccion.env
+    environment:
+      ConnectionStrings__Inventario: "Host=postgres;Port=5432;Database=inventario;Username=inventario_app;Password=${APP_DB_PASSWORD}"
+      Proxy__ConfiarEncabezados: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [datos, salida]
+    volumes:
+      - archivos:/datos
+      - ./secretos:/secretos:ro
+    # El contenedor no puede modificarse a sí mismo: solo escribe en /datos y en /tmp.
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+  tunel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Falta en infra/produccion.env}
+    depends_on: [api]
+    # Llega a la API, no a la base de datos.
+    networks: [salida]
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  # Sin salida a internet.
+  datos:
+    internal: true
+  salida:
+
+volumes:
+  pgdata:
+  archivos:
