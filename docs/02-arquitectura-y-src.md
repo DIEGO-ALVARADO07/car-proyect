@@ -115,6 +115,7 @@ Los corre un `BackgroundService` dentro de la API (D-15): cada 20 s despacha los
 
 | Trabajo | Frecuencia | Qué hace |
 |---|---|---|
+| Importaciones confirmadas | Al confirmar, y cada 15 s por si quedó alguna a medias | Guarda las filas (producto + kardex), cada una en su transacción (D-37). Es un servicio aparte (`ServicioImportaciones`), para que una importación larga no atrase los avisos |
 | Vencimiento de solicitudes de crédito | Cada 15 min | Marca como *vencidas* las solicitudes no resueltas y avisa al vendedor |
 | Recargos por mora | Diario | Aplica el recargo configurado a cuotas vencidas fuera de los días de gracia |
 | Recordatorios de pago al cliente | Cada hora (solo L–V 7–19 h y sáb. 8–15 h locales, sin festivos) | Envía los recordatorios informativos programados o los omite con motivo |

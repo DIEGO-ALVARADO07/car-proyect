@@ -137,6 +137,18 @@ Twilio ──webhooks firmados──► /api/v1/webhooks/twilio/estado · /entra
 - **Recordatorios al cliente** (D-16): respetan la Ley 2300 (`HorarioCobro`, festivos con `FestivosColombia` si el Super Admin no los cargó) y crean una gestión de cobro automática al enviarse.
 - **Webhooks**: se validan con `FirmaTwilio` (HMAC-SHA1 de la URL pública + parámetros con el Auth Token). El estado se reparte entre los módulos que implementan `IEstadoWhatsApp`; "NO/BAJA/STOP/CANCELAR" llama a `IBajaWhatsApp` (Ventas).
 
+### Importaciones en segundo plano
+
+```
+POST /importaciones/{id}/confirmar ─► estado "procesando" (202) ─► AvisoImportaciones
+ServicioImportaciones ─ al avisarle o cada 15 s ─► ProcesadorImportaciones ─► GuardarImportacionHandler (fila por fila)
+```
+
+- **La cola es la tabla**: todo lo que está en `procesando` falta por guardar. El aviso solo evita esperar la siguiente revisión, así que perderlo no pierde nada.
+- **Reinicio o caída**: cada fila se guarda en su transacción y queda marcada; al volver se siguen las que faltan. Una caída momentánea de la base (`EsPasajero`) no marca la fila como fallida: la importación se retoma a los 15 s.
+- **De a una por empresa**, aunque haya varias instancias: `ProcesadorImportaciones` toma un bloqueo de PostgreSQL (`pg_try_advisory_lock`) que se suelta solo si el proceso muere.
+- **A nombre de quien confirmó**: `ContextoTrabajo` lleva la empresa, el usuario y la IP; `IUsuarioActual` e `IContextoAuditoria` los usan cuando no hay petición. Sirve para cualquier otro trabajo que pida un usuario.
+
 Para agregar un aviso: crear la constante en `EventosNotificacion`, agregarlo al catálogo (`Notificaciones.Domain/Catalogo.cs`, que siembra `eventos_notificacion`) con su migración, y llamar a `INotificador` dentro de la transacción del caso de uso.
 
 ---
@@ -183,6 +195,7 @@ Se lee de `appsettings.json`, *user-secrets* (desarrollo) y variables de entorno
 | `Proxy:ConfiarEncabezados` | Detrás de proxy | `false` | Usa `X-Forwarded-For/Proto` para la IP real; activarlo **solo** si hay un proxy delante |
 | `Notificaciones:Trabajos:Activo` | No | `true` | Enciende el despachador y las tareas programadas |
 | `Notificaciones:Trabajos:SegundosDespacho` / `MinutosTareas` | No | 20 / 30 | |
+| `Importacion:SegundosRevision` / `EmpresasALaVez` | No | 15 / 2 | Cada cuánto se buscan importaciones a medias y cuántas empresas se atienden a la vez |
 | `Firebase:CuentaServicioRuta` o `Firebase:CuentaServicioJson` | Para push | — | Cuenta de servicio de Firebase (**secreto**) |
 | `Firebase:Web:ApiKey`, `AuthDomain`, `ProjectId`, `MessagingSenderId`, `AppId`, `VapidKey` | Para push en el navegador | — | App web de Firebase y clave Web Push (públicas). Las entrega `GET /api/v1/notificaciones/push/configuracion`, con `activo` solo si están completas y hay cuenta de servicio |
 | `Twilio:AccountSid` / `Twilio:AuthToken` / `Twilio:NumeroWhatsapp` | Para WhatsApp | — | **Secretos**; el número con `whatsapp:+57…` o `+57…` |

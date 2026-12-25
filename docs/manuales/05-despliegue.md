@@ -361,6 +361,7 @@ Comprobarlo:
 ## 5. Varias instancias
 
 - La cola de envíos usa `FOR UPDATE SKIP LOCKED` y los avisos programados no se repiten (clave única por aviso y por recordatorio), así que dos instancias no envían lo mismo.
+- Las importaciones de una empresa las atiende una sola instancia a la vez (bloqueo de PostgreSQL). Si se reinicia la API en medio de una, por ejemplo al actualizar, continúa sola al arrancar.
 - Las facturas PDF están en el volumen de cada servidor: con más de una instancia se necesita un volumen compartido o el almacenamiento en la nube (pendiente).
 - Para que solo una instancia corra los trabajos programados: `Notificaciones__Trabajos__Activo=false` en las demás.
 

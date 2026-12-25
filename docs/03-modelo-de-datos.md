@@ -87,7 +87,7 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 
 | Tabla | Propósito |
 |---|---|
-| `importaciones_inventario` | Cada archivo subido, con contadores (ok, pendientes, duplicadas, error). |
+| `importaciones_inventario` | Cada archivo subido, con contadores (ok, pendientes, duplicadas, error) y quién lo confirmó. Las que están en `procesando` son la cola del servicio en segundo plano. |
 | `importacion_filas` | Cada fila del Excel con sus datos originales, resultado, errores y el producto creado o actualizado. Garantiza que **ninguna fila se pierde**. |
 
 ### 3.5 Inventario

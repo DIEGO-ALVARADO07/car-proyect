@@ -96,11 +96,15 @@ Fallos de sintaxis no hay: el proyecto compila con las advertencias como errores
 
 **Documentación.** El script del esquema tenía columnas que no existen y le faltaban restricciones de once tablas. Se cargó en una base vacía y se comparó con la real: coinciden, salvo tres tablas previstas que todavía no se crean.
 
-## 5. Recomendado, sin hacer
+## 5. Recomendado
 
-En orden de importancia:
+**Hecho después de la auditoría:** las importaciones grandes se guardan en segundo plano (decisión D-37). Antes, 20.000 filas se guardaban dentro de una sola petición de varios minutos, y Cloudflare corta las que pasan de unos 100 segundos.
 
-1. **Importaciones grandes en segundo plano.** Confirmar 20.000 filas ocurre dentro de una sola petición, y Cloudflare corta las que pasan de unos 100 segundos. Conviene hacerlo antes de publicar.
+**Encontrado al probar la importación:** la búsqueda rápida de productos, la que se usa al vender, tarda de 1,1 a 1,7 segundos con 20.000 productos; el requisito RNF-REN-01 es menos de 0,3. Cada búsqueda arma y compara el texto de todos los productos, sin índice. La auditoría no lo detectó porque midió con muchas ventas pero pocos productos.
+
+**Sin hacer**, en orden de importancia:
+
+1. **Búsqueda rápida con índice**, por lo anterior. Se nota desde unos miles de productos.
 2. **Aviso al editar un producto que otro cambió.** Hoy, si una recepción actualiza el costo mientras alguien edita la ficha, gana el último que guarda.
 3. **Cuánto tiempo se guardan** los avisos, los envíos, los tokens vencidos y la auditoría. Crecen sin límite.
 4. **Tope de filas** en inventario quieto y en la agenda de cobro.

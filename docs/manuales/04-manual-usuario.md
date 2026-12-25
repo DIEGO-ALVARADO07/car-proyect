@@ -176,7 +176,7 @@ En el menú, **Inventario → Importar Excel**.
 2. **Subir el Excel** (máx. 10 MB y 20.000 filas; `POST /api/v1/importaciones`). Todavía no se guarda nada.
 3. Revisar la **vista previa**: arriba, cuántas filas están **listas**, **pendientes** (les faltan datos), **repetidas** (la referencia ya existe) y **con error**; al pulsar una tarjeta, la tabla muestra solo esas filas con sus observaciones. Si un proveedor del archivo no existe, se avisa: créelo en Proveedores y pulse **Validar de nuevo**.
 4. Decidir qué hacer con las **repetidas**, todas a la vez o fila por fila: **No importar** (lo que viene por defecto), **Actualizar el existente** o **Crear otro producto**.
-5. **Confirmar e importar**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial. **Descartar** no guarda nada.
+5. **Confirmar e importar**. Las filas se guardan en segundo plano y la pantalla muestra cuántas van; **puede salir o cerrar la aplicación**, que la importación sigue sola (20.000 filas tardan varios minutos). Para ver cómo va, vuelva a **Importar Excel**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial. **Descartar** no guarda nada.
 6. Al terminar se ven los productos creados y actualizados, el **Reporte de filas con problemas** (Excel) y el botón **Completar los pendientes**.
 
 **Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con lo que le falta a cada uno y el resumen arriba. Se marcan uno o varios y lo que se llene (categoría, marca, proveedor, precio, costo; el nombre, solo con uno marcado) se aplica a todos; los que quedan completos pasan solos a activos (`PATCH /api/v1/productos/lote`).

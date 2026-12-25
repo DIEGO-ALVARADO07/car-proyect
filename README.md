@@ -134,7 +134,7 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/importaciones` (multipart, campo `archivo`) | Permiso `inventario.importar` | Sube el Excel (máx. 10 MB y 20.000 filas; reconoce encabezados propios como Código, Precio o Stock) y deja la **vista previa** sin guardar nada |
 | `GET /api/v1/importaciones/{id}` · `/filas?resultado=` | Permiso `inventario.importar` | Resumen (ok, pendientes, duplicadas, error, proveedores que no existen) y filas con sus observaciones |
 | `PUT /api/v1/importaciones/{id}/duplicados` | Permiso `inventario.importar` | Acción para duplicadas: `omitir` (por defecto), `actualizar` o `crear_nuevo`; todas o las `filas` indicadas |
-| `POST /api/v1/importaciones/{id}/revalidar` · `/confirmar` · `/cancelar` | Permiso `inventario.importar` | Revalidar (tras crear proveedores), guardar (productos + carga inicial en el kardex, fila por fila) o descartar |
+| `POST /api/v1/importaciones/{id}/revalidar` · `/confirmar` · `/cancelar` | Permiso `inventario.importar` | Revalidar (tras crear proveedores), guardar o descartar. Confirmar responde de inmediato (202) y las filas se guardan **en segundo plano** (productos + carga inicial en el kardex); el avance está en `filasProcesadas` de `GET /importaciones/{id}` |
 | `GET /api/v1/importaciones/{id}/reporte` | Permiso `inventario.importar` | Excel con las filas con problemas y el motivo |
 | `GET /api/v1/productos/pendientes/resumen` | Permiso `productos.ver` | Contador de productos pendientes y qué les falta |
 | `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo |

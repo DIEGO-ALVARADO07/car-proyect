@@ -208,7 +208,7 @@ Content-Type: application/json
 
 { "accion": "actualizar" }
 
-### Confirmar: guarda productos y carga inicial en el kardex
+### Confirmar: responde 202 y guarda en segundo plano (el avance está en filasProcesadas al consultar la importación)
 POST {{Api}}/api/v1/importaciones/{{importacion.response.body.$.id}}/confirmar
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 

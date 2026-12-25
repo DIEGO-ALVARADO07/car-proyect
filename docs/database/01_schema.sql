@@ -397,9 +397,12 @@ CREATE TABLE importaciones_inventario (
     columnas_reconocidas    text[]          NOT NULL DEFAULT '{}',
     proveedores_no_encontrados text[]       NOT NULL DEFAULT '{}',
     creado_en               timestamptz     NOT NULL DEFAULT now(),
-    procesada_en            timestamptz
+    procesada_en            timestamptz,
+    confirmada_por          uuid            REFERENCES usuarios(id),
+    confirmada_ip           varchar(45)
 );
-COMMENT ON TABLE importaciones_inventario IS 'Excel subido. En vista_previa no toca el catálogo; al confirmar se procesa fila por fila (cada una en su transacción) y, si se interrumpe, confirmar de nuevo continúa.';
+CREATE INDEX ix_importaciones_inventario_en_cola ON importaciones_inventario (creado_en) WHERE estado = 'procesando';
+COMMENT ON TABLE importaciones_inventario IS 'Excel subido. En vista_previa no toca el catálogo; al confirmar queda en procesando y un servicio guarda las filas en segundo plano (cada una en su transacción); si se interrumpe, continúa donde iba.';
 
 CREATE TABLE importacion_filas (
     id                      uuid            PRIMARY KEY,
