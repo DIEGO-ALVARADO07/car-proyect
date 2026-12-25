@@ -108,10 +108,10 @@ internal static class VentasEndpoints
             .RequirePermiso(Permisos.VentasAnular)
             .WithSummary("Devolución parcial o total (líneas y cantidades), con o sin reingreso al stock; reembolsa por la caja o baja el crédito (RF-VEN-13)");
 
-        ventas.MapGet("/{id:guid}/devoluciones", async (Guid id, ListarDevolucionesHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(id, ct)))
+        ventas.MapGet("/{id:guid}/devoluciones", async (Guid id, ClaimsPrincipal user, ListarDevolucionesHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, VerTodas(user), ct)))
             .RequirePermiso(Permisos.VentasRegistrar)
-            .WithSummary("Devoluciones de la venta");
+            .WithSummary("Devoluciones de la venta (el vendedor, solo de las suyas)");
 
         ventas.MapGet("/excel", async (DateTimeOffset? desde, DateTimeOffset? hasta, Guid? vendedorId, string? tipo, Guid? clienteId,
                 string? estado, string? facturacion, bool? requiereFacturaElectronica, string? numero,

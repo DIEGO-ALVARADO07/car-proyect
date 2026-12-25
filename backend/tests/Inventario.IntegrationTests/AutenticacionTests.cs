@@ -46,7 +46,7 @@ public sealed class AutenticacionTests(ApiFixture fixture)
         var conClaveCorrecta = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = a.DuenoEmail, password = a.DuenoPassword }, Ct);
 
         Assert.Equal(HttpStatusCode.Unauthorized, conClaveCorrecta.StatusCode);
-        Assert.Equal("auth.bloqueado", await CodigoAsync(conClaveCorrecta));
+        Assert.Equal("auth.credenciales_invalidas", await CodigoAsync(conClaveCorrecta)); // sin delatar que la cuenta existe
     }
 
     [Fact]

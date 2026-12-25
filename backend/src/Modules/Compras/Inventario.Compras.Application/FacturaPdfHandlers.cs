@@ -32,6 +32,7 @@ public sealed class CargarFacturaPdfHandler(
         ArgumentNullException.ThrowIfNull(command);
         if (tenant.TenantId is not { } tenantId) return Falla(ComprasErrores.SinEmpresa);
         if (usuario.UsuarioId is not { } usuarioId) return Falla(ComprasErrores.SinUsuario);
+        if (NombreArchivoSubido.Problema(command.NombreArchivo, ".pdf") is { } nombre) return Falla(ComprasErrores.Archivo(nombre));
         if (command.Contenido is null || command.Contenido.Length == 0 || command.Contenido.Length > MaxBytes)
             return Falla(ComprasErrores.Archivo("El archivo está vacío o supera 10 MB."));
         if (!EsPdf(command.Contenido))

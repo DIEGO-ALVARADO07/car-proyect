@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using Inventario.Importacion.Application;
 using Inventario.Importacion.Domain;
 using Inventario.SharedKernel.Application;
+using Inventario.SharedKernel.Infrastructure.Archivos;
 
 namespace Inventario.Importacion.Infrastructure;
 
@@ -15,6 +16,7 @@ internal sealed class ArchivosExcel : IArchivosExcel
     public Result<HojaLeida> Leer(Stream archivo, int maxFilas)
     {
         ArgumentNullException.ThrowIfNull(archivo);
+        if (RevisorExcel.Problema(archivo) is { } problema) return Result.Failure<HojaLeida>(ImportacionErrores.Archivo(problema));
         XLWorkbook libro;
         try
         {

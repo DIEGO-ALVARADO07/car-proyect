@@ -34,6 +34,7 @@ internal static class ImportacionEndpoints
                     : resultado.Error!.ToProblem();
             })
             .DisableAntiforgery() // API con token JWT: no usa cookies
+            .RequireRateLimiting(Limites.Archivos)
             .WithSummary("Subir el Excel (campo 'archivo'): valida fila por fila y deja la vista previa, sin guardar nada");
 
         grupo.MapGet("/", async (int? pagina, int? tamano, ListarImportacionesHandler handler, CancellationToken ct) =>

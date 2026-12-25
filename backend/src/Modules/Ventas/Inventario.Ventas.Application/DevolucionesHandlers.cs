@@ -128,13 +128,14 @@ public sealed class RegistrarDevolucionHandler(
     }
 }
 
-/// <summary>Devoluciones de una venta, la más reciente primero.</summary>
-public sealed class ListarDevolucionesHandler(IVentasDbContext db)
+/// <summary>Devoluciones de una venta, la más reciente primero. El vendedor solo ve las de sus ventas; el supervisor, todas.</summary>
+public sealed class ListarDevolucionesHandler(IVentasDbContext db, IUsuarioActual usuario)
 {
-    public async Task<Result<List<DevolucionDto>>> HandleAsync(Guid ventaId, CancellationToken ct)
+    public async Task<Result<List<DevolucionDto>>> HandleAsync(Guid ventaId, bool verTodas, CancellationToken ct)
     {
         var venta = await db.Ventas.AsNoTracking().Include(v => v.Lineas).FirstOrDefaultAsync(v => v.Id == ventaId, ct);
-        if (venta is null) return Result.Failure<List<DevolucionDto>>(VentasErrores.VentaNoEncontrada);
+        if (venta is null || (!verTodas && venta.VendedorId != usuario.UsuarioId))
+            return Result.Failure<List<DevolucionDto>>(VentasErrores.VentaNoEncontrada);
         var devoluciones = await db.Devoluciones.AsNoTracking().Include(d => d.Detalles)
             .Where(d => d.VentaId == ventaId).OrderByDescending(d => d.Fecha).ToListAsync(ct);
         return Result.Success(devoluciones.Select(d => LecturaDevoluciones.Dto(d, venta)).ToList());

@@ -12,9 +12,13 @@ public sealed record LoginCommand(string Email, string Password, string? Ip, str
 public sealed class LoginHandler(
     IPlataformaDbContext db, IPasswordHasher hasher, SesionService sesiones, ITenantContext tenantContext, TimeProvider clock)
 {
-    // Mismo mensaje para correo inexistente o contraseña errada: no revela qué correos existen.
-    private static readonly AppError CredencialesInvalidas =
-        AppError.Unauthorized("auth.credenciales_invalidas", "Correo o contraseña incorrectos.");
+    // Mismo mensaje para correo inexistente, contraseña errada o cuenta bloqueada: no revela qué correos existen.
+    private static readonly AppError CredencialesInvalidas = AppError.Unauthorized("auth.credenciales_invalidas",
+        $"Correo o contraseña incorrectos. Tras {Usuario.MaxIntentosFallidos} intentos fallidos la cuenta se bloquea "
+        + $"{Usuario.DuracionBloqueo.TotalMinutes:0} minutos.");
+
+    /// <summary>Hash de una contraseña que nadie tiene, para gastar el mismo tiempo cuando no hay con qué comparar.</summary>
+    private static string? _senuelo;
 
     public async Task<Result<AuthTokens>> HandleAsync(LoginCommand command, CancellationToken ct)
     {
@@ -30,16 +34,14 @@ public sealed class LoginHandler(
         // La elevación termina al salir del método.
         using var acceso = tenantContext.ElevarAccesoSistema();
         var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Email == email, ct);
-        if (usuario is null) return Result.Failure<AuthTokens>(CredencialesInvalidas);
-
         var ahora = clock.GetUtcNow();
-        if (usuario.EstaBloqueadoTemporalmente(ahora))
+        if (usuario is null || !usuario.PuedeIniciarSesion(ahora))
         {
-            return Result.Failure<AuthTokens>(AppError.Unauthorized("auth.bloqueado",
-                $"Demasiados intentos fallidos. Intenta de nuevo en {Usuario.DuracionBloqueo.TotalMinutes:0} minutos."));
+            // Si respondiera de inmediato, el tiempo delataría que el correo no existe o que la cuenta está bloqueada.
+            _senuelo ??= hasher.Hash(Guid.NewGuid().ToString());
+            hasher.Verify(_senuelo, command.Password);
+            return Result.Failure<AuthTokens>(CredencialesInvalidas);
         }
-
-        if (!usuario.PuedeIniciarSesion(ahora)) return Result.Failure<AuthTokens>(CredencialesInvalidas);
 
         var verificacion = hasher.Verify(usuario.PasswordHash!, command.Password);
         if (verificacion == PasswordVerification.Failed)

@@ -37,8 +37,17 @@ using Inventario.Ventas.Application;
 using Inventario.Ventas.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// El archivo más grande que se acepta es de 10 MB (más lo que ocupa el formulario). Sin el encabezado
+// "Server": no hace falta contar qué programa responde.
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = 11 * 1024 * 1024;
+});
 
 // ---------- Configuración y secretos ----------
 // Nada sensible vive en appsettings: en desarrollo viene de "dotnet user-secrets" y en
@@ -131,9 +140,16 @@ builder.Services.AddAuthorization();
 // renueva su sesión; con el tope del login los sacaba. Un token de renovación no se puede adivinar.
 var intentosPorMinuto = builder.Configuration.GetValue("Seguridad:LoginIntentosPorMinuto", 10);
 var renovacionesPorMinuto = builder.Configuration.GetValue("Seguridad:RenovacionesPorMinuto", 60);
+// Lo demás: por usuario (o por IP sin sesión), 600 peticiones y 20 archivos por minuto.
+var peticionesPorMinuto = builder.Configuration.GetValue("Seguridad:PeticionesPorMinuto", 600);
+var archivosPorMinuto = builder.Configuration.GetValue("Seguridad:ArchivosPorMinuto", 20);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => RateLimitPartition.GetFixedWindowLimiter(
+        Limites.Quien(http), _ => new FixedWindowRateLimiterOptions { PermitLimit = peticionesPorMinuto, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(Limites.Archivos, http => RateLimitPartition.GetFixedWindowLimiter(
+        Limites.Quien(http), _ => new FixedWindowRateLimiterOptions { PermitLimit = archivosPorMinuto, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = intentosPorMinuto, Window = TimeSpan.FromMinutes(1) }));
@@ -172,6 +188,13 @@ if (detrasDeProxy)
     });
 }
 
+// HSTS: el navegador solo vuelve a entrar por HTTPS (se envía solo en respuestas HTTPS, nunca en localhost).
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
+});
+
 // Documento OpenAPI (/openapi/v1.json). El frontend generará su cliente TypeScript desde aquí.
 builder.Services.AddOpenApi();
 
@@ -182,6 +205,8 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 if (detrasDeProxy) app.UseForwardedHeaders();
+app.UseEncabezadosSeguridad();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -213,6 +238,7 @@ app.MapFinanzasEndpoints();
 app.MapNotificacionesEndpoints();
 app.MapWebhooksEndpoints();
 
+await GuardiaBaseDatos.VerificarAsync(app.Services.GetRequiredService<NpgsqlDataSource>(), CancellationToken.None);
 await SuperAdminInicial.CrearSiFaltaAsync(app);
 
 await app.RunAsync();

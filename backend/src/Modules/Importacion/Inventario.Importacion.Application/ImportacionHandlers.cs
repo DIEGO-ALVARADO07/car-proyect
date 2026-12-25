@@ -129,8 +129,8 @@ public sealed class SubirImportacionHandler(
         if (tenant.TenantId is not { } tenantId) return Falla(ImportacionErrores.SinEmpresa);
         if (usuario.UsuarioId is not { } usuarioId) return Falla(ImportacionErrores.SinUsuario);
 
-        if (!command.NombreArchivo.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-            return Falla(ImportacionErrores.Archivo("Suba un archivo de Excel .xlsx (si es .xls o .csv, guárdelo como .xlsx)."));
+        if (NombreArchivoSubido.Problema(command.NombreArchivo, ".xlsx") is { } nombre)
+            return Falla(ImportacionErrores.Archivo($"{nombre} Si es .xls o .csv, guárdelo como .xlsx."));
         if (command.Tamano is 0 or > ImportacionConsultas.MaxBytes)
             return Falla(ImportacionErrores.Archivo("El archivo está vacío o supera 10 MB."));
 

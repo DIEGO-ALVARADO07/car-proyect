@@ -12,6 +12,7 @@ public sealed class LectorExcel : ILectorExcel
     public Result<TablaExcel> Leer(Stream archivo, int maxFilas)
     {
         ArgumentNullException.ThrowIfNull(archivo);
+        if (RevisorExcel.Problema(archivo) is { } problema) return Result.Failure<TablaExcel>(AppError.Validation("excel.archivo", problema));
         XLWorkbook libro;
         try
         {

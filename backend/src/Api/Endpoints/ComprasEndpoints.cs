@@ -135,6 +135,7 @@ internal static class ComprasEndpoints
                     : result.Error!.ToProblem();
             })
             .DisableAntiforgery() // API con token JWT: no usa cookies
+            .RequireRateLimiting(Limites.Archivos)
             .WithSummary("Carga la factura PDF del proveedor (campos 'archivo' y 'proveedorId'): la lee y deja la recepción en revisión con el PDF guardado (RF-COM-08 a 12)");
 
         compras.MapGet("/recepciones", async (Guid? proveedorId, string? estado, DateOnly? desde, DateOnly? hasta, string? factura,

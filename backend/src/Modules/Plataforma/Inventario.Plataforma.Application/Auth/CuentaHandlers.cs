@@ -73,7 +73,8 @@ public sealed class SolicitarRecuperacionHandler(
 
         var token = await emisor.EmitirAsync(usuario.Id, TipoTokenCuenta.Recuperacion, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);
-        await correo.EnviarAsync(CorreosCuenta.Recuperacion(usuario.Email, usuario.Nombre, enlaces.Restablecer(token)), ct);
+        // Sin esperar: el envío tarda segundos y esa demora delataría que el correo existe. Si falla, queda en el registro.
+        _ = correo.EnviarAsync(CorreosCuenta.Recuperacion(usuario.Email, usuario.Nombre, enlaces.Restablecer(token)), CancellationToken.None);
     }
 }
 

@@ -24,6 +24,9 @@ public sealed record ConteoDto(
     Guid? AsignadoA, string? AsignadoNombre, int Productos, int Contados, int ConDiferencia, DateTimeOffset CreadoEn,
     DateTimeOffset? AprobadoEn, List<ConteoLineaDto> Lineas);
 
+/// <summary>El Excel que sube quien cuenta.</summary>
+public sealed record ArchivoConteo(Stream Contenido, string Nombre, long Tamano);
+
 public sealed record ImportacionConteoDto(int Registradas, List<string> Errores);
 
 internal static class ConteosErrores
@@ -235,9 +238,15 @@ public sealed class ExportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
 public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActual usuario, ILectorExcel lector, TimeProvider clock)
 {
     public const int MaxFilas = 20_000;
+    public const long MaxBytes = 10 * 1024 * 1024;
 
-    public async Task<Result<ImportacionConteoDto>> HandleAsync(Guid id, Stream archivo, bool supervisor, CancellationToken ct)
+    public async Task<Result<ImportacionConteoDto>> HandleAsync(Guid id, ArchivoConteo archivo, bool supervisor, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(archivo);
+        if (NombreArchivoSubido.Problema(archivo.Nombre, ".xlsx") is { } nombre)
+            return Result.Failure<ImportacionConteoDto>(AppError.Validation("excel.archivo", nombre));
+        if (archivo.Tamano is 0 or > MaxBytes)
+            return Result.Failure<ImportacionConteoDto>(AppError.Validation("excel.archivo", "El archivo está vacío o supera 10 MB."));
         if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ImportacionConteoDto>(ExistenciasErrores.SinUsuario);
         var resultado = await LecturaConteos.ConteoAsync(db, id, usuarioId, supervisor, ct);
         if (!resultado.IsSuccess) return Result.Failure<ImportacionConteoDto>(resultado.Error!);
@@ -245,7 +254,7 @@ public sealed class ImportarConteoHandler(IExistenciasDbContext db, IUsuarioActu
         if (conteo.Estado != EstadoConteo.Abierto)
             return Result.Failure<ImportacionConteoDto>(ConteosErrores.Estado(new DomainException("El conteo ya no está abierto.")));
 
-        var tabla = lector.Leer(archivo, MaxFilas);
+        var tabla = lector.Leer(archivo.Contenido, MaxFilas);
         if (!tabla.IsSuccess) return Result.Failure<ImportacionConteoDto>(tabla.Error!);
         var colReferencia = tabla.Value.Columna("Referencia");
         var colCantidad = tabla.Value.Columna("Cantidad contada");

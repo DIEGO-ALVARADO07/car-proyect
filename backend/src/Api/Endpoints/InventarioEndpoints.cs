@@ -144,10 +144,11 @@ internal static class InventarioEndpoints
                 CancellationToken ct) =>
             {
                 await using var stream = archivo.OpenReadStream();
-                return Responder(await handler.HandleAsync(id, stream, Supervisa(user), ct));
+                return Responder(await handler.HandleAsync(id, new ArchivoConteo(stream, archivo.FileName, archivo.Length), Supervisa(user), ct));
             })
             .RequirePermiso(Permisos.InventarioContar)
             .DisableAntiforgery() // API con token JWT: no usa cookies
+            .RequireRateLimiting(Limites.Archivos)
             .WithSummary("Sube el Excel del conteo lleno (columnas Referencia y Cantidad contada; campo 'archivo') (RF-INV-07)");
 
         conteos.MapPost("/{id:guid}/terminar", async (Guid id, ClaimsPrincipal user, CambiarEstadoConteoHandler handler, CancellationToken ct) =>
