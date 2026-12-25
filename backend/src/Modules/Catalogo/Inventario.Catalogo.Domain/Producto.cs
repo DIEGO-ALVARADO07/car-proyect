@@ -75,6 +75,12 @@ public sealed class Producto : AggregateRoot, ITenantEntity, IAuditable
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? ActualizadoEn { get; private set; }
 
+    /// <summary>
+    /// Momento del último cambio. Quien edita devuelve la que leyó: si ya no es la misma, otra persona
+    /// o una recepción cambió el producto mientras tanto.
+    /// </summary>
+    public DateTimeOffset Version => ActualizadoEn ?? CreadoEn;
+
     /// <summary>Proveedor principal y alternos (RF-PRV-03). Hay que cargarlos para modificar el producto.</summary>
     public IReadOnlyCollection<ProductoProveedor> Proveedores => _proveedores.AsReadOnly();
 

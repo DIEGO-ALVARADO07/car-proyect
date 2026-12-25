@@ -141,6 +141,23 @@ Content-Type: application/json
   "atributos": { "referencia_oem": "96549", "lado": "Delantero", "origen": "Homologado", "garantia_meses": 6 }
 }
 
+### Editar producto. "version" es la que trajo la última consulta: si el producto cambió desde entonces, responde 409 y no guarda
+PUT {{Api}}/api/v1/productos/{{producto.response.body.$.id}}
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "version": "{{producto.response.body.$.version}}",
+  "referencia": "0986AB1234",
+  "nombre": "Pastillas de freno delanteras",
+  "categoriaId": "{{categoria.response.body.$.id}}",
+  "marcaId": "{{marca.response.body.$.id}}",
+  "precioVenta": 125000,
+  "costo": 75000,
+  "stockMinimo": 2,
+  "ubicacion": "Estante A3"
+}
+
 ### Listas para armar los formularios de producto: categorías, marcas, atributos de la plantilla y proveedores
 GET {{Api}}/api/v1/catalogo/opciones
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

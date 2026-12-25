@@ -24,6 +24,7 @@ internal static class CatalogoEndpoints
             new(proveedorId, ReferenciaProveedor, Costo, EsPrincipal ?? false, TiempoEntregaDias);
     }
 
+    /// <param name="Version">Solo al editar, y obligatoria: la que trajo la consulta del producto.</param>
     public sealed record ProductoRequest(
         string Referencia,
         string? Nombre,
@@ -37,14 +38,15 @@ internal static class CatalogoEndpoints
         decimal? StockMaximo,
         string? Ubicacion,
         List<ProveedorDeProductoRequest>? Proveedores,
-        Dictionary<string, JsonElement>? Atributos)
+        Dictionary<string, JsonElement>? Atributos,
+        DateTimeOffset? Version)
     {
         public ProductoCommand ACommand(bool puedeVerCostos) => new(
             new DatosProducto(Referencia, Nombre, Descripcion, CategoriaId, MarcaId, UnidadMedida,
                 StockMinimo ?? 0, StockMaximo, Ubicacion),
             PrecioVenta, Costo, puedeVerCostos,
             Proveedores?.Where(p => p.ProveedorId is not null).Select(p => p.ACondiciones(p.ProveedorId!.Value)).ToList(),
-            Atributos);
+            Atributos, Version);
     }
 
     /// <summary>Completar pendientes: los campos que lleguen se aplican a todos los productos.</summary>
@@ -174,7 +176,7 @@ internal static class CatalogoEndpoints
                 ActualizarProductoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, r.ACommand(user.VerCostos()), ct)))
             .RequirePermiso(Permisos.ProductosGestionar)
-            .WithSummary("Editar producto (los cambios de precio y costo quedan en el historial)");
+            .WithSummary("Editar producto (precio y costo quedan en el historial). Si cambió desde la versión enviada, responde 409 y no guarda");
 
         grupo.MapPost("/{id:guid}/inactivar", async (Guid id, ClaimsPrincipal user,
                 CambiarEstadoProductoHandler handler, CancellationToken ct) =>

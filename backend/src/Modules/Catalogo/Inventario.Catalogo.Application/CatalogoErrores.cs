@@ -17,6 +17,12 @@ internal static class CatalogoErrores
     public static readonly AppError ProductoNoEncontrado =
         AppError.NotFound("producto.no_encontrado", "El producto no existe.");
 
+    public static readonly AppError ProductoCambiado =
+        AppError.Conflict("producto.cambiado", "El producto cambió mientras usted lo editaba. Revise los cambios y guarde de nuevo.");
+
+    public static readonly AppError FaltaVersion =
+        AppError.Validation("producto.version", "Falta la versión del producto que se está editando (el campo 'version' de la consulta).");
+
     public static readonly AppError CompatibilidadNoEncontrada =
         AppError.NotFound("compatibilidad.no_encontrada", "La compatibilidad no existe en este producto.");
 

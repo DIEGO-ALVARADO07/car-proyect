@@ -101,16 +101,16 @@ public sealed class NotificacionesTests(ApiFixture fixture)
 
         // RF-CAT-08: cambiar el precio avisa a los vendedores (no al Dueño que lo cambió).
         var producto = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "P-1", nombre = "Pastillas", precioVenta = 80_000m, costo = 50_000m });
-        var precio = await dueno.PutAsJsonAsync($"/api/v1/productos/{producto.Id}",
-            new { referencia = "P-1", nombre = "Pastillas", precioVenta = 85_000m, costo = 50_000m }, Ct);
+        var precio = await CatalogoTests.EditarProductoAsync(dueno, producto.Id,
+            new { referencia = "P-1", nombre = "Pastillas", precioVenta = 85_000m, costo = 50_000m });
         Assert.Equal(HttpStatusCode.OK, precio.StatusCode);
         var cambio = Assert.Single(await NotificacionesAsync(vendedor));
         Assert.Equal(("PRODUCTO_MODIFICADO", (Guid?)producto.Id), (cambio.Evento, cambio.EntidadId));
         Assert.Contains("$80.000 → $85.000", cambio.Mensaje, StringComparison.Ordinal);
 
         // Otro dato (ubicación) no avisa; inactivarlo sí.
-        await dueno.PutAsJsonAsync($"/api/v1/productos/{producto.Id}",
-            new { referencia = "P-1", nombre = "Pastillas", precioVenta = 85_000m, costo = 50_000m, ubicacion = "Estante 2" }, Ct);
+        (await CatalogoTests.EditarProductoAsync(dueno, producto.Id,
+            new { referencia = "P-1", nombre = "Pastillas", precioVenta = 85_000m, costo = 50_000m, ubicacion = "Estante 2" })).EnsureSuccessStatusCode();
         Assert.Single(await NotificacionesAsync(vendedor));
         (await dueno.PostAsync($"/api/v1/productos/{producto.Id}/inactivar", null, Ct)).EnsureSuccessStatusCode();
         var avisos = await NotificacionesAsync(vendedor);

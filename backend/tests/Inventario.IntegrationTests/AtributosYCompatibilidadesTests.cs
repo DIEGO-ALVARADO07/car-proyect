@@ -300,7 +300,7 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
 
     private static async Task<ProductoDto> EditarAsync(HttpClient client, Guid id, object producto)
     {
-        var response = await client.PutAsJsonAsync($"/api/v1/productos/{id}", producto, Ct);
+        var response = await CatalogoTests.EditarProductoAsync(client, id, producto);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<ProductoDto>(Ct))!;
     }

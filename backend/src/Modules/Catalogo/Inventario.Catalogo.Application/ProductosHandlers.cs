@@ -12,6 +12,7 @@ namespace Inventario.Catalogo.Application;
 /// Costo y margen llegan en null si el usuario no tiene el permiso de ver costos
 /// (RF-CAT-09: el vendedor no ve costo ni margen).
 /// </summary>
+/// <param name="Version">Se devuelve al editar: así no se pisa lo que otra persona cambió mientras tanto.</param>
 public sealed record ProductoDto(
     Guid Id,
     string Referencia,
@@ -35,15 +36,18 @@ public sealed record ProductoDto(
     Guid? ProveedorPrincipalId,
     string? ProveedorPrincipalNombre,
     DateTimeOffset CreadoEn,
-    DateTimeOffset? ActualizadoEn);
+    DateTimeOffset? ActualizadoEn,
+    DateTimeOffset Version);
 
 /// <param name="PuedeVerCostos">Si es false, el costo enviado se ignora y se conserva el actual.</param>
 /// <param name="Proveedores">Solo al crear: proveedores iniciales. Después se manejan aparte.</param>
 /// <param name="Atributos">Atributos de la plantilla de industria. Al editar, null los deja como estaban.</param>
+/// <param name="Version">Obligatoria al editar: la versión del producto que se leyó.</param>
 public sealed record ProductoCommand(
     DatosProducto Datos, decimal? PrecioVenta, decimal? Costo, bool PuedeVerCostos,
     IReadOnlyList<CondicionesProveedor>? Proveedores = null,
-    IReadOnlyDictionary<string, JsonElement>? Atributos = null);
+    IReadOnlyDictionary<string, JsonElement>? Atributos = null,
+    DateTimeOffset? Version = null);
 
 public sealed record ListarProductosQuery(
     string? Buscar, Guid? CategoriaId, Guid? MarcaId, EstadoProducto? Estado, int? Pagina, int? Tamano, bool VerCostos, bool Exportar = false);
@@ -71,7 +75,7 @@ internal static class ProductoConsultas
             p.Proveedores.Where(pp => pp.EsPrincipal).Select(pp => (Guid?)pp.ProveedorId).FirstOrDefault(),
             db.Proveedores.Where(pr => p.Proveedores.Any(pp => pp.EsPrincipal && pp.ProveedorId == pr.Id))
                 .Select(pr => pr.Nombre).FirstOrDefault(),
-            p.CreadoEn, p.ActualizadoEn);
+            p.CreadoEn, p.ActualizadoEn, p.ActualizadoEn ?? p.CreadoEn);
 
     public static Task<ProductoDto> ObtenerAsync(ICatalogoDbContext db, Guid id, bool verCostos, CancellationToken ct) =>
         db.Productos.AsNoTracking().Where(p => p.Id == id).Select(ADto(db, verCostos)).FirstAsync(ct);
@@ -142,37 +146,45 @@ public sealed class CrearProductoHandler(
     }
 }
 
-/// <summary>RF-CAT-01 y RF-CAT-07: edita el producto; si cambian precio o costo queda en el historial.</summary>
+/// <summary>
+/// RF-CAT-01 y RF-CAT-07: edita el producto; si cambian precio o costo queda en el historial. El
+/// formulario guarda todos los campos, así que si el producto cambió después de abrirlo no se guarda
+/// nada (D-39): se perdería lo que hizo otra persona o el costo que dejó una recepción.
+/// </summary>
 public sealed class ActualizarProductoHandler(
     ICatalogoDbContext db, IUsuarioActual usuario, IUnidadDeTrabajo unidad, INotificador notificador, TimeProvider clock)
 {
     public async Task<Result<ProductoDto>> HandleAsync(Guid id, ProductoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == id, ct);
-        if (producto is null) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoNoEncontrado);
-
-        if (await ProductoConsultas.ValidarAsync(db, producto.TenantId, producto.Id, command.Datos, ct) is { } error)
-            return Result.Failure<ProductoDto>(error);
-
-        var esquema = command.Atributos is null ? null : await PlantillaEmpresa.EsquemaAsync(db, producto.TenantId, ct);
-        var antes = AvisoProducto.Foto(producto);
-        var ahora = clock.GetUtcNow();
-        try
-        {
-            producto.Actualizar(command.Datos, ahora);
-            if (esquema is not null) producto.DefinirAtributos(esquema, command.Atributos, ahora);
-            var costo = command.PuedeVerCostos ? command.Costo : producto.CostoPromedio;
-            var historial = producto.CambiarPrecios(command.PrecioVenta, costo, OrigenPrecio.Manual, usuario.UsuarioId, ahora);
-            if (historial is not null) db.HistorialPrecios.Add(historial);
-        }
-        catch (DomainException ex)
-        {
-            return Result.Failure<ProductoDto>(CatalogoErrores.Datos("producto", ex));
-        }
-
         return await unidad.EjecutarAsync(async ct2 =>
         {
+            // Se bloquea antes de leer: de dos guardados al mismo tiempo, el segundo ya ve el cambio del primero.
+            await db.BloquearProductosAsync([id], ct2);
+            var producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == id, ct2);
+            if (producto is null) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoNoEncontrado);
+            if (command.Version is not { } version) return Result.Failure<ProductoDto>(CatalogoErrores.FaltaVersion);
+            if (version != producto.Version) return Result.Failure<ProductoDto>(CatalogoErrores.ProductoCambiado);
+
+            if (await ProductoConsultas.ValidarAsync(db, producto.TenantId, producto.Id, command.Datos, ct2) is { } error)
+                return Result.Failure<ProductoDto>(error);
+
+            var esquema = command.Atributos is null ? null : await PlantillaEmpresa.EsquemaAsync(db, producto.TenantId, ct2);
+            var antes = AvisoProducto.Foto(producto);
+            var ahora = clock.GetUtcNow();
+            try
+            {
+                producto.Actualizar(command.Datos, ahora);
+                if (esquema is not null) producto.DefinirAtributos(esquema, command.Atributos, ahora);
+                var costo = command.PuedeVerCostos ? command.Costo : producto.CostoPromedio;
+                var historial = producto.CambiarPrecios(command.PrecioVenta, costo, OrigenPrecio.Manual, usuario.UsuarioId, ahora);
+                if (historial is not null) db.HistorialPrecios.Add(historial);
+            }
+            catch (DomainException ex)
+            {
+                return Result.Failure<ProductoDto>(CatalogoErrores.Datos("producto", ex));
+            }
+
             await db.SaveChangesAsync(ct2);
             await AvisoProducto.NotificarAsync(notificador, antes, producto, ct2);
             return Result.Success(await ProductoConsultas.ObtenerAsync(db, producto.Id, command.PuedeVerCostos, ct2));

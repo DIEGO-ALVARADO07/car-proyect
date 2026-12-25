@@ -115,6 +115,36 @@ public sealed class SimultaneidadTests(ApiFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task EditarElMismoProductoALaVez_SoloSeGuardaElPrimero()
+    {
+        using var dueno = await ClienteDuenoAsync();
+        for (var i = 0; i < Repeticiones; i++)
+        {
+            var abierto = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = $"SIM-E{i}", nombre = "Original", costo = 1_000m });
+
+            await SoloUnaGanaAsync(Enumerable.Range(0, 4).Select(n => CatalogoTests.EditarProductoAsync(
+                dueno, abierto.Id, new { referencia = $"SIM-E{i}", nombre = $"Editado {n}", costo = 1_000m }, abierto.Version)));
+        }
+    }
+
+    [Fact]
+    public async Task EditarUnProductoQueSeRecibioMientrasTanto_ConservaElCostoDeLaRecepcion()
+    {
+        using var dueno = await ClienteDuenoAsync();
+        var proveedor = await CatalogoTests.CrearProveedorAsync(dueno, "Bodega Norte", "SIM-N");
+        var id = await ProductoConStockAsync(dueno, "SIM-V", 10m); // costo 1.000
+        var abierto = (await dueno.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{id}", Ct))!;
+        var recepcion = await RecepcionAsync(dueno, proveedor, id, 10m, 3_000m);
+        (await dueno.PostAsync($"/api/v1/compras/recepciones/{recepcion}/confirmar", null, Ct)).EnsureSuccessStatusCode();
+
+        var guardar = await CatalogoTests.EditarProductoAsync(dueno, id,
+            new { referencia = "SIM-V", nombre = "Nombre corregido", precioVenta = 50_000m, costo = abierto.Costo }, abierto.Version);
+
+        Assert.Equal(HttpStatusCode.Conflict, guardar.StatusCode);
+        Assert.Equal(2_000m, (await dueno.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{id}", Ct))!.Costo);
+    }
+
     [Theory]
     [InlineData("/api/v1/categorias", """{"nombre":"Frenos"}""")]
     [InlineData("/api/v1/marcas", """{"nombre":"Bosch"}""")]

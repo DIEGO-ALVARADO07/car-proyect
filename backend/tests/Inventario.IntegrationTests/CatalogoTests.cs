@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Inventario.SharedKernel.Application;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -107,10 +108,10 @@ public sealed class CatalogoTests(ApiFixture fixture)
         var proveedor = await CrearProveedorAsync(client, "Filtros SA");
         (await client.PutAsJsonAsync($"/api/v1/productos/{pendiente.Id}/proveedores/{proveedor}", new { }, Ct)).EnsureSuccessStatusCode();
 
-        var completar = await client.PutAsJsonAsync($"/api/v1/productos/{pendiente.Id}", new
+        var completar = await EditarProductoAsync(client, pendiente.Id, new
         {
             referencia = "FA-100", nombre = "Filtro de aire", categoriaId = filtros.Id, precioVenta = 27000m, costo = 15000m,
-        }, Ct);
+        });
         var completo = (await completar.Content.ReadFromJsonAsync<ProductoDto>(Ct))!;
         var historial = await client.SeccionAsync<List<HistorialPrecioDto>>(
             $"/api/v1/productos/{pendiente.Id}/ficha", "historialPrecios", Ct);
@@ -129,11 +130,42 @@ public sealed class CatalogoTests(ApiFixture fixture)
         using var client = await ClienteDuenoAsync(await fixture.CrearEmpresaAsync("Repuestos", Ct));
         var p = await CrearProductoAsync(client, new { referencia = "R-1", nombre = "Uno", precioVenta = 1000m, costo = 500m });
 
-        await client.PutAsJsonAsync($"/api/v1/productos/{p.Id}",
-            new { referencia = "R-1", nombre = "Uno editado", precioVenta = 1000m, costo = 500m, ubicacion = "Estante 3" }, Ct);
+        (await EditarProductoAsync(client, p.Id,
+            new { referencia = "R-1", nombre = "Uno editado", precioVenta = 1000m, costo = 500m, ubicacion = "Estante 3" })).EnsureSuccessStatusCode();
         var historial = await client.SeccionAsync<List<HistorialPrecioDto>>($"/api/v1/productos/{p.Id}/ficha", "historialPrecios", Ct);
 
         Assert.Single(historial!);
+    }
+
+    /// <summary>El formulario guarda todos los campos: con datos viejos pisaría lo que cambió otra persona.</summary>
+    [Fact]
+    public async Task EditarConUnaVersionVieja_NoPisaLoQueCambioOtraPersona()
+    {
+        using var client = await ClienteDuenoAsync(await fixture.CrearEmpresaAsync("Repuestos", Ct));
+        var abierto = await CrearProductoAsync(client, new { referencia = "V-1", nombre = "Uno", precioVenta = 1000m, costo = 500m });
+        var url = $"/api/v1/productos/{abierto.Id}";
+
+        // Mientras una persona lo edita, otra le cambia el precio desde la bandeja de pendientes.
+        (await client.PatchAsJsonAsync("/api/v1/productos/lote", new { productoIds = new[] { abierto.Id }, precioVenta = 1500m }, Ct))
+            .EnsureSuccessStatusCode();
+        var cambios = new { referencia = "V-1", nombre = "Uno corregido", precioVenta = 1000m, costo = 500m };
+        var vieja = await EditarProductoAsync(client, abierto.Id, cambios, abierto.Version);
+        var sinVersion = await client.PutAsJsonAsync(url, cambios, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, vieja.StatusCode);
+        Assert.Equal("producto.cambiado", (await vieja.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, sinVersion.StatusCode);
+        Assert.Equal("producto.version", (await sinVersion.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        var actual = (await client.GetFromJsonAsync<ProductoDto>(url, Ct))!;
+        Assert.Equal(("Uno", 1500m), (actual.Nombre, actual.PrecioVenta));
+
+        // Con la versión que devolvió la consulta se guarda, y la respuesta trae la siguiente.
+        var guardado = await EditarProductoAsync(client, abierto.Id, cambios, actual.Version);
+        guardado.EnsureSuccessStatusCode();
+        var siguiente = (await guardado.Content.ReadFromJsonAsync<ProductoDto>(Ct))!;
+        Assert.Equal(("Uno corregido", 1000m), (siguiente.Nombre, siguiente.PrecioVenta));
+        Assert.NotEqual(actual.Version, siguiente.Version);
+        (await EditarProductoAsync(client, abierto.Id, cambios, siguiente.Version)).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -328,6 +360,15 @@ public sealed class CatalogoTests(ApiFixture fixture)
         return (await response.Content.ReadFromJsonAsync<MarcaDto>(Ct))!;
     }
 
+    /// <summary>Edita el producto como la pantalla: devuelve la versión que se leyó (la actual, si no se indica otra).</summary>
+    internal static async Task<HttpResponseMessage> EditarProductoAsync(HttpClient client, Guid id, object producto, DateTimeOffset? version = null)
+    {
+        version ??= (await client.GetFromJsonAsync<ProductoDto>($"/api/v1/productos/{id}", Ct))!.Version;
+        var cuerpo = JsonSerializer.SerializeToNode(producto, JsonSerializerOptions.Web)!.AsObject();
+        cuerpo["version"] = version;
+        return await client.PutAsJsonAsync($"/api/v1/productos/{id}", cuerpo, Ct);
+    }
+
     internal static async Task<ProductoDto> CrearProductoAsync(HttpClient client, object producto)
     {
         var response = await client.PostAsJsonAsync("/api/v1/productos", producto, Ct);
@@ -347,7 +388,8 @@ public sealed record ProductoDto(
     Guid Id, string Referencia, string? Nombre, string? Descripcion, Guid? CategoriaId, string? CategoriaNombre,
     Guid? MarcaId, string? MarcaNombre, string UnidadMedida, decimal? PrecioVenta, decimal? Costo, decimal? MargenPct,
     decimal StockMinimo, decimal? StockMaximo, string? Ubicacion, string Estado, decimal Stock, string[] CamposFaltantes,
-    Dictionary<string, System.Text.Json.JsonElement> Atributos, Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn);
+    Dictionary<string, System.Text.Json.JsonElement> Atributos, Guid? ProveedorPrincipalId, string? ProveedorPrincipalNombre, DateTimeOffset CreadoEn, DateTimeOffset? ActualizadoEn,
+    DateTimeOffset Version);
 
 public sealed record HistorialPrecioDto(
     Guid Id, decimal? PrecioAnterior, decimal? PrecioNuevo, decimal? CostoAnterior, decimal? CostoNuevo,
