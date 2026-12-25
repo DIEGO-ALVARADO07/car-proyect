@@ -9,14 +9,15 @@ namespace Inventario.Catalogo.Application;
 public sealed record CoincidenciaProducto(Guid ProductoId, double Puntaje);
 
 /// <summary>
-/// Motor de búsqueda de productos (lo implementa Infrastructure con pg_trgm y unaccent).
+/// Motor de búsqueda de productos (lo implementa Infrastructure con pg_trgm y unaccent). Solo busca
+/// en la empresa de la sesión.
 /// </summary>
 public interface IBuscadorProductos
 {
     /// <param name="terminos">Palabras ya normalizadas (mayúsculas, sin tildes): todas deben coincidir.
     /// Si una es la referencia exacta del producto, ese producto sale primero.</param>
     Task<IReadOnlyList<CoincidenciaProducto>> BuscarAsync(
-        Guid tenantId, IReadOnlyList<string> terminos, int limite, CancellationToken ct);
+        IReadOnlyList<string> terminos, int limite, CancellationToken ct);
 }
 
 public sealed record BuscarProductosQuery(string? Texto, int? Limite, bool VerCostos);
@@ -37,13 +38,13 @@ public sealed class BuscarProductosHandler(ICatalogoDbContext db, IBuscadorProdu
     public async Task<Result<List<ProductoDto>>> HandleAsync(BuscarProductosQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (tenant.TenantId is not { } tenantId) return Result.Failure<List<ProductoDto>>(CatalogoErrores.SinEmpresa);
+        if (tenant.TenantId is null) return Result.Failure<List<ProductoDto>>(CatalogoErrores.SinEmpresa);
 
         var terminos = Terminos(query.Texto);
         if (terminos.Count == 0) return Result.Failure<List<ProductoDto>>(CatalogoErrores.BusquedaCorta);
 
         var limite = Math.Clamp(query.Limite ?? LimitePorDefecto, 1, LimiteMaximo);
-        var coincidencias = await buscador.BuscarAsync(tenantId, terminos, limite, ct);
+        var coincidencias = await buscador.BuscarAsync(terminos, limite, ct);
         if (coincidencias.Count == 0) return Result.Success(new List<ProductoDto>());
 
         var ids = coincidencias.Select(c => c.ProductoId).ToList();

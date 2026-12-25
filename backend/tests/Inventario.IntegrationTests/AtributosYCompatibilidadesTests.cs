@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Inventario.SharedKernel.Application;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Inventario.IntegrationTests;
 
@@ -162,6 +163,73 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
         await AssertProblemaAsync(corta, HttpStatusCode.BadRequest, "busqueda.texto");
     }
 
+    /// <summary>El texto de búsqueda está guardado: todo cambio del catálogo se debe ver en la siguiente búsqueda.</summary>
+    [Fact]
+    public async Task Busqueda_SigueLosCambiosDelCatalogo()
+    {
+        using var client = await ClienteDuenoAsync();
+        var marca = await CatalogoTests.CrearMarcaAsync(client, "Bosch");
+        var padre = await CatalogoTests.CrearCategoriaAsync(client, "Frenos", null);
+        var hija = await CatalogoTests.CrearCategoriaAsync(client, "Discos", padre.Id);
+        var proveedor = await CatalogoTests.CrearProveedorAsync(client, "Distribuidora Andina");
+        var producto = await CatalogoTests.CrearProductoAsync(client, new
+        {
+            referencia = "MV-1", nombre = "Campana", marcaId = marca.Id, categoriaId = hija.Id,
+            atributos = new { referencia_oem = "55667788" },
+        });
+        Guid[] esperado = [producto.Id];
+
+        // Marca y categorías (también la principal) con otro nombre.
+        (await client.PutAsJsonAsync($"/api/v1/marcas/{marca.Id}", new { nombre = "Valeo" }, Ct)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/v1/categorias/{hija.Id}", new { nombre = "Tambores", categoriaPadreId = padre.Id }, Ct))
+            .EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/v1/categorias/{padre.Id}", new { nombre = "Rodamiento" }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(esperado, await BuscarAsync(client, "valeo tambores rodamiento"));
+        Assert.Empty(await BuscarAsync(client, "bosch"));
+        Assert.Empty(await BuscarAsync(client, "discos"));
+        Assert.Empty(await BuscarAsync(client, "frenos"));
+
+        // Referencia del proveedor: se pone, se cambia y se quita.
+        var urlProveedor = $"/api/v1/productos/{producto.Id}/proveedores/{proveedor}";
+        (await client.PutAsJsonAsync(urlProveedor, new { referenciaProveedor = "QWX-901" }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(esperado, await BuscarAsync(client, "qwx-901"));
+        (await client.PutAsJsonAsync(urlProveedor, new { referenciaProveedor = "JKL-335" }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(esperado, await BuscarAsync(client, "jkl-335"));
+        Assert.Empty(await BuscarAsync(client, "qwx-901"));
+        (await client.DeleteAsync(urlProveedor, Ct)).EnsureSuccessStatusCode();
+        Assert.Empty(await BuscarAsync(client, "jkl-335"));
+
+        // Vehículo: se agrega y se quita.
+        var vehiculo = await AgregarAsync(client, producto.Id, new { marcaVehiculo = "Hyundai", lineaModelo = "Tucson", anioDesde = 2010, anioHasta = 2012 });
+        Assert.Equal(esperado, await BuscarAsync(client, "tucson 2011"));
+        Assert.Empty(await BuscarAsync(client, "tucson 2031"));
+        (await client.DeleteAsync($"/api/v1/productos/{producto.Id}/compatibilidades/{vehiculo.Id}", Ct)).EnsureSuccessStatusCode();
+        Assert.Empty(await BuscarAsync(client, "tucson"));
+
+        // El producto mismo: referencia, nombre, marca y atributos.
+        await EditarAsync(client, producto.Id, new { referencia = "ZT-9", nombre = "Mordaza", atributos = new { referencia_oem = "11223344" } });
+        Assert.Equal(esperado, await BuscarAsync(client, "zt-9 mordaza 11223344"));
+        Assert.Empty(await BuscarAsync(client, "campana"));
+        Assert.Empty(await BuscarAsync(client, "valeo"));
+        Assert.Empty(await BuscarAsync(client, "55667788"));
+    }
+
+    [Fact]
+    public async Task Busqueda_PrimeroLoExactoYCompletaConLoParecido()
+    {
+        using var client = await ClienteDuenoAsync();
+        var parecido = await CatalogoTests.CrearProductoAsync(client, new { referencia = "A-1", nombre = "Amortigador" });
+        var exactoB = await CatalogoTests.CrearProductoAsync(client, new { referencia = "B-2", nombre = "Amortiguador trasero" });
+        var exactoC = await CatalogoTests.CrearProductoAsync(client, new { referencia = "C-3", nombre = "Amortiguador delantero" });
+
+        // Lo escrito tal cual va primero, por referencia; el nombre con el error de tipeo, al final.
+        Assert.Equal([exactoB.Id, exactoC.Id, parecido.Id], await BuscarAsync(client, "amortiguador"));
+
+        // Con la lista llena de coincidencias exactas no se agregan parecidos.
+        var dos = await client.GetFromJsonAsync<List<ProductoDto>>("/api/v1/productos/buscar?q=amortiguador&limite=2", Ct);
+        Assert.Equal([exactoB.Id, exactoC.Id], dos!.Select(p => p.Id));
+    }
+
     [Fact]
     public async Task Vendedor_BuscaSinVerCostosYNoCambiaCompatibilidades()
     {
@@ -209,7 +277,19 @@ public sealed class AtributosYCompatibilidadesTests(ApiFixture fixture)
 
         Assert.NotEmpty(filas);
         Assert.All(filas, f => Assert.Equal(a.TenantId, f.TenantId));
+
+        // La función de búsqueda corre con el dueño de las tablas (se salta RLS): solo mira la empresa
+        // de la sesión, y la API no puede leer la tabla de textos por su cuenta.
+        Assert.Equal([productoA], await FuncionAsync(db));
+        await using (var sinEmpresa = fixture.CrearCatalogoDbContextApp(new TenantContextSistema()))
+            Assert.Empty(await FuncionAsync(sinEmpresa));
+        var prohibido = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM busqueda_productos").ToListAsync(Ct));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, prohibido.SqlState);
     }
+
+    private static Task<List<Guid>> FuncionAsync(DbContext db) =>
+        db.Database.SqlQuery<Guid>($"SELECT producto_id AS \"Value\" FROM app_buscar_productos(ARRAY['RADIADOR'], 50)").ToListAsync(Ct);
 
     private async Task<HttpClient> ClienteDuenoAsync(EmpresaPrueba? empresa = null)
     {
