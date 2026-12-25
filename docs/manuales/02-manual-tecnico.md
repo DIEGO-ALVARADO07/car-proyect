@@ -103,6 +103,8 @@ Piezas:
 
 `AuditoriaInterceptor` escribe en `auditoria`, en la misma transacción, los cambios de las entidades marcadas con `IAuditable`: quién, cuándo, IP y valores antes y después (sin contraseñas ni tokens). Ver D-12.
 
+Se guarda 5 años (D-40). La API puede agregar registros, pero no cambiarlos ni borrarlos.
+
 ---
 
 ## 4. Convenciones de código
@@ -135,6 +137,7 @@ Twilio ──webhooks firmados──► /api/v1/webhooks/twilio/estado · /entra
 - **`DespachadorEnvios`**: toma lotes con `FOR UPDATE SKIP LOCKED` (dos instancias nunca envían lo mismo), reintenta a 1, 2, 4 y 8 minutos (máximo 5 intentos) y deja **omitido** lo que no tiene canal configurado, plantilla o cupo.
 - **`CupoWhatsApp`**: tope mensual del plan compartido por avisos y recordatorios; bloquea la fila del mes y avisa al 80 % y al 100 %.
 - **Tareas programadas** (`ITareaProgramada`, registradas con `AddScoped<ITareaProgramada, X>()`): pagos próximos y vencidos (Calendario), recargos por mora, créditos vencidos y recordatorios de pago al cliente (Cartera), stock bajo (Compras), día sin ganancia y resumen periódico (Finanzas). Corren en el contexto de cada empresa (`ContextoTrabajo`) y deben ser **idempotentes**: un aviso lleva `Clave` y un recordatorio es único por crédito, tipo y día.
+- **Mantenimiento** (`ITareaMantenimiento`, una vez al día para toda la plataforma): borra los registros viejos (D-40). Para otra tabla: una función `app_borrar_…` con el plazo escrito adentro, en una migración del módulo, y una clase que herede de `BorradoPorLotes`. **Antes de borrar avisos**, revisar si alguna tarea usa su `Clave` para no repetirse. Cambiar un plazo es otra migración. Con `Notificaciones:Trabajos:Activo` en `false` tampoco corre.
 - **Recordatorios al cliente** (D-16): respetan la Ley 2300 (`HorarioCobro`, festivos con `FestivosColombia` si el Super Admin no los cargó) y crean una gestión de cobro automática al enviarse.
 - **Webhooks**: se validan con `FirmaTwilio` (HMAC-SHA1 de la URL pública + parámetros con el Auth Token). El estado se reparte entre los módulos que implementan `IEstadoWhatsApp`; "NO/BAJA/STOP/CANCELAR" llama a `IBajaWhatsApp` (Ventas).
 

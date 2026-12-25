@@ -188,6 +188,8 @@ Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) 
 
 ### 3.6 Bitácora de auditoría
 
+La bitácora se guarda **5 años**; después se borra sola. Los avisos de la campanita y la lista de envíos se guardan **6 meses**. Si necesita algo por más tiempo, guárdelo aparte antes.
+
 En la web, menú **Administración → Auditoría**: filtros por fechas, usuario, qué (producto, venta, crédito…) y acción. Cada registro dice quién, cuándo y qué hizo; al abrirlo se ven la IP, los campos que cambiaron (antes tachado y después) y un enlace al registro cuando tiene pantalla.
 
 `GET /api/v1/auditoria?desde=&hasta=&usuarioId=&entidad=&entidadId=&accion=` muestra quién cambió qué: productos y precios, ajustes de inventario, anulaciones, clientes, cierres de caja, créditos, política, recepciones, usuarios, roles, sucursales y configuración. No se puede editar ni borrar.

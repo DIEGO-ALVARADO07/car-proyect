@@ -113,13 +113,14 @@ Por la API, 436 búsquedas variadas: mediana de 22 ms, el 95 % en 59 ms o menos 
 
 **Corregido el 2026-12-25:** editar un producto que otro cambió (decisión D-39). Si una recepción actualizaba el costo mientras alguien editaba la ficha, ganaba el último que guardaba. Ahora la API no guarda sobre datos viejos y la pantalla muestra qué cambió, sin perder lo escrito.
 
+**Hecho el 2026-12-25:** los registros de paso ya no crecen sin límite (decisión D-40). Una vez al día se borran los avisos y envíos de más de 6 meses, los accesos vencidos hace más de 30 días y la auditoría de más de 5 años. En una prueba con medio millón de registros borró 81.000 en 2 segundos.
+
 **Sin hacer**, en orden de importancia:
 
-1. **Cuánto tiempo se guardan** los avisos, los envíos, los tokens vencidos y la auditoría. Crecen sin límite.
-2. **Tope de filas** en inventario quieto y en la agenda de cobro.
-3. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
-4. El mismo aviso en los demás formularios (clientes, proveedores, órdenes, obligaciones): allí todavía gana el último que guarda.
-5. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
+1. **Tope de filas** en inventario quieto y en la agenda de cobro.
+2. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
+3. El mismo aviso en los demás formularios (clientes, proveedores, órdenes, obligaciones): allí todavía gana el último que guarda.
+4. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
 
 La lectura de la zona horaria y de la sucursal se repite en varios módulos a propósito: cada módulo no depende de los demás.
 

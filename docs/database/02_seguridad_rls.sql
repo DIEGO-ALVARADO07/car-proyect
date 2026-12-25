@@ -144,3 +144,7 @@ REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
 
 -- Nota: rol_permisos, usuario_roles, usuario_sucursales, refresh_tokens y tokens_cuenta no
 -- tienen tenant_id; se acceden siempre a través de usuarios/roles (ya filtrados).
+
+-- Registros viejos (D-40): app_user no tiene DELETE sobre auditoria, notificaciones, envios_notificacion,
+-- refresh_tokens ni tokens_cuenta. Solo llama app_borrar_auditoria_vieja, app_borrar_avisos_viejos y
+-- app_borrar_accesos_vencidos (SECURITY DEFINER, con el plazo escrito adentro). Las crean las migraciones.

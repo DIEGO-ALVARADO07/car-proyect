@@ -192,9 +192,9 @@ La tabla `recordatorios_cobro` guarda cada recordatorio informativo al cliente p
 | Los maestros pasan a **inactivos** y los documentos se **anulan**; ninguno se borra | No se pierde historia ni se rompen referencias. |
 | Índices que empiezan por `tenant_id` y siguen con lo que filtra la pantalla | La RLS agrega la empresa a toda consulta: un índice que no empieza por ella no evita leer las demás empresas. `(tenant_id, fecha)` en ventas, abonos y movimientos de caja sirve al historial, al panel y al flujo de caja. |
 | Texto de búsqueda guardado por producto, mantenido por **disparadores** | Buscar arma y compara el texto de todo el catálogo si no está guardado (D-38). El texto sale de cinco tablas y lo pueden cambiar varios módulos: con disparadores ninguno tiene que acordarse. |
+| Los registros de paso tienen plazo y los borra la base, no la API | `notificaciones` y `envios_notificacion`, 6 meses; `refresh_tokens` y `tokens_cuenta`, 30 días después de vencer; `auditoria`, 5 años (D-40). |
 | Condiciones del crédito copiadas desde `politicas_credito` | Si el Dueño cambia su política, los créditos ya otorgados no cambian. |
 | Solicitud de crédito separada de la venta | El stock y la caja no se tocan hasta que el Dueño aprueba; si rechaza, no queda una venta anulada "basura". |
 
 ## 5. Pendiente de validar
 - `01_schema.sql` describe el modelo y las migraciones de EF Core son las que se ejecutan. El 2026-12-24 se cargó el script en una base vacía y se comparó con la real: columnas y restricciones coinciden, salvo las tres tablas marcadas "todavía no se crea". Al cambiar una tabla se actualizan los dos.
-- `refresh_tokens`, `tokens_cuenta`, `notificaciones`, `envios_notificacion` y `auditoria` crecen sin límite: falta decidir cuánto tiempo se guardan.

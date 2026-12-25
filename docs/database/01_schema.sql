@@ -1260,3 +1260,5 @@ COMMENT ON TABLE auditoria IS 'Quién hizo qué, cuándo y desde qué IP, en la 
 COMMENT ON COLUMN auditoria.valores_anteriores IS 'Al modificar: solo los campos que cambiaron. Nunca contraseñas, hashes ni tokens.';
 CREATE INDEX ix_auditoria_entidad ON auditoria (tenant_id, entidad, entidad_id);
 CREATE INDEX ix_auditoria_fecha ON auditoria (tenant_id, fecha);
+-- Para borrar lo de hace más de 5 años sin leer toda la tabla (D-40).
+CREATE INDEX ix_auditoria_fecha_antigua ON auditoria USING brin (fecha);
