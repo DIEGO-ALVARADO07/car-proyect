@@ -273,8 +273,9 @@ public sealed class RegistrarGestionHandler(
     }
 
     /// <summary>
-    /// RN-11 (Ley 2300 de 2023): fuera del horario permitido, un segundo contacto por el mismo canal en la
-    /// semana o un canal que el cliente no autorizó. Atender al cliente en la tienda no cuenta.
+    /// RN-11 (Ley 2300 de 2023): fuera del horario permitido, más de un contacto en el día o en la semana
+    /// (por cualquier canal y cualquiera de sus créditos) o un canal que el cliente no autorizó. Atender al
+    /// cliente en la tienda no cuenta.
     /// </summary>
     private async Task<List<string>> AdvertenciasLey2300Async(Credito credito, CanalGestion canal, CancellationToken ct)
     {
@@ -290,17 +291,57 @@ public sealed class RegistrarGestionHandler(
                 + "8:00 a. m. a 3:00 p. m.; nunca domingos ni festivos.");
         }
 
-        var haceUnaSemana = ahora.AddDays(-7);
-        var mismoCanal = await db.Gestiones.AnyAsync(g => g.Canal == canal && g.Fecha > haceUnaSemana
-            && db.Creditos.Any(c => c.Id == g.CreditoId && c.ClienteId == credito.ClienteId), ct);
-        if (mismoCanal)
-            advertencias.Add("Ya hubo un contacto por este canal con el cliente en los últimos 7 días (Ley 2300: máximo uno por semana por canal).");
+        var hoy = DateOnly.FromDateTime(local);
+        var previos = (await ContactosRecientes.DeClientesAsync(db, [credito.ClienteId], ahora, zona, ct))[credito.ClienteId].ToList();
+        var limite = LimiteContactos.Evaluar(previos, canal, hoy);
+        if (limite != LimiteContacto.Ninguno) advertencias.Add(ContactosRecientes.Texto(limite, previos, canal, hoy));
 
-        if (canal == CanalGestion.Whatsapp
-            && !await db.Clientes.AnyAsync(c => c.Id == credito.ClienteId && c.AutorizaWhatsapp, ct))
+        var cliente = await db.Clientes.FirstAsync(c => c.Id == credito.ClienteId, ct);
+        if (canal == CanalGestion.Whatsapp && !cliente.AutorizaWhatsapp)
             advertencias.Add("El cliente no autorizó WhatsApp como canal de cobro.");
+        else if (canal == CanalGestion.Llamada && !cliente.AutorizaLlamada)
+            advertencias.Add("El cliente no autorizó las llamadas como canal de cobro.");
+        else if (canal == CanalGestion.Email && !cliente.AutorizaEmail)
+            advertencias.Add("El cliente no autorizó el correo como canal de cobro.");
         return advertencias;
     }
+}
+
+/// <summary>RN-11: los contactos directos de los últimos días con cada cliente, por todos sus créditos.</summary>
+internal static class ContactosRecientes
+{
+    public static async Task<ILookup<Guid, ContactoPrevio>> DeClientesAsync(
+        ICarteraDbContext db, IReadOnlyCollection<Guid> clienteIds, DateTimeOffset ahora, string? zona, CancellationToken ct)
+    {
+        // Un día de más: el corte exacto se hace con el día de la empresa.
+        var desde = ahora.AddDays(-LimiteContactos.DiasSemana - 1);
+        var sinContacto = LimiteContactos.SinContacto;
+        var gestiones = await (
+            from g in db.Gestiones.AsNoTracking()
+            join c in db.Creditos.AsNoTracking() on g.CreditoId equals c.Id
+            where clienteIds.Contains(c.ClienteId) && g.Fecha > desde
+                && g.Canal != CanalGestion.PresencialTienda && !sinContacto.Contains(g.Resultado)
+            select new { c.ClienteId, g.Canal, g.Fecha }).ToListAsync(ct);
+        return gestiones.ToLookup(g => g.ClienteId, g => new ContactoPrevio(g.Canal, FechaEmpresa.Hoy(g.Fecha, zona)));
+    }
+
+    public static string Texto(LimiteContacto limite, IEnumerable<ContactoPrevio> previos, CanalGestion canal, DateOnly hoy) => limite switch
+    {
+        LimiteContacto.YaHoy =>
+            $"Ya hubo un contacto con el cliente hoy, por {Nombre(previos.First(p => p.Dia == hoy).Canal)} (Ley 2300: máximo uno al día).",
+        LimiteContacto.OtroCanalEstaSemana =>
+            $"En los últimos 7 días ya se contactó al cliente por {Nombre(previos.Where(p => p.Canal != canal).MaxBy(p => p.Dia)!.Canal)} "
+            + "(Ley 2300: no se usan varios canales en la misma semana).",
+        _ => "Ya hubo un contacto por este canal con el cliente en los últimos 7 días (se recomienda máximo uno por semana).",
+    };
+
+    private static string Nombre(CanalGestion canal) => canal switch
+    {
+        CanalGestion.Llamada => "llamada",
+        CanalGestion.Whatsapp => "WhatsApp",
+        CanalGestion.Email => "correo",
+        _ => "otro medio",
+    };
 }
 
 /// <summary>Textos que la cartera deja en la caja para enlazar el documento.</summary>
@@ -313,7 +354,7 @@ internal static class LecturaCartera
 {
     public static readonly System.Linq.Expressions.Expression<Func<ClienteRef, ClienteCarteraDto>> Cliente = c =>
         new ClienteCarteraDto(c.Id, c.TipoDocumento, c.NumeroDocumento, c.Nombre, c.Telefono, c.Whatsapp,
-            c.AutorizaWhatsapp, c.CreditoHabilitado, c.CupoCredito);
+            c.AutorizaWhatsapp, c.AutorizaLlamada, c.AutorizaEmail, c.CreditoHabilitado, c.CupoCredito);
 
     public static PoliticaCreditoDto Politica(PoliticaCredito p, decimal? usura) => new(
         p.RequiereAprobacionPrimerCredito, p.BloquearSiMora, p.HorasValidezSolicitud, p.TipoInteres, p.TasaInteresMensualPct,

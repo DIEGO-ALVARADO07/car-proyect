@@ -10,8 +10,11 @@ namespace Inventario.Cartera.Application;
 /// Dueño los activó en la política y el cliente autorizó el canal.
 /// <list type="bullet">
 /// <item>Preventivo N días antes del vencimiento (2 por defecto) y otro el día del vencimiento.</item>
-/// <item>En mora, como máximo uno cada N días (7 por defecto) y nunca si ya hubo un contacto por
-/// WhatsApp esa semana (Ley 2300): se espera a que pase la semana.</item>
+/// <item>En mora, como máximo uno cada N días (7 por defecto) y nunca si ya hubo un contacto esa semana
+/// por cualquier canal: se espera a que pase.</item>
+/// <item>A una persona, máximo un mensaje al día aunque tenga varios créditos, y ninguno si esa semana ya se
+/// le contactó por otro canal (Ley 2300, art. 3). El preventivo y el del vencimiento son de ese día: si no
+/// pueden salir, quedan omitidos.</item>
 /// <item>Solo de lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m. (hora de la
 /// empresa); fuera de esa franja la tarea espera. Un preventivo o el del vencimiento que cae en
 /// domingo o festivo se omite con el motivo; el de mora sale el siguiente día hábil.</item>
@@ -45,29 +48,40 @@ public sealed class RecordatoriosDeCobro(
         var clientes = await db.Clientes.Where(c => clienteIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var deHoy = await db.Recordatorios.Where(r => creditoIds.Contains(r.CreditoId) && r.Fecha == hoy).ToListAsync(ct);
 
+        // Primero lo que solo sirve hoy; la mora puede esperar. Entre las moras de una persona, el crédito que
+        // lleva más tiempo sin recordatorio: así ninguno se queda siempre atrás.
+        var ultimoEnviado = await db.Recordatorios.AsNoTracking()
+            .Where(r => creditoIds.Contains(r.CreditoId) && r.Tipo == TipoRecordatorio.Mora && r.EnviadoEn != null)
+            .GroupBy(r => r.CreditoId).Select(g => new { g.Key, Fecha = g.Max(r => r.Fecha) })
+            .ToDictionaryAsync(g => g.Key, g => g.Fecha, ct);
+        candidatos = [.. candidatos
+            .OrderBy(c => c.Tipo switch { TipoRecordatorio.DiaVencimiento => 0, TipoRecordatorio.Preventivo => 1, _ => 2 })
+            .ThenBy(c => ultimoEnviado.GetValueOrDefault(c.Credito.Id)).ThenBy(c => c.Cuota.FechaVencimiento).ThenBy(c => c.Credito.Id)];
+
         // En mora: como máximo uno cada N días (cualquiera que se haya decidido, enviado u omitido).
         var desdeMora = hoy.AddDays(1 - politica.RecordarMoraCadaDias);
         var moraReciente = (await db.Recordatorios.AsNoTracking()
             .Where(r => creditoIds.Contains(r.CreditoId) && r.Tipo == TipoRecordatorio.Mora && r.Fecha >= desdeMora && r.Fecha < hoy)
             .Select(r => r.CreditoId).ToListAsync(ct)).ToHashSet();
 
-        // Ley 2300: un contacto por semana por canal (WhatsApp), con gestiones manuales o automáticas.
-        var haceUnaSemana = ahora.AddDays(-7);
-        var contactadosSemana = (await db.Creditos.AsNoTracking()
-            .Where(c => clienteIds.Contains(c.ClienteId)
-                && db.Gestiones.Any(g => g.CreditoId == c.Id && g.Canal == CanalGestion.Whatsapp && g.Fecha > haceUnaSemana))
-            .Select(c => c.ClienteId).Distinct().ToListAsync(ct)).ToHashSet();
+        // RN-11 (Ley 2300): los contactos de la semana, manuales y automáticos, y los que salgan en esta corrida.
+        var previos = (await ContactosRecientes.DeClientesAsync(db, clienteIds, ahora, empresa.ZonaHoraria, ct))
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         foreach (var (credito, cuota, tipo) in candidatos)
         {
             var recordatorio = deHoy.FirstOrDefault(r => r.CreditoId == credito.Id && r.Tipo == tipo);
+            var contactos = previos.GetValueOrDefault(credito.ClienteId) ?? [];
+            var limite = LimiteContactos.Evaluar(contactos, CanalGestion.Whatsapp, hoy);
+            // Los dos primeros avisan antes de deber: el tope de uno por semana por WhatsApp es solo para la mora.
+            if (tipo != TipoRecordatorio.Mora && limite == LimiteContacto.MismoCanalEstaSemana) limite = LimiteContacto.Ninguno;
             if (recordatorio is null)
             {
                 if (tipo == TipoRecordatorio.Mora && (moraReciente.Contains(credito.Id) || !diaPermitido)) continue;
 
                 var cliente = clientes.GetValueOrDefault(credito.ClienteId);
                 var destino = cliente is { AutorizaWhatsapp: true } ? Telefonos.E164(cliente.Whatsapp) : null;
-                if (tipo == TipoRecordatorio.Mora && destino is not null && contactadosSemana.Contains(credito.ClienteId)) continue;
+                if (tipo == TipoRecordatorio.Mora && destino is not null && limite != LimiteContacto.Ninguno) continue;
 
                 recordatorio = RecordatorioCobro.Crear(credito, cuota, tipo, hoy, destino,
                     Mensaje(tipo, cliente?.Nombre, empresa.NombreComercial, cuota, credito.Saldo, hoy), ahora);
@@ -80,11 +94,28 @@ public sealed class RecordatoriosDeCobro(
                 {
                     recordatorio.Omitir(MotivoOmision.SinAutorizacion, "El cliente no autorizó WhatsApp o no tiene un número válido.", ahora);
                 }
+                else if (limite != LimiteContacto.Ninguno)
+                {
+                    recordatorio.Omitir(MotivoOmision.YaContactadoSemana,
+                        ContactosRecientes.Texto(limite, contactos, CanalGestion.Whatsapp, hoy), ahora);
+                }
 
                 if (!await GuardarNuevoAsync(recordatorio, ct)) continue;
             }
 
-            if (diaPermitido && recordatorio.PuedeEnviarse) await EnviarAsync(recordatorio, credito, cuota, tipo, empresa.NombreComercial, ahora, ct);
+            if (!diaPermitido || !recordatorio.PuedeEnviarse) continue;
+            if (limite != LimiteContacto.Ninguno)
+            {
+                // Falló hace un rato y, mientras se reintentaba, alguien contactó al cliente.
+                recordatorio.Omitir(MotivoOmision.YaContactadoSemana,
+                    ContactosRecientes.Texto(limite, contactos, CanalGestion.Whatsapp, hoy), ahora);
+                await db.SaveChangesAsync(ct);
+                continue;
+            }
+
+            await EnviarAsync(recordatorio, credito, cuota, tipo, empresa.NombreComercial, ahora, ct);
+            if (recordatorio.Estado == EstadoRecordatorio.Enviado)
+                previos[credito.ClienteId] = [.. contactos, new ContactoPrevio(CanalGestion.Whatsapp, hoy)];
         }
     }
 

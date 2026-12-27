@@ -127,6 +127,8 @@ public sealed record ClienteCarteraDto(
     string? Telefono,
     string? Whatsapp,
     bool AutorizaWhatsapp,
+    bool AutorizaLlamada,
+    bool AutorizaEmail,
     bool CreditoHabilitado,
     decimal CupoCredito);
 

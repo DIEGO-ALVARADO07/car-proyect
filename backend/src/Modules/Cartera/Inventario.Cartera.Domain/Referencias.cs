@@ -16,6 +16,8 @@ public sealed class ClienteRef : ITenantEntity
     public string? Telefono { get; private set; }
     public string? Whatsapp { get; private set; }
     public bool AutorizaWhatsapp { get; private set; }
+    public bool AutorizaLlamada { get; private set; }
+    public bool AutorizaEmail { get; private set; }
     public bool CreditoHabilitado { get; private set; }
     public decimal CupoCredito { get; private set; }
 

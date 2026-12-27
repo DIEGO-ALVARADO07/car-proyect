@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Inventario.Cartera.Domain;
 using Inventario.Notificaciones.Infrastructure;
 using Inventario.SharedKernel.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -163,6 +164,13 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
         Assert.Equal(3, fixture.Enviadores.A(whatsapp).Count);
         var ultimo = (await RecordatoriosAsync(dueno, conPermiso))[0];
         Assert.Equal(("mora", "omitido", "sin_autorizacion"), (ultimo.Tipo, ultimo.Estado, ultimo.MotivoOmision));
+
+        // RNF-LEG-01: la baja queda en el historial del cliente, sin usuario; sus datos siguen autorizados.
+        var clienteId = credito.GetProperty("cliente").GetProperty("id").GetGuid();
+        var historial = (await dueno.GetFromJsonAsync<List<AutorizacionPruebaDto>>($"/api/v1/clientes/{clienteId}/autorizaciones", Ct))!;
+        Assert.Equal(["whatsapp", "venta"], historial.Select(a => a.Origen));
+        Assert.Equal((true, null, null), (historial[0].Datos, historial[0].Whatsapp, historial[0].UsuarioNombre));
+        Assert.Equal(numero, historial[1].Whatsapp);
     }
 
     [Fact]
@@ -215,11 +223,95 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
             return [.. json.GetProperty("advertencias").EnumerateArray().Select(a => a.GetString()!).Where(a => !a.StartsWith("Fuera del horario", StringComparison.Ordinal))];
         }
 
-        Assert.Empty(await GestionAsync("llamada"));
-        Assert.Contains(await GestionAsync("llamada"), a => a.Contains("máximo uno por semana por canal", StringComparison.Ordinal));
-        Assert.Contains(await GestionAsync("whatsapp"), a => a.Contains("no autorizó WhatsApp", StringComparison.Ordinal));
+        // Sin permiso para llamar ni escribir, se advierte cada canal; el primer contacto no tiene otro antes.
+        Assert.Equal("El cliente no autorizó las llamadas como canal de cobro.", Assert.Single(await GestionAsync("llamada")));
+        var whatsapp = await GestionAsync("whatsapp");
+        Assert.Contains(whatsapp, a => a.StartsWith("Ya hubo un contacto con el cliente hoy, por llamada", StringComparison.Ordinal));
+        Assert.Contains(whatsapp, a => a.Contains("no autorizó WhatsApp", StringComparison.Ordinal));
+        Assert.Contains(await GestionAsync("email"), a => a.Contains("no autorizó el correo", StringComparison.Ordinal));
         var presencial = await dueno.PostAsJsonAsync($"/api/v1/cartera/creditos/{credito}/gestiones", new { canal = "presencial_tienda", resultado = "contactado" }, Ct);
         Assert.Empty((await presencial.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("advertencias").EnumerateArray());
+    }
+
+    [Fact]
+    public void LimiteDeContactos_CuentaPorPersonaYPorTodosLosCanales()
+    {
+        var hoy = new DateOnly(2027, 1, 20);
+        static ContactoPrevio Hace(int dias, CanalGestion canal) => new(canal, new DateOnly(2027, 1, 20).AddDays(-dias));
+
+        Assert.Equal(LimiteContacto.Ninguno, LimiteContactos.Evaluar([], CanalGestion.Whatsapp, hoy));
+        Assert.Equal(LimiteContacto.YaHoy, LimiteContactos.Evaluar([Hace(0, CanalGestion.Llamada)], CanalGestion.Whatsapp, hoy));
+        Assert.Equal(LimiteContacto.YaHoy, LimiteContactos.Evaluar([Hace(0, CanalGestion.Whatsapp)], CanalGestion.Whatsapp, hoy));
+        Assert.Equal(LimiteContacto.OtroCanalEstaSemana, LimiteContactos.Evaluar([Hace(6, CanalGestion.Llamada)], CanalGestion.Whatsapp, hoy));
+        Assert.Equal(LimiteContacto.MismoCanalEstaSemana, LimiteContactos.Evaluar([Hace(6, CanalGestion.Whatsapp)], CanalGestion.Whatsapp, hoy));
+        // Otro canal pesa más: es lo que la ley prohíbe.
+        Assert.Equal(LimiteContacto.OtroCanalEstaSemana,
+            LimiteContactos.Evaluar([Hace(1, CanalGestion.Whatsapp), Hace(3, CanalGestion.Email)], CanalGestion.Whatsapp, hoy));
+        // A los 7 días ya pasó la semana, y atender en la tienda no cuenta.
+        Assert.Equal(LimiteContacto.Ninguno, LimiteContactos.Evaluar([Hace(7, CanalGestion.Llamada)], CanalGestion.Whatsapp, hoy));
+        Assert.Equal(LimiteContacto.Ninguno, LimiteContactos.Evaluar([Hace(0, CanalGestion.PresencialTienda)], CanalGestion.Whatsapp, hoy));
+    }
+
+    [Fact]
+    public async Task Recordatorios_UnaPersonaConDosCreditos_RecibeUnSoloMensajeAlDia()
+    {
+        var (empresa, dueno, productoId) = await TiendaAsync();
+        using var _ = dueno;
+        var numero = $"3{Random.Shared.NextInt64(100_000_000, 999_999_999)}";
+        var whatsapp = "+57" + numero;
+        var primero = await CreditoAsync(dueno, productoId, "Ana Pérez", numero, autoriza: true);
+        var ficha = await dueno.GetFromJsonAsync<JsonElement>($"/api/v1/cartera/creditos/{primero}", Ct);
+        var segundo = await CreditoAsync(dueno, productoId, "Ana Pérez", numero, autoriza: true, ficha.GetProperty("cliente").GetProperty("id").GetGuid());
+
+        // Las dos cuotas vencen el miércoles: el lunes tocaría un recordatorio por cada crédito.
+        var lunes = LunesHabil();
+        await FijarVencimientosAsync(primero, lunes.AddDays(2));
+        await FijarVencimientosAsync(segundo, lunes.AddDays(2));
+        var planificador = fixture.Servicios.GetRequiredService<PlanificadorTareas>();
+        await planificador.EjecutarEmpresaAsync(empresa.TenantId, lunes, Ct, A(lunes, 10));
+        await planificador.EjecutarEmpresaAsync(empresa.TenantId, lunes, Ct, A(lunes, 11));
+
+        Assert.Single(fixture.Enviadores.A(whatsapp));
+        var delLunes = (await RecordatoriosAsync(dueno, primero)).Concat(await RecordatoriosAsync(dueno, segundo)).ToList();
+        Assert.Equal(["enviado", "omitido"], delLunes.Select(r => r.Estado).Order(StringComparer.Ordinal));
+        Assert.Equal("ya_contactado_semana", delLunes.Single(r => r.Estado == "omitido").MotivoOmision);
+
+        // En mora los dos: uno por semana, y se turnan para que ninguno se quede sin avisar.
+        await FijarVencimientosAsync(primero, lunes);
+        await FijarVencimientosAsync(segundo, lunes);
+        var avisados = new List<string>();
+        for (var semana = 1; semana <= 2; semana++)
+        {
+            var dia = lunes.AddDays(semana * 7 + 2);
+            await planificador.EjecutarEmpresaAsync(empresa.TenantId, dia, Ct, A(dia, 10));
+            Assert.Equal(1 + semana, fixture.Enviadores.A(whatsapp).Count);
+            foreach (var (nombre, id) in new[] { ("primero", primero), ("segundo", segundo) })
+                if ((await RecordatoriosAsync(dueno, id)).Any(r => r.Fecha == dia && r.Estado == "enviado")) avisados.Add(nombre);
+        }
+        Assert.Equal(["primero", "segundo"], avisados.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Recordatorio_SiYaLoLlamaronEsaSemana_NoSale_YSiNoContestoSi()
+    {
+        var (empresa, dueno, productoId) = await TiendaAsync();
+        using var _ = dueno;
+        var (llamado, sinRespuesta) = ($"3{Random.Shared.NextInt64(100_000_000, 999_999_999)}", $"3{Random.Shared.NextInt64(100_000_000, 999_999_999)}");
+        var contactado = await CreditoAsync(dueno, productoId, "Ana Pérez", llamado, autoriza: true);
+        var noContesto = await CreditoAsync(dueno, productoId, "Luis Gómez", sinRespuesta, autoriza: true);
+        var lunes = LunesHabil();
+        await FijarVencimientosAsync(contactado, lunes.AddDays(2));
+        await FijarVencimientosAsync(noContesto, lunes.AddDays(2));
+        await GestionEnAsync(dueno, contactado, "contactado", A(lunes.AddDays(-3), 10));
+        await GestionEnAsync(dueno, noContesto, "no_contesta", A(lunes.AddDays(-3), 10));
+
+        await fixture.Servicios.GetRequiredService<PlanificadorTareas>().EjecutarEmpresaAsync(empresa.TenantId, lunes, Ct, A(lunes, 10));
+
+        var omitido = Assert.Single(await RecordatoriosAsync(dueno, contactado));
+        Assert.Equal(("omitido", "ya_contactado_semana"), (omitido.Estado, omitido.MotivoOmision));
+        Assert.Empty(fixture.Enviadores.A("+57" + llamado));
+        Assert.Equal("enviado", Assert.Single(await RecordatoriosAsync(dueno, noContesto)).Estado);
+        Assert.Single(fixture.Enviadores.A("+57" + sinRespuesta));
     }
 
     [Fact]
@@ -262,6 +354,31 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
         }
     }
 
+    /// <summary>Empresa con recordatorios activos, un producto con existencias y la caja abierta.</summary>
+    private async Task<(EmpresaPrueba Empresa, HttpClient Dueno, Guid ProductoId)> TiendaAsync()
+    {
+        var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
+        var dueno = fixture.CrearCliente((await fixture.LoginAsync(empresa.DuenoEmail, empresa.DuenoPassword, Ct)).AccessToken);
+        var producto = await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "R-1", nombre = "Radiador", precioVenta = 300_000m, costo = 200_000m });
+        (await dueno.PostAsJsonAsync("/api/v1/inventario/ajustes", new { productoId = producto.Id, cantidadFinal = 5m, motivo = "Conteo" }, Ct))
+            .EnsureSuccessStatusCode();
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        await PoliticaSinAprobacionAsync(dueno, recordatorios: true);
+        return (empresa, dueno, producto.Id);
+    }
+
+    /// <summary>Registra una llamada y le cambia la fecha (la API siempre usa la hora actual).</summary>
+    private async Task GestionEnAsync(HttpClient client, Guid creditoId, string resultado, DateTimeOffset fecha)
+    {
+        (await client.PostAsJsonAsync($"/api/v1/cartera/creditos/{creditoId}/gestiones", new { canal = "llamada", resultado }, Ct)).EnsureSuccessStatusCode();
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync(Ct);
+        await using var cmd = new NpgsqlCommand("UPDATE gestiones_cobro SET fecha = @f WHERE credito_id = @c", conn);
+        cmd.Parameters.AddWithValue("f", fecha.ToUniversalTime());
+        cmd.Parameters.AddWithValue("c", creditoId);
+        Assert.Equal(1, await cmd.ExecuteNonQueryAsync(Ct));
+    }
+
     private static async Task PoliticaSinAprobacionAsync(HttpClient dueno, bool recordatorios)
     {
         var politica = await dueno.PutAsJsonAsync("/api/v1/cartera/politica", new
@@ -274,13 +391,15 @@ public sealed class RecordatoriosCobroTests(ApiFixture fixture)
         Assert.True(politica.StatusCode == HttpStatusCode.OK, await politica.Content.ReadAsStringAsync(Ct));
     }
 
-    /// <summary>Venta a crédito de una unidad a un cliente nuevo; devuelve el id del crédito.</summary>
-    private static async Task<Guid> CreditoAsync(HttpClient client, Guid productoId, string nombre, string whatsapp, bool autoriza)
+    /// <summary>Venta a crédito de una unidad, a un cliente nuevo o a uno que ya existe; devuelve el id del crédito.</summary>
+    private static async Task<Guid> CreditoAsync(
+        HttpClient client, Guid productoId, string nombre, string whatsapp, bool autoriza, Guid? clienteId = null)
     {
         var response = await client.PostAsJsonAsync("/api/v1/ventas", new
         {
             tipo = "credito",
-            cliente = new
+            clienteId,
+            cliente = clienteId is not null ? null : new
             {
                 tipoDocumento = "cc", numeroDocumento = Random.Shared.NextInt64(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 nombre, telefono = whatsapp, whatsapp, autorizaDatos = true, autorizaWhatsapp = autoriza,

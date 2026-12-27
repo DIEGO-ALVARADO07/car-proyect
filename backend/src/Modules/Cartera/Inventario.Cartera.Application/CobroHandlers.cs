@@ -18,7 +18,7 @@ public enum MotivoAgenda
 /// <param name="ValorVencido">Lo pendiente de las cuotas ya vencidas (con recargos).</param>
 public sealed record AgendaCobroDto(
     Guid CreditoId, string VentaNumero, Guid ClienteId, string ClienteNombre, string? Telefono, string? Whatsapp, bool AutorizaWhatsapp,
-    Guid ResponsableId, string ResponsableNombre, MotivoAgenda Motivo, int DiasMora, decimal ValorVencido, decimal? ValorPromesa,
+    bool AutorizaLlamada, Guid ResponsableId, string ResponsableNombre, MotivoAgenda Motivo, int DiasMora, decimal ValorVencido, decimal? ValorPromesa,
     decimal Saldo, DateTimeOffset? UltimaGestionFecha, CanalGestion? UltimaGestionCanal, ResultadoGestion? UltimaGestionResultado);
 
 /// <param name="Texto">Para copiar o imprimir.</param>
@@ -145,7 +145,7 @@ public sealed class AgendaCobroHandler(ICarteraDbContext db, ITenantContext tena
             var promesa = promesas.TryGetValue(c.Id, out var valor) ? valor : (decimal?)null;
             return new AgendaCobroDto(
                 c.Id, ventas.GetValueOrDefault(c.VentaId) ?? "", c.ClienteId, cliente?.Nombre ?? "", cliente?.Telefono, cliente?.Whatsapp,
-                cliente?.AutorizaWhatsapp ?? false, c.ResponsableId, usuarios.GetValueOrDefault(c.ResponsableId) ?? "",
+                cliente?.AutorizaWhatsapp ?? false, cliente?.AutorizaLlamada ?? false, c.ResponsableId, usuarios.GetValueOrDefault(c.ResponsableId) ?? "",
                 promesa is not null ? MotivoAgenda.PromesaHoy : MotivoAgenda.CuotaVencida,
                 vencidas.Count == 0 ? 0 : hoy.DayNumber - vencidas.Min(q => q.FechaVencimiento).DayNumber,
                 vencidas.Sum(q => q.Pendiente), promesa, c.Saldo, ultima?.Fecha, ultima?.Canal, ultima?.Resultado);
