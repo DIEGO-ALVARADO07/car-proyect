@@ -46,15 +46,10 @@ try {
         if (Test-Puerto $p[0]) { throw "$($p[1]) ya está corriendo (puerto $($p[0])). Cierre su ventana y repita." }
     }
     if (-not (Test-Comando { docker info })) {
-        $escritorio = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-        if (-not (Test-Path $escritorio)) { throw 'Docker no está encendido. Ábralo y repita.' }
         Write-Host 'Encendiendo Docker Desktop (puede tardar un par de minutos)...'
-        Start-Process $escritorio
-        $limite = (Get-Date).AddMinutes(4)
-        while (-not (Test-Comando { docker info })) {
-            if ((Get-Date) -gt $limite) { throw 'Docker no encendió. Revise su ventana y repita.' }
-            Start-Sleep -Seconds 3
-        }
+        # El propio docker sabe dónde está instalado Docker Desktop.
+        [void](Test-Comando { docker desktop start --timeout 240 })
+        if (-not (Test-Comando { docker info })) { throw 'Docker no encendió. Ábralo a mano, espere a que diga "Engine running" y repita.' }
     }
 
     # ---------- 2. Contraseñas (solo la primera vez) ----------

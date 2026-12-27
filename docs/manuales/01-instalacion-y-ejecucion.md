@@ -63,7 +63,7 @@ Desde la raíz del repositorio:
 ./iniciar.ps1
 ```
 
-Enciende Docker Desktop si está apagado, enciende la base de datos, aplica las migraciones que falten, instala los paquetes de la web si hace falta y arranca la API y la web, cada una en su ventana. Al terminar abre `http://localhost:4200`.
+Enciende Docker Desktop si está apagado (4.37 o posterior), enciende la base de datos, aplica las migraciones que falten, instala los paquetes de la web si hace falta y arranca la API y la web, cada una en su ventana. Al terminar abre `http://localhost:4200`.
 
 - **La primera vez** crea `infra/.env` y los secretos de la API con contraseñas al azar. Nunca cambia los que ya existen. El usuario y la contraseña del Super Admin se ven con `dotnet user-secrets list --project backend/src/Api`.
 - **Después de un `git pull`** es el mismo comando.
