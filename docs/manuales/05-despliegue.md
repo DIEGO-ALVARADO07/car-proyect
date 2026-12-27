@@ -327,7 +327,7 @@ Comprobarlo:
 git pull && bash infra/desplegar.sh
 ```
 
-Antes de migrar guarda una copia en el volumen `inventario-produccion_respaldos`, donde quedan las 10 últimas. **No reemplaza la copia diaria** fuera del servidor (sección 6): si se pierde el servidor, se pierden las dos.
+Antes de migrar guarda una copia en el volumen `inventario-produccion_respaldos`, donde quedan las 10 últimas. **No reemplaza la copia diaria** fuera del servidor (sección 6, un solo comando): si se pierde el servidor, se pierden las dos.
 
 Para volver atrás se pone el código anterior y se repite el comando. Las migraciones ya aplicadas quedan; hasta hoy casi todas solo agregan cosas y la versión anterior funciona con ellas. Si una versión trae una que cambia o quita algo, su nota lo dirá.
 
@@ -359,39 +359,46 @@ docker run -d --name inventario-api ... inventario-api:1.1.0
 
 ## 6. Copias de seguridad y restauración
 
-| Qué | Cómo | Frecuencia |
-|---|---|---|
-| Base de datos | Copias automáticas del proveedor administrado, o `pg_dump` | Diaria, conservando al menos 30 días |
-| Archivos (facturas PDF) | Copia del volumen `inventario-datos` | Diaria |
-| Secretos (`inventario.env`, JSON de Firebase) | Gestor de contraseñas o bóveda | Cada vez que cambien |
+**Con Docker Compose** (paso 3.0) la copia diaria sale sola del servidor, cifrada, después de configurarla una vez. Lleva la base de datos y las facturas PDF, y guarda 30 días.
 
-Copia manual de la base de datos (con el administrador):
+**1. Elegir la nube.** Sirve cualquiera de las que admite [rclone](https://rclone.org). La más simple para un servidor es Backblaze B2 o un almacenamiento tipo S3: solo pide una llave. Google Drive también sirve, pero hay que autorizarlo desde un navegador.
+
+```bash
+mkdir -p infra/respaldo
+docker run --rm -it -v "$PWD/infra/respaldo:/config/rclone" rclone/rclone:1.71 config
+```
+
+Crear una conexión nueva (`n`) con el nombre `nube` y seguir las preguntas.
+
+**2. Llenar en `infra/produccion.env`:**
+
+| Variable | Qué lleva |
+|---|---|
+| `RESPALDO_DESTINO` | La conexión y la carpeta: `nube:inventario`. En B2 y S3 la primera carpeta es el *bucket* |
+| `RESPALDO_CLAVE` | Cifra las copias (`openssl rand -hex 32`). **Guardarla también en un gestor de contraseñas fuera del servidor: sin ella las copias no se pueden abrir** |
+| `RESPALDO_AVISO` | Opcional: una dirección de un servicio como healthchecks.io, que escribe si un día la copia no llega. Sin esto, un fallo solo queda en `infra/respaldo/respaldo.log` |
+
+**3. Encenderla** repitiendo `bash infra/desplegar.sh`: programa la copia diaria (2:30 a. m., hora del servidor) y una prueba de restauración el día 1 de cada mes.
+
+| Comando | Qué hace |
+|---|---|
+| `bash infra/respaldar.sh` | Una copia ahora |
+| `bash infra/respaldar.sh listar` | Las copias que hay |
+| `bash infra/respaldar.sh probar` | Restaura la última en una base aparte, la revisa y la borra. **Ejecutarlo al terminar de configurar** |
+| `bash infra/respaldar.sh restaurar` | Vuelve a la última copia, o a la que se indique (`restaurar inventario-AAAA-MM-DD-HHMMSS.dump`). Pide confirmación. La base actual no se borra: queda como `inventario_antes_<fecha>` hasta que alguien la elimine |
+
+**Si se pierde el servidor:** en uno nuevo, seguir el paso 3.0 con los mismos `infra/produccion.env`, `infra/api.produccion.env` e `infra/respaldo/rclone.conf`, y después `bash infra/respaldar.sh restaurar`. Por eso esos tres archivos se guardan aparte, en el gestor de contraseñas, cada vez que cambien.
+
+Además, cada actualización guarda una copia en el mismo servidor (sección 4). Sirve para deshacer una actualización, no para reemplazar esta.
+
+**Con la base administrada** (camino B): usar las copias automáticas del proveedor, con al menos 30 días, y copiar cada día el volumen `inventario-datos`. Copia y restauración a mano, con el administrador:
 
 ```bash
 pg_dump --format=custom --no-owner --dbname "postgresql://<admin>:<clave>@<servidor>:5432/inventario?sslmode=require" --file inventario-$(date +%F).dump
-```
-
-Con Docker Compose, la base no recibe conexiones de fuera; la copia se saca desde el contenedor:
-
-```bash
-docker compose -f infra/docker-compose.produccion.yml --env-file infra/produccion.env exec -T postgres pg_dump -U inventario_admin --format=custom --no-owner inventario > inventario-$(date +%F).dump
-```
-
-Copia del volumen de archivos (con Docker Compose se llama `inventario-produccion_archivos`):
-
-```bash
-docker run --rm -v inventario-datos:/datos -v "$PWD":/copia alpine tar czf /copia/archivos-$(date +%F).tgz -C /datos .
-```
-
-Restaurar en una base vacía (los roles, incluido `inventario_app`, deben existir antes):
-
-```bash
 pg_restore --no-owner --dbname "postgresql://<admin>:<clave>@<servidor>:5432/inventario" inventario-AAAA-MM-DD.dump
 ```
 
-Después de restaurar, ejecutar `ANALYZE;` en la base: sin eso, las consultas grandes van lentas hasta que PostgreSQL lo hace solo.
-
-Probar la restauración en un servidor aparte al menos una vez al mes.
+La base de destino debe estar vacía y los roles, incluido `inventario_app`, deben existir antes. Al terminar, ejecutar `ANALYZE;`: sin eso, las consultas grandes van lentas hasta que PostgreSQL lo hace solo. Probar la restauración al menos una vez al mes.
 
 ---
 
@@ -406,7 +413,7 @@ Probar la restauración en un servidor aparte al menos una vez al mes.
 - [ ] `AllowedHosts` con el dominio de la API, y el mismo dominio en `frontend/public/_headers`.
 - [ ] HTTPS en el dominio de la API; `Proxy__ConfiarEncabezados=true` solo con proxy.
 - [ ] La base de datos no acepta conexiones desde internet (administrada: solo con SSL y desde la IP del servidor).
-- [ ] Copias de seguridad diarias y una restauración probada.
+- [ ] `bash infra/respaldar.sh probar` termina bien, y `RESPALDO_CLAVE` está guardada fuera del servidor.
 - [ ] El Super Admin con contraseña larga; los secretos `SuperAdmin__*` retirados después del primer arranque.
 - [ ] Twilio con la URL de mensajes entrantes y `Twilio__UrlPublica` correctos.
 - [ ] La cuenta de correo con verificación en dos pasos; `Web__UrlBase` con `https`.

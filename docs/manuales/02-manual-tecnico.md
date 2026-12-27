@@ -265,6 +265,7 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 - Los trabajos en segundo plano están apagados en pruebas; se ejecutan a mano con `DespachadorEnvios` y `PlanificadorTareas.EjecutarEmpresaAsync(tenantId, hoy, ct, ahora)` (con fecha y hora fijas).
 - `EnviadoresFalsos` reemplaza Firebase y Twilio y `CorreosFalsos` el correo: guardan lo "enviado"; un destino que empieza por `falla` simula un error.
 - Cada prueba crea su propia empresa (`fixture.CrearEmpresaAsync`), así corren en paralelo sin chocar.
+- **En GitHub** (`.github/workflows/pruebas.yml`) corren solas con cada subida a `dev` o `main` que cambie código: las pruebas de la API, la compilación de la web y un ensayo del despliegue (instalar, actualizar, copiar y restaurar). El resultado se ve en la pestaña *Actions*. Si falla, no se despliega.
 
 ---
 
