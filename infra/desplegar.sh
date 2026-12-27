@@ -44,6 +44,11 @@ compose up -d --no-deps api tunel
 dominio="$(valor infra/api.produccion.env AllowedHosts | cut -d';' -f1)"
 for _ in $(seq 1 60); do
   if [ "$(compose exec -T postgres wget -qO- --header "Host: ${dominio:-api}" http://api:8080/salud 2>/dev/null)" = Healthy ]; then
+    if [ -n "$(valor infra/produccion.env RESPALDO_DESTINO)" ] && [ -f infra/respaldo/rclone.conf ]; then
+      bash infra/respaldar.sh programar
+    else
+      printf '\n⚠ No hay copia diaria fuera del servidor. Configúrela: manual de despliegue, sección 6.\n'
+    fi
     printf '\n✓ Listo: la versión %s está funcionando.\n' "$VERSION_API"
     exit 0
   fi

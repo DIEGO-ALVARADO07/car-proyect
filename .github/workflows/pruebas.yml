@@ -84,3 +84,15 @@ jobs:
           if docker ps --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0|\[::\]|->'; then
             echo "Hay puertos publicados"; exit 1
           fi
+      - name: Copia de seguridad, prueba y restauración
+        run: |
+          # Una "nube" de mentira en otro contenedor.
+          docker run -d --name nube rclone/rclone:1.71 serve webdav /tmp --addr :8080
+          ip=$(docker inspect nube --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
+          mkdir -p infra/respaldo
+          printf '[nube]\ntype = webdav\nurl = http://%s:8080\nvendor = other\n' "$ip" > infra/respaldo/rclone.conf
+          sed -i -e "s/^RESPALDO_DESTINO=.*/RESPALDO_DESTINO=nube:inventario/" -e "s/^RESPALDO_CLAVE=.*/RESPALDO_CLAVE=$(openssl rand -hex 32)/" infra/produccion.env
+          bash infra/respaldar.sh
+          bash infra/respaldar.sh probar
+          echo RESTAURAR | bash infra/respaldar.sh restaurar
+          crontab -l | grep -c inventario-respaldo
