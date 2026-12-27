@@ -1,0 +1,86 @@
+# Corre solo en cada subida: compila todo, pasa las pruebas y ensaya el despliegue completo.
+# El resultado se ve en la pestaña Actions del repositorio y junto a cada commit.
+name: Pruebas
+
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+# Si se sube otro cambio mientras corre, se deja solo la corrida más reciente.
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: API y base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet build backend/Inventario.slnx -nologo
+      # Cada corrida levanta un PostgreSQL 18 temporal con Docker, como en el computador.
+      - run: dotnet test --solution backend/Inventario.slnx --no-build
+      - name: Migraciones al día con el modelo
+        env:
+          # No se conecta: solo compara el código con la última migración.
+          ConnectionStrings__InventarioMigraciones: Host=localhost;Database=nada;Username=nadie
+        working-directory: backend
+        run: |
+          dotnet tool restore
+          for m in src/Modules/*/Inventario.*.Infrastructure; do
+            [ -d "$m/Persistence/Migrations" ] || continue
+            modulo=$(basename "$(dirname "$m")")
+            echo "· $modulo"
+            dotnet ef migrations has-pending-model-changes --no-build --project "$m" --startup-project src/Api --context "${modulo}DbContext"
+          done
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  despliegue:
+    name: Ensayo del despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Contraseñas de prueba
+        run: |
+          sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^APP_DB_PASSWORD=.*/APP_DB_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^TUNNEL_TOKEN=.*/TUNNEL_TOKEN=sin-tunel/" infra/produccion.env.example > infra/produccion.env
+          sed -e "s/^Jwt__SigningKey=.*/Jwt__SigningKey=$(openssl rand -hex 32)/" \
+              -e "s/^SuperAdmin__Email=.*/SuperAdmin__Email=admin@prueba.test/" \
+              -e "s/^SuperAdmin__Password=.*/SuperAdmin__Password=Prueba$(openssl rand -hex 8)/" infra/api.produccion.env.example > infra/api.produccion.env
+          mkdir -p infra/secretos
+      - name: Instalar desde cero
+        run: bash infra/desplegar.sh
+      - name: Actualizar sobre lo instalado
+        run: bash infra/desplegar.sh
+      - name: Ningún puerto publicado
+        run: |
+          if docker ps --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0|\[::\]|->'; then
+            echo "Hay puertos publicados"; exit 1
+          fi
