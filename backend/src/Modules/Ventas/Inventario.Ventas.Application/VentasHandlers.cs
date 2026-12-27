@@ -220,8 +220,9 @@ public sealed class RegistrarVentaHandler(
 
         if (command.Cliente is not { } datos) return Result.Success<Cliente?>(null);
 
+        var registro = await LecturaClientes.RegistroAsync(db, tenantId, OrigenAutorizacion.Venta, usuario.UsuarioId, ct);
         Cliente nuevo;
-        try { nuevo = Cliente.Crear(tenantId, datos, ahora); }
+        try { nuevo = Cliente.Crear(tenantId, datos, registro, ahora); }
         catch (DomainException ex) { return Result.Failure<Cliente?>(VentasErrores.Datos(ex)); }
 
         var mismo = await db.Clientes
@@ -230,7 +231,7 @@ public sealed class RegistrarVentaHandler(
         {
             if (actualizar)
             {
-                try { mismo.Actualizar(datos, ahora); }
+                try { mismo.Actualizar(datos, registro, ahora); }
                 catch (DomainException ex) { return Result.Failure<Cliente?>(VentasErrores.Datos(ex)); }
             }
             return Result.Success<Cliente?>(mismo);

@@ -25,11 +25,13 @@ internal static class VentasEndpoints
         string? Ciudad,
         bool AutorizaDatos,
         bool AutorizaWhatsapp,
-        string? Notas)
+        string? Notas,
+        bool AutorizaLlamada = false,
+        bool AutorizaEmail = false)
     {
         public DatosCliente ADatos() => new(
             TipoDocumento ?? Ventas.Domain.TipoDocumento.Cc, NumeroDocumento, Nombre, Telefono, Whatsapp, Email,
-            Direccion, Ciudad, AutorizaDatos, AutorizaWhatsapp, Notas);
+            Direccion, Ciudad, AutorizaDatos, AutorizaWhatsapp, Notas, AutorizaLlamada, AutorizaEmail);
     }
 
     public sealed record CreditoRequest(int NumeroCuotas, FrecuenciaCuotas? Frecuencia, DateOnly FechaPrimerVencimiento);
@@ -163,6 +165,14 @@ internal static class VentasEndpoints
         clientes.MapGet("/{id:guid}", async (Guid id, ObtenerClienteHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
             .WithSummary("Datos de un cliente");
+
+        clientes.MapGet("/texto-autorizacion", async (TextoAutorizacionHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(ct)))
+            .WithSummary("Texto que se le muestra al cliente antes de guardar sus datos (RNF-LEG-01)");
+
+        clientes.MapGet("/{id:guid}/autorizaciones", async (Guid id, ListarAutorizacionesClienteHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .WithSummary("Historial de autorizaciones del cliente: qué, cuándo, quién la registró y el texto mostrado (RNF-LEG-01)");
 
         clientes.MapPost("", async (ClienteRequest r, CrearClienteHandler handler, CancellationToken ct) =>
             {

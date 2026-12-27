@@ -11,6 +11,7 @@ public interface IVentasDbContext
     DbSet<Venta> Ventas { get; }
     DbSet<Devolucion> Devoluciones { get; }
     DbSet<Cliente> Clientes { get; }
+    IQueryable<AutorizacionCliente> AutorizacionesClientes { get; }
     DbSet<SolicitudCredito> SolicitudesCredito { get; }
 
     IQueryable<ProductoRef> Productos { get; }
@@ -42,12 +43,21 @@ public sealed record ClienteDto(
     string? Ciudad,
     bool AutorizaDatos,
     bool AutorizaWhatsapp,
+    bool AutorizaLlamada,
+    bool AutorizaEmail,
     DateTimeOffset? FechaAutorizacion,
     bool CreditoHabilitado,
     DateTimeOffset? CreditoHabilitadoEn,
     decimal CupoCredito,
     string? Notas,
     DateTimeOffset CreadoEn);
+
+/// <summary>Una autorización, un cambio de canales o un retiro (null en un canal = no autorizado).</summary>
+public sealed record AutorizacionClienteDto(
+    Guid Id, DateTimeOffset Fecha, OrigenAutorizacion Origen, string? UsuarioNombre, bool Datos, string? Whatsapp, string? Llamada,
+    string? Correo, string Texto);
+
+public sealed record TextoAutorizacionDto(string Texto);
 
 public sealed record ClienteResumenDto(Guid Id, TipoDocumento TipoDocumento, string NumeroDocumento, string Nombre, string? Telefono);
 

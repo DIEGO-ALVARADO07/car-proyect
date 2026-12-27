@@ -20,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<CrearClienteHandler>();
         services.AddScoped<ActualizarClienteHandler>();
         services.AddScoped<ObtenerClienteHandler>();
+        services.AddScoped<ListarAutorizacionesClienteHandler>();
+        services.AddScoped<TextoAutorizacionHandler>();
         services.AddScoped<BuscarClientesHandler>();
         services.AddScoped<ConfigurarCreditoClienteHandler>();
         services.AddScoped<AprobarSolicitudCreditoHandler>();

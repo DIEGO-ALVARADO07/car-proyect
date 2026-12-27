@@ -22,6 +22,74 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Inventario.Ventas.Domain.AutorizacionCliente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("Correo")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("correo");
+
+                    b.Property<bool>("Datos")
+                        .HasColumnType("boolean")
+                        .HasColumnName("datos");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Llamada")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("llamada");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("texto");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("Whatsapp")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("whatsapp");
+
+                    b.HasKey("Id")
+                        .HasName("pk_autorizaciones_cliente");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_autorizaciones_cliente_usuario_id");
+
+                    b.HasIndex("ClienteId", "Fecha")
+                        .HasDatabaseName("ix_autorizaciones_cliente_cliente_id_fecha");
+
+                    b.ToTable("autorizaciones_cliente", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_autorizaciones_cliente_origen", "origen IN ('ficha','venta','whatsapp','anterior')");
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Ventas.Domain.Cliente", b =>
                 {
                     b.Property<Guid>("Id")
@@ -35,6 +103,14 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AutorizaDatos")
                         .HasColumnType("boolean")
                         .HasColumnName("autoriza_datos");
+
+                    b.Property<bool>("AutorizaEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("autoriza_email");
+
+                    b.Property<bool>("AutorizaLlamada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("autoriza_llamada");
 
                     b.Property<bool>("AutorizaWhatsapp")
                         .HasColumnType("boolean")
@@ -339,6 +415,15 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("Nit")
+                        .HasColumnType("text")
+                        .HasColumnName("nit");
+
+                    b.Property<string>("NombreComercial")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nombre_comercial");
 
                     b.Property<string>("ZonaHoraria")
                         .IsRequired()
@@ -883,6 +968,22 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventario.Ventas.Domain.AutorizacionCliente", b =>
+                {
+                    b.HasOne("Inventario.Ventas.Domain.Cliente", null)
+                        .WithMany("Autorizaciones")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_autorizaciones_cliente_clientes_cliente_id");
+
+                    b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_autorizaciones_cliente_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("Inventario.Ventas.Domain.Cliente", b =>
                 {
                     b.HasOne("Inventario.Ventas.Domain.UsuarioRef", null)
@@ -1029,6 +1130,11 @@ namespace Inventario.Ventas.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_venta_pagos_ventas_venta_id");
+                });
+
+            modelBuilder.Entity("Inventario.Ventas.Domain.Cliente", b =>
+                {
+                    b.Navigation("Autorizaciones");
                 });
 
             modelBuilder.Entity("Inventario.Ventas.Domain.Devolucion", b =>

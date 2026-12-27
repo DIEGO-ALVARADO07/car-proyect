@@ -6,15 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Inventario.Ventas.Application;
 
 /// <summary>RF-VEN-08: crea un cliente; el documento no se repite en la empresa.</summary>
-public sealed class CrearClienteHandler(IVentasDbContext db, ITenantContext tenant, TimeProvider clock)
+public sealed class CrearClienteHandler(IVentasDbContext db, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<ClienteDto>> HandleAsync(DatosCliente datos, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(datos);
         if (tenant.TenantId is not { } tenantId) return Result.Failure<ClienteDto>(VentasErrores.SinEmpresa);
 
+        var registro = await LecturaClientes.RegistroAsync(db, tenantId, OrigenAutorizacion.Ficha, usuario.UsuarioId, ct);
         Cliente cliente;
-        try { cliente = Cliente.Crear(tenantId, datos, clock.GetUtcNow()); }
+        try { cliente = Cliente.Crear(tenantId, datos, registro, clock.GetUtcNow()); }
         catch (DomainException ex) { return Result.Failure<ClienteDto>(VentasErrores.Datos(ex)); }
 
         if (await LecturaClientes.DocumentoEnUsoAsync(db, cliente.TipoDocumento, cliente.NumeroDocumento, null, ct))
@@ -27,7 +28,7 @@ public sealed class CrearClienteHandler(IVentasDbContext db, ITenantContext tena
     }
 }
 
-public sealed class ActualizarClienteHandler(IVentasDbContext db, TimeProvider clock)
+public sealed class ActualizarClienteHandler(IVentasDbContext db, IUsuarioActual usuario, TimeProvider clock)
 {
     public async Task<Result<ClienteDto>> HandleAsync(Guid id, DatosCliente datos, CancellationToken ct)
     {
@@ -35,7 +36,8 @@ public sealed class ActualizarClienteHandler(IVentasDbContext db, TimeProvider c
         var cliente = await db.Clientes.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (cliente is null) return Result.Failure<ClienteDto>(VentasErrores.ClienteNoEncontrado);
 
-        try { cliente.Actualizar(datos, clock.GetUtcNow()); }
+        var registro = await LecturaClientes.RegistroAsync(db, cliente.TenantId, OrigenAutorizacion.Ficha, usuario.UsuarioId, ct);
+        try { cliente.Actualizar(datos, registro, clock.GetUtcNow()); }
         catch (DomainException ex) { return Result.Failure<ClienteDto>(VentasErrores.Datos(ex)); }
 
         if (await LecturaClientes.DocumentoEnUsoAsync(db, cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id, ct))
@@ -56,6 +58,30 @@ public sealed class ObtenerClienteHandler(IVentasDbContext db)
             ? Result.Failure<ClienteDto>(VentasErrores.ClienteNoEncontrado)
             : Result.Success(LecturaClientes.ADto(cliente));
     }
+}
+
+/// <summary>RNF-LEG-01: el historial de autorizaciones del cliente, la más reciente primero (la prueba que puede pedir).</summary>
+public sealed class ListarAutorizacionesClienteHandler(IVentasDbContext db)
+{
+    public async Task<Result<List<AutorizacionClienteDto>>> HandleAsync(Guid clienteId, CancellationToken ct)
+    {
+        if (!await db.Clientes.AnyAsync(c => c.Id == clienteId, ct))
+            return Result.Failure<List<AutorizacionClienteDto>>(VentasErrores.ClienteNoEncontrado);
+        return Result.Success(await db.AutorizacionesClientes.Where(a => a.ClienteId == clienteId)
+            .OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
+            .Select(a => new AutorizacionClienteDto(a.Id, a.Fecha, a.Origen,
+                db.Usuarios.Where(u => u.Id == a.UsuarioId).Select(u => u.Nombre).FirstOrDefault(),
+                a.Datos, a.Whatsapp, a.Llamada, a.Correo, a.Texto))
+            .ToListAsync(ct));
+    }
+}
+
+/// <summary>El texto que se le muestra al cliente antes de pedirle la autorización, con el nombre del negocio.</summary>
+public sealed class TextoAutorizacionHandler(IVentasDbContext db, ITenantContext tenant)
+{
+    public async Task<Result<TextoAutorizacionDto>> HandleAsync(CancellationToken ct) => tenant.TenantId is { } tenantId
+        ? Result.Success(new TextoAutorizacionDto(await LecturaClientes.TextoAsync(db, tenantId, ct)))
+        : Result.Failure<TextoAutorizacionDto>(VentasErrores.SinEmpresa);
 }
 
 /// <summary>Busca por número de documento (empieza por) o por nombre (contiene), sin importar mayúsculas.</summary>
@@ -86,6 +112,14 @@ public sealed class BuscarClientesHandler(IVentasDbContext db)
 
 internal static class LecturaClientes
 {
+    /// <summary>Lo que se guarda como prueba: quién la registra y el texto que muestra la pantalla.</summary>
+    public static async Task<RegistroAutorizacion> RegistroAsync(
+        IVentasDbContext db, Guid tenantId, OrigenAutorizacion origen, Guid? usuarioId, CancellationToken ct) =>
+        new(origen, usuarioId, await TextoAsync(db, tenantId, ct));
+
+    public static async Task<string> TextoAsync(IVentasDbContext db, Guid tenantId, CancellationToken ct) =>
+        TextoAutorizacion.Para(await db.Empresas.Where(e => e.Id == tenantId).Select(e => e.NombreComercial).FirstAsync(ct));
+
     public static Task<bool> DocumentoEnUsoAsync(
         IVentasDbContext db, TipoDocumento tipo, string numero, Guid? excepto, CancellationToken ct) =>
         db.Clientes.AsNoTracking().AnyAsync(
@@ -93,7 +127,7 @@ internal static class LecturaClientes
 
     public static ClienteDto ADto(Cliente c) => new(
         c.Id, c.TipoDocumento, c.NumeroDocumento, c.Nombre, c.Telefono, c.Whatsapp, c.Email, c.Direccion, c.Ciudad,
-        c.AutorizaDatos, c.AutorizaWhatsapp, c.FechaAutorizacion, c.CreditoHabilitado, c.CreditoHabilitadoEn, c.CupoCredito, c.Notas, c.CreadoEn);
+        c.AutorizaDatos, c.AutorizaWhatsapp, c.AutorizaLlamada, c.AutorizaEmail, c.FechaAutorizacion, c.CreditoHabilitado, c.CreditoHabilitadoEn, c.CupoCredito, c.Notas, c.CreadoEn);
 }
 
 /// <summary>

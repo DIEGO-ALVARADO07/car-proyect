@@ -57,25 +57,33 @@ public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
     /// <summary>Autorización de tratamiento de datos (Ley 1581 de 2012).</summary>
     public bool AutorizaDatos { get; private set; }
 
-    /// <summary>Canal autorizado para gestiones de cobro (Ley 2300 de 2023).</summary>
+    /// <summary>Canales autorizados para gestiones de cobro (Ley 2300 de 2023, art. 2).</summary>
     public bool AutorizaWhatsapp { get; private set; }
+    public bool AutorizaLlamada { get; private set; }
+    public bool AutorizaEmail { get; private set; }
+
+    /// <summary>Cuándo autorizó el tratamiento vigente; el historial completo está en <see cref="Autorizaciones"/>.</summary>
     public DateTimeOffset? FechaAutorizacion { get; private set; }
     public string? Notas { get; private set; }
     public DateTimeOffset CreadoEn { get; private set; }
     public DateTimeOffset? ActualizadoEn { get; private set; }
 
+    /// <summary>RNF-LEG-01: cada autorización, cambio o retiro, con quién la registró y el texto mostrado.</summary>
+    public IReadOnlyCollection<AutorizacionCliente> Autorizaciones => _autorizaciones;
+    private readonly List<AutorizacionCliente> _autorizaciones = [];
+
     private Cliente() { }
 
-    public static Cliente Crear(Guid tenantId, DatosCliente datos, DateTimeOffset ahora)
+    public static Cliente Crear(Guid tenantId, DatosCliente datos, RegistroAutorizacion registro, DateTimeOffset ahora)
     {
         if (tenantId == Guid.Empty) throw new DomainException("El cliente debe pertenecer a una empresa.");
         var cliente = new Cliente { TenantId = tenantId, CreadoEn = ahora };
-        cliente.Aplicar(datos, ahora);
+        cliente.Aplicar(datos, registro, ahora);
         cliente.ActualizadoEn = null;
         return cliente;
     }
 
-    public void Actualizar(DatosCliente datos, DateTimeOffset ahora) => Aplicar(datos, ahora);
+    public void Actualizar(DatosCliente datos, RegistroAutorizacion registro, DateTimeOffset ahora) => Aplicar(datos, registro, ahora);
 
     /// <summary>
     /// RN-18 / RF-CAR-16 / 19: el Dueño aprueba el primer crédito (o lo habilita desde la ficha); desde
@@ -96,6 +104,8 @@ public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
         if (!AutorizaWhatsapp) return;
         AutorizaWhatsapp = false;
         ActualizadoEn = ahora;
+        _autorizaciones.Add(AutorizacionCliente.Crear(this,
+            new RegistroAutorizacion(OrigenAutorizacion.Whatsapp, null, "El cliente respondió por WhatsApp que no quiere más mensajes."), ahora));
     }
 
     /// <summary>RF-CAR-19: el siguiente crédito vuelve a necesitar aprobación del Dueño.</summary>
@@ -117,9 +127,11 @@ public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
         ActualizadoEn = ahora;
     }
 
-    private void Aplicar(DatosCliente datos, DateTimeOffset ahora)
+    private void Aplicar(DatosCliente datos, RegistroAutorizacion registro, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(datos);
+        ArgumentNullException.ThrowIfNull(registro);
+        var antes = Autorizado();
         if (!Enum.IsDefined(datos.TipoDocumento)) throw new DomainException("El tipo de documento no es válido.");
 
         var email = Texto.Opcional(datos.Email, MaxEmail, "El correo")?.ToLowerInvariant();
@@ -135,13 +147,23 @@ public sealed partial class Cliente : Entity, ITenantEntity, IAuditable
         Ciudad = Texto.Opcional(datos.Ciudad, MaxCiudad, "La ciudad");
         Notas = Texto.Opcional(datos.Notas, MaxNotas, "Las notas");
 
-        // La fecha de la autorización se guarda cuando se da; si se retira, queda sin fecha.
+        // La fecha es la de la autorización vigente: si se retira queda vacía, y el retiro va al historial.
         if (datos.AutorizaDatos && !AutorizaDatos) FechaAutorizacion = ahora;
         if (!datos.AutorizaDatos) FechaAutorizacion = null;
         AutorizaDatos = datos.AutorizaDatos;
+
+        // Un canal necesita la autorización de datos y a dónde escribir o llamar.
         AutorizaWhatsapp = datos.AutorizaDatos && datos.AutorizaWhatsapp && Whatsapp is not null;
+        AutorizaLlamada = datos.AutorizaDatos && datos.AutorizaLlamada && Telefono is not null;
+        AutorizaEmail = datos.AutorizaDatos && datos.AutorizaEmail && Email is not null;
         ActualizadoEn = ahora;
+
+        if (Autorizado() != antes) _autorizaciones.Add(AutorizacionCliente.Crear(this, registro, ahora));
     }
+
+    /// <summary>Lo autorizado y para qué número o correo: si algo cambia, se guarda en el historial.</summary>
+    private (bool Datos, string? Whatsapp, string? Llamada, string? Correo) Autorizado() =>
+        (AutorizaDatos, AutorizaWhatsapp ? Whatsapp : null, AutorizaLlamada ? Telefono : null, AutorizaEmail ? Email : null);
 
     /// <summary>"1.234.567" y " 1234567 " son el mismo documento: sin puntos ni espacios, en mayúsculas.</summary>
     public static string NormalizarDocumento(string? numero)
@@ -171,4 +193,6 @@ public sealed record DatosCliente(
     string? Ciudad = null,
     bool AutorizaDatos = false,
     bool AutorizaWhatsapp = false,
-    string? Notas = null);
+    string? Notas = null,
+    bool AutorizaLlamada = false,
+    bool AutorizaEmail = false);

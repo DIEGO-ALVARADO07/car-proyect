@@ -35,6 +35,28 @@ internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
 
         builder.HasIndex(c => new { c.TenantId, c.TipoDocumento, c.NumeroDocumento }).IsUnique();
         builder.HasIndex(c => new { c.TenantId, c.Nombre });
+        builder.HasMany(c => c.Autorizaciones).WithOne().HasForeignKey(a => a.ClienteId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_autorizaciones_cliente_clientes_cliente_id");
+    }
+}
+
+internal sealed class AutorizacionClienteConfiguration : IEntityTypeConfiguration<AutorizacionCliente>
+{
+    public void Configure(EntityTypeBuilder<AutorizacionCliente> builder)
+    {
+        builder.ToTable("autorizaciones_cliente",
+            t => t.HasCheckConstraint("ck_autorizaciones_cliente_origen", "origen IN ('ficha','venta','whatsapp','anterior')"));
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.Property(a => a.Origen).ComoTexto(10);
+        builder.Property(a => a.Whatsapp).HasMaxLength(Cliente.MaxTelefono);
+        builder.Property(a => a.Llamada).HasMaxLength(Cliente.MaxTelefono);
+        builder.Property(a => a.Correo).HasMaxLength(Cliente.MaxEmail);
+        builder.Property(a => a.Texto).HasMaxLength(AutorizacionCliente.MaxTexto).IsRequired();
+        builder.HasOne<UsuarioRef>().WithMany().HasForeignKey(a => a.UsuarioId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_autorizaciones_cliente_usuarios_usuario_id");
+
+        builder.HasIndex(a => new { a.ClienteId, a.Fecha });
     }
 }
 
