@@ -45,7 +45,7 @@ Método: lectura de los endpoints y sus DTO, y ataques automáticos contra la AP
 | Arrancar la API con un usuario que se salta el aislamiento | Arranca | Se detiene con el motivo |
 | Web compilada con su CSP: inicio, productos y Mi cuenta | — | Funciona; un script inyectado queda bloqueado |
 
-El montaje de producción se probó en este equipo, sin el túnel (necesita el dominio). La imagen se armó compilando fuera de Docker, porque compilar dentro reinició Docker Desktop dos veces (probablemente por memoria: el equipo tenía 3,5 GB libres); la construcción completa con `infra/api.Dockerfile` queda por repetir en el servidor.
+El montaje de producción se probó en este equipo, sin el túnel (necesita el dominio). La imagen se armó compilando fuera de Docker, porque compilar dentro reinició Docker Desktop dos veces (probablemente por memoria: el equipo tenía 3,5 GB libres); la construcción completa con `infra/api.Dockerfile` pasó el 2026-12-27 en GitHub, donde se ensaya con cada subida (instalar, actualizar, copiar y restaurar).
 
 ## 4. Dominio
 
