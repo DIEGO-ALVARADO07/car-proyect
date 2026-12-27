@@ -237,7 +237,7 @@ Authorization: Bearer {{dueno.response.body.$.accessToken}}
 GET {{Api}}/api/v1/productos/pendientes/resumen
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
-### Completar pendientes en lote (los completos pasan a activo)
+### Completar pendientes en lote (los completos pasan a activo). Con un solo producto se puede enviar "version", como al editar
 PATCH {{Api}}/api/v1/productos/lote
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 Content-Type: application/json

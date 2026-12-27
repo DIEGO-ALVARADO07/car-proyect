@@ -50,9 +50,10 @@ internal static class CatalogoEndpoints
     }
 
     /// <summary>Completar pendientes: los campos que lleguen se aplican a todos los productos.</summary>
+    /// <param name="Version">Opcional, con un solo producto: la que trajo la consulta.</param>
     public sealed record CompletarProductosRequest(
         List<Guid> ProductoIds, string? Nombre, Guid? CategoriaId, Guid? MarcaId, Guid? ProveedorId,
-        decimal? PrecioVenta, decimal? Costo);
+        decimal? PrecioVenta, decimal? Costo, DateTimeOffset? Version);
 
     public sealed record CompatibilidadRequest(
         string MarcaVehiculo, string? LineaModelo, int? AnioDesde, int? AnioHasta, string? Motor, string? Nota)
@@ -152,7 +153,7 @@ internal static class CatalogoEndpoints
         grupo.MapPatch("/lote", async (CompletarProductosRequest r, ClaimsPrincipal user,
                 CompletarProductosHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(new CompletarProductosCommand(r.ProductoIds ?? [], r.Nombre, r.CategoriaId,
-                    r.MarcaId, r.ProveedorId, r.PrecioVenta, r.Costo, user.VerCostos()), ct)))
+                    r.MarcaId, r.ProveedorId, r.PrecioVenta, r.Costo, user.VerCostos(), r.Version), ct)))
             .RequirePermiso(Permisos.ProductosGestionar)
             .WithSummary("Completar uno o varios productos (bandeja de pendientes); los completos pasan solos a activo");
 

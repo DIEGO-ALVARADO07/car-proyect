@@ -159,6 +159,13 @@ public sealed class CatalogoTests(ApiFixture fixture)
         var actual = (await client.GetFromJsonAsync<ProductoDto>(url, Ct))!;
         Assert.Equal(("Uno", 1500m), (actual.Nombre, actual.PrecioVenta));
 
+        // La tabla de pendientes también la envía: completa un producto a la vez.
+        var completarVieja = await client.PatchAsJsonAsync("/api/v1/productos/lote", new { productoIds = new[] { abierto.Id }, precioVenta = 9000m, version = abierto.Version }, Ct);
+        Assert.Equal("producto.cambiado", (await completarVieja.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        var completar = await client.PatchAsJsonAsync("/api/v1/productos/lote", new { productoIds = new[] { abierto.Id }, precioVenta = 1500m, version = actual.Version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, completar.StatusCode);
+        actual = (await client.GetFromJsonAsync<ProductoDto>(url, Ct))!;
+
         // Con la versión que devolvió la consulta se guarda, y la respuesta trae la siguiente.
         var guardado = await EditarProductoAsync(client, abierto.Id, cambios, actual.Version);
         guardado.EnsureSuccessStatusCode();

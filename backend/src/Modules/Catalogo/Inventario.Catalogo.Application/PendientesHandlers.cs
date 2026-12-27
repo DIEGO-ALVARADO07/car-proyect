@@ -10,6 +10,7 @@ namespace Inventario.Catalogo.Application;
 /// lote). Solo se aplican los campos que llegan; lo demás queda igual.
 /// </summary>
 /// <param name="Nombre">Solo cuando es un producto (no tiene sentido poner el mismo nombre a varios).</param>
+/// <param name="Version">Con un solo producto: la que se leyó. Si cambió desde entonces, no se guarda (D-39).</param>
 /// <param name="ProveedorId">Se agrega como proveedor; si el producto no tenía, queda como principal.</param>
 public sealed record CompletarProductosCommand(
     IReadOnlyList<Guid> ProductoIds,
@@ -19,12 +20,14 @@ public sealed record CompletarProductosCommand(
     Guid? ProveedorId,
     decimal? PrecioVenta,
     decimal? Costo,
-    bool PuedeVerCostos);
+    bool PuedeVerCostos,
+    DateTimeOffset? Version = null);
 
 /// <summary>RF-IMP-13: cuántos productos siguen pendientes y qué les falta.</summary>
 public sealed record ResumenPendientesDto(int Total, Dictionary<string, int> PorCampo);
 
-public sealed class CompletarProductosHandler(ICatalogoDbContext db, ITenantContext tenant, IUsuarioActual usuario, TimeProvider clock)
+public sealed class CompletarProductosHandler(
+    ICatalogoDbContext db, ITenantContext tenant, IUsuarioActual usuario, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
     public const int MaxProductos = 500;
 
@@ -38,6 +41,8 @@ public sealed class CompletarProductosHandler(ICatalogoDbContext db, ITenantCont
             return Falla(AppError.Validation("producto.lote", $"Seleccione entre 1 y {MaxProductos} productos."));
         if (command.Nombre is not null && ids.Count > 1)
             return Falla(AppError.Validation("producto.lote", "El nombre se completa de a un producto."));
+        if (command.Version is not null && ids.Count > 1)
+            return Falla(AppError.Validation("producto.lote", "La versión se envía con un solo producto."));
 
         if (command.CategoriaId is { } categoriaId &&
             !await db.Categorias.AnyAsync(c => c.Id == categoriaId && c.TenantId == tenantId, ct))
@@ -46,8 +51,17 @@ public sealed class CompletarProductosHandler(ICatalogoDbContext db, ITenantCont
             !await db.Marcas.AnyAsync(m => m.Id == marcaId && m.TenantId == tenantId, ct))
             return Falla(CatalogoErrores.MarcaNoEncontrada);
 
+        return await unidad.EjecutarAsync(ct2 => AplicarAsync(command, ids, ct2), ct);
+    }
+
+    private async Task<Result<List<ProductoDto>>> AplicarAsync(CompletarProductosCommand command, List<Guid> ids, CancellationToken ct)
+    {
+        // Se bloquean antes de leer: lo que le falta a cada uno se calcula con el último cambio (por ejemplo, el
+        // costo que acaba de dejar una recepción).
+        await db.BloquearProductosAsync(ids, ct);
         var productos = await db.Productos.Include(p => p.Proveedores).Where(p => ids.Contains(p.Id)).ToListAsync(ct);
         if (productos.Count != ids.Count) return Falla(CatalogoErrores.ProductoNoEncontrado);
+        if (command.Version is { } version && version != productos[0].Version) return Falla(CatalogoErrores.ProductoCambiado);
 
         var ahora = clock.GetUtcNow();
         try
