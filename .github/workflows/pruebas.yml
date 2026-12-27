@@ -6,7 +6,6 @@ on:
   push:
     branches: [dev, main]
     paths-ignore: ["docs/**", "**.md"]
-  pull_request:
   workflow_dispatch:
 
 # Si se sube otro cambio mientras corre, se deja solo la corrida más reciente.

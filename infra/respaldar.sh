@@ -86,13 +86,17 @@ restaurar() {
   sql "CREATE DATABASE restaurando"
   compose exec -T postgres pg_restore -U inventario_admin -d restaurando --exit-on-error < "$temporal/$archivo"
   BASE=restaurando sql "ANALYZE"
+  # Las facturas que falten. Un negocio que aún no ha subido ninguna no tiene esa carpeta en la copia.
+  if rclone lsf copias: --dirs-only | grep -qx 'archivos/'; then
+    rclone copy copias:archivos /archivos
+    docker run --rm --network none -v inventario-produccion_archivos:/archivos --entrypoint chown "$RCLONE" -R 1654:1654 /archivos
+  fi
+  # Todo lo que podía fallar ya pasó: hasta aquí no se ha tocado la base ni la API.
   paso "Cambiando la base (la API se detiene un momento)"
   compose stop api
   anterior="inventario_antes_$(date +%Y%m%d_%H%M%S)"
   sql "ALTER DATABASE inventario RENAME TO $anterior"
   sql "ALTER DATABASE restaurando RENAME TO inventario"
-  rclone copy copias:archivos /archivos
-  docker run --rm --network none -v inventario-produccion_archivos:/archivos --entrypoint chown "$RCLONE" -R 1654:1654 /archivos
   echo "✓ Base restaurada. La anterior quedó como $anterior."
   # La copia puede ser de una versión más vieja: se migra y se enciende la API.
   bash infra/desplegar.sh
