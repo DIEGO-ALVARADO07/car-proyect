@@ -126,11 +126,18 @@ public sealed class ExportacionesTests(ApiFixture fixture)
         Assert.InRange(quieto.Items[1].DiasSinVender!.Value, 99, 101);
         Assert.Equal((2, 6m, 18_000m), (quieto.Productos, quieto.Unidades, quieto.ValorInmovilizado!.Value));
         Assert.DoesNotContain(quieto.Items, i => i.ProductoId == agotado.Id || i.ProductoId == reciente.Id);
+        // Cada página trae los totales de todos; el Excel lleva la lista completa.
+        var segunda = await dueno.GetFromJsonAsync<InventarioQuietoPruebaDto>("/api/v1/inventario/sin-movimiento?dias=90&tamano=1&pagina=2", Ct);
+        Assert.Equal(viejo.Id, Assert.Single(segunda!.Items).ProductoId);
+        Assert.Equal((2, 6m, 18_000m), (segunda.Productos, segunda.Unidades, segunda.ValorInmovilizado!.Value));
         var largo = await dueno.GetFromJsonAsync<InventarioQuietoPruebaDto>("/api/v1/inventario/sin-movimiento?dias=120", Ct);
         Assert.Equal([nunca.Id], largo!.Items.Select(i => i.ProductoId));
 
         using (var libro = await ExcelAsync(dueno, "/api/v1/inventario/sin-movimiento/excel", "inventario-quieto-"))
+        {
             Assert.Equal("Nunca", libro.Worksheet(1).Cell(2, 7).GetString());
+            Assert.Equal(("Q-3", "Q-2"), (libro.Worksheet(1).Cell(2, 1).GetString(), libro.Worksheet(1).Cell(3, 1).GetString()));
+        }
         Assert.Equal(HttpStatusCode.Forbidden, (await vendedor.GetAsync("/api/v1/inventario/sin-movimiento", Ct)).StatusCode);
     }
 

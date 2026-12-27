@@ -1,22 +1,23 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { api, mensajeError } from '../../core/api';
 import { consulta } from '../../core/consulta';
-import { AgendaCobro } from '../../core/modelos';
+import { AgendaCobro, Pagina } from '../../core/modelos';
 import { CANALES_GESTION, RESULTADOS_GESTION, texto } from '../../core/textos';
 
 /** RF-CAR-10: a quién cobrar hoy: promesas de pago para hoy y créditos con cuotas vencidas. */
 @Component({
   selector: 'app-agenda',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CurrencyPipe, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [RouterLink, CurrencyPipe, DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatPaginatorModule, MatProgressBarModule, MatTooltipModule],
   template: `
     <div class="encabezado">
       <a mat-icon-button routerLink="/cartera" aria-label="Volver a la cartera"><mat-icon>arrow_back</mat-icon></a>
@@ -25,7 +26,7 @@ import { CANALES_GESTION, RESULTADOS_GESTION, texto } from '../../core/textos';
     @if (agenda.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
     @if (agenda.error()) { <p class="negativo">{{ error(agenda.error()) }}</p> }
 
-    @for (a of agenda.value() ?? []; track a.creditoId) {
+    @for (a of agenda.value()?.items ?? []; track a.creditoId) {
       <mat-card appearance="outlined" class="tarjeta">
         <mat-card-content>
           <div class="fila">
@@ -57,7 +58,10 @@ import { CANALES_GESTION, RESULTADOS_GESTION, texto } from '../../core/textos';
         </mat-card-content>
       </mat-card>
     } @empty {
-      @if (!agenda.isLoading()) { <p class="vacio">No hay cobros pendientes para hoy.</p> }
+      @if (!agenda.isLoading() && !agenda.error()) { <p class="vacio">No hay cobros pendientes para hoy.</p> }
+    }
+    @if ((agenda.value()?.total ?? 0) > tamano) {
+      <mat-paginator [length]="agenda.value()?.total ?? 0" [pageIndex]="pagina()" [pageSize]="tamano" [hidePageSize]="true" (page)="pagina.set($event.pageIndex)" />
     }
   `,
   styles: `
@@ -80,8 +84,15 @@ export class Agenda {
   protected readonly canal = (v: string | null) => texto(CANALES_GESTION, v);
   protected readonly resultado = (v: string | null) => texto(RESULTADOS_GESTION, v);
 
+  protected readonly tamano = 20;
+  protected readonly pagina = signal(0);
+
   protected readonly agenda = consulta({
-    stream: () => this.http.get<AgendaCobro[]>(api('/api/v1/cartera/agenda')),
+    params: () => this.pagina(),
+    stream: ({ params }) =>
+      this.http.get<Pagina<AgendaCobro>>(api('/api/v1/cartera/agenda'), {
+        params: new HttpParams().set('pagina', params + 1).set('tamano', this.tamano),
+      }),
   });
 
   protected whatsapp(numero: string): string {

@@ -590,6 +590,7 @@ export interface Conteo {
   lineas: ConteoLinea[];
 }
 
+/** Los totales son de todos los productos quietos; `items` trae solo la página pedida. */
 export interface InventarioQuieto {
   dias: number;
   productos: number;

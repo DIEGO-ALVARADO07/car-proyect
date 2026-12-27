@@ -102,10 +102,10 @@ internal static class CarteraEndpoints
             .RequirePermiso(Permisos.CarteraCondonar)
             .WithSummary("Condona un recargo no pagado, con motivo; baja de la cuota y del saldo; responde el crédito actualizado (RF-CAR-26)");
 
-        cartera.MapGet("/agenda", async (Guid? responsableId, AgendaCobroHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(responsableId, ct)))
+        cartera.MapGet("/agenda", async (Guid? responsableId, int? pagina, int? tamano, AgendaCobroHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(responsableId, pagina, tamano, ct)))
             .RequirePermiso(Permisos.CarteraVer)
-            .WithSummary("Agenda de cobro de hoy: promesas de pago para hoy y créditos con cuotas vencidas, con contacto y última gestión (RF-CAR-10)");
+            .WithSummary("Agenda de cobro de hoy, por páginas: promesas de pago para hoy y créditos con cuotas vencidas, con contacto y última gestión (RF-CAR-10)");
 
         cartera.MapGet("/abonos/{id:guid}/comprobante", async (Guid id, ComprobanteAbonoHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))

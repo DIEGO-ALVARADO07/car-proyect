@@ -677,7 +677,7 @@ GET {{Api}}/api/v1/inventario/valorizado/excel
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Agenda de cobro de hoy
-GET {{Api}}/api/v1/cartera/agenda
+GET {{Api}}/api/v1/cartera/agenda?pagina=1&tamano=20
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
 ### Comprobante de un abono (reemplace el id)
@@ -692,5 +692,5 @@ Content-Type: application/json
 { "nombre": "Estante 1", "alcance": "ubicacion", "ubicacion": "Estante 1", "asignadoA": "00000000-0000-0000-0000-000000000000" }
 
 ### Inventario quieto: productos con stock sin ventas en 90 días
-GET {{Api}}/api/v1/inventario/sin-movimiento?dias=90
+GET {{Api}}/api/v1/inventario/sin-movimiento?dias=90&pagina=1&tamano=50
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

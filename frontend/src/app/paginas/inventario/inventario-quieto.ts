@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { api, mensajeError } from '../../core/api';
@@ -17,14 +18,14 @@ import { InventarioQuieto } from '../../core/modelos';
 @Component({
   selector: 'app-inventario-quieto',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressBarModule],
+  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatPaginatorModule, MatProgressBarModule],
   template: `
     <div class="encabezado">
       <h1 class="titulo-pagina">Inventario quieto</h1>
       <button mat-stroked-button (click)="excel()"><mat-icon>download</mat-icon> Excel</button>
     </div>
     <p>Productos con stock que no se han vendido en los últimos:</p>
-    <mat-button-toggle-group [value]="dias()" (change)="dias.set($event.value)" aria-label="Días sin vender" class="dias">
+    <mat-button-toggle-group [value]="dias()" (change)="elegirDias($event.value)" aria-label="Días sin vender" class="dias">
       @for (d of opciones; track d) { <mat-button-toggle [value]="d">{{ d }} días</mat-button-toggle> }
     </mat-button-toggle-group>
     @if (reporte.isLoading()) { <mat-progress-bar mode="indeterminate" /> }
@@ -32,7 +33,7 @@ import { InventarioQuieto } from '../../core/modelos';
 
     @if (reporte.value(); as r) {
       <div class="tarjetas">
-        <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Productos</div><div class="valor">{{ r.productos }}</div></mat-card-content></mat-card>
+        <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Productos</div><div class="valor">{{ r.productos | number }}</div></mat-card-content></mat-card>
         <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Unidades</div><div class="valor">{{ r.unidades | number: '1.0-2' }}</div></mat-card-content></mat-card>
         @if (r.valorInmovilizado !== null) {
           <mat-card appearance="outlined"><mat-card-content><div class="etiqueta">Plata quieta (al costo)</div><div class="valor">{{ r.valorInmovilizado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div></mat-card-content></mat-card>
@@ -57,6 +58,9 @@ import { InventarioQuieto } from '../../core/modelos';
           </tbody>
         </table>
       </div>
+      @if (r.productos > tamano) {
+        <mat-paginator [length]="r.productos" [pageIndex]="pagina()" [pageSize]="tamano" [hidePageSize]="true" (page)="pagina.set($event.pageIndex)" />
+      }
     }
   `,
   styles: `
@@ -74,11 +78,21 @@ export class PantallaInventarioQuieto {
   protected readonly error = mensajeError;
   protected readonly opciones = [30, 60, 90, 180, 365];
   protected readonly dias = signal(90);
+  protected readonly tamano = 50;
+  protected readonly pagina = signal(0);
 
   protected readonly reporte = consulta({
-    params: () => this.dias(),
-    stream: ({ params }) => this.http.get<InventarioQuieto>(api('/api/v1/inventario/sin-movimiento'), { params: new HttpParams().set('dias', params) }),
+    params: () => ({ dias: this.dias(), pagina: this.pagina() }),
+    stream: ({ params }) =>
+      this.http.get<InventarioQuieto>(api('/api/v1/inventario/sin-movimiento'), {
+        params: new HttpParams().set('dias', params.dias).set('pagina', params.pagina + 1).set('tamano', this.tamano),
+      }),
   });
+
+  protected elegirDias(dias: number): void {
+    this.dias.set(dias);
+    this.pagina.set(0);
+  }
 
   protected async excel(): Promise<void> {
     try {

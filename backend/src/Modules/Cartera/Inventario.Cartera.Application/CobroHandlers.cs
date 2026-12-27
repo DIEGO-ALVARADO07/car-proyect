@@ -92,31 +92,43 @@ public sealed class CondonarCargoHandler(
 /// <summary>
 /// RF-CAR-10: agenda de cobro del día: créditos con promesa de pago para hoy y créditos con cuotas
 /// vencidas, con el contacto del cliente y la última gestión. Primero las promesas; luego, más mora primero.
+/// La base filtra y ordena; los datos de cada crédito solo se traen para los de la página.
 /// </summary>
 public sealed class AgendaCobroHandler(ICarteraDbContext db, ITenantContext tenant, TimeProvider clock)
 {
-    public async Task<Result<List<AgendaCobroDto>>> HandleAsync(Guid? responsableId, CancellationToken ct)
+    public async Task<Result<Pagina<AgendaCobroDto>>> HandleAsync(Guid? responsableId, int? pagina, int? tamano, CancellationToken ct)
     {
-        if (tenant.TenantId is null) return Result.Failure<List<AgendaCobroDto>>(CarteraErrores.SinEmpresa);
+        if (tenant.TenantId is null) return Result.Failure<Pagina<AgendaCobroDto>>(CarteraErrores.SinEmpresa);
+        var (numero, porPagina) = Paginacion.Normalizar(pagina, tamano);
         var hoy = await ContextoCartera.HoyAsync(db, tenant, clock, ct);
 
-        var promesas = await db.Gestiones.AsNoTracking()
-            .Where(g => g.Resultado == ResultadoGestion.PromesaPago && g.FechaPromesaPago == hoy)
+        var promesasDeHoy = db.Gestiones.AsNoTracking()
+            .Where(g => g.Resultado == ResultadoGestion.PromesaPago && g.FechaPromesaPago == hoy);
+        var porCobrar = db.Creditos.AsNoTracking()
+            .Where(c => c.Estado == EstadoCredito.AlDia && (responsableId == null || c.ResponsableId == responsableId))
+            .Select(c => new
+            {
+                c.Id,
+                Promesa = promesasDeHoy.Any(g => g.CreditoId == c.Id),
+                VencidaDesde = c.Cuotas.Where(q => q.Estado != EstadoCuota.Pagada && q.FechaVencimiento < hoy).Min(q => (DateOnly?)q.FechaVencimiento),
+                Cliente = db.Clientes.Where(k => k.Id == c.ClienteId).Select(k => k.Nombre).FirstOrDefault(),
+            })
+            .Where(c => c.Promesa || c.VencidaDesde != null);
+
+        var total = await porCobrar.CountAsync(ct);
+        var creditoIds = await porCobrar
+            .OrderByDescending(c => c.Promesa).ThenBy(c => c.VencidaDesde == null).ThenBy(c => c.VencidaDesde).ThenBy(c => c.Cliente).ThenBy(c => c.Id)
+            .Skip((numero - 1) * porPagina).Take(porPagina)
+            .Select(c => c.Id).ToListAsync(ct);
+        if (creditoIds.Count == 0) return Result.Success(new Pagina<AgendaCobroDto>([], numero, porPagina, total));
+
+        var creditos = await db.Creditos.AsNoTracking().Include(c => c.Cuotas).Where(c => creditoIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var promesas = await promesasDeHoy.Where(g => creditoIds.Contains(g.CreditoId))
             .GroupBy(g => g.CreditoId).Select(g => new { CreditoId = g.Key, Valor = g.Sum(x => x.ValorPromesa ?? 0) })
             .ToDictionaryAsync(g => g.CreditoId, g => g.Valor, ct);
-        var ids = promesas.Keys.ToList();
-
-        var creditos = await db.Creditos.AsNoTracking().Include(c => c.Cuotas)
-            .Where(c => c.Estado == EstadoCredito.AlDia
-                && (ids.Contains(c.Id) || c.Cuotas.Any(q => q.Estado != EstadoCuota.Pagada && q.FechaVencimiento < hoy))
-                && (responsableId == null || c.ResponsableId == responsableId))
-            .ToListAsync(ct);
-        if (creditos.Count == 0) return Result.Success(new List<AgendaCobroDto>());
-
-        var creditoIds = creditos.Select(c => c.Id).ToList();
-        var clienteIds = creditos.Select(c => c.ClienteId).Distinct().ToList();
-        var responsables = creditos.Select(c => c.ResponsableId).Distinct().ToList();
-        var ventaIds = creditos.Select(c => c.VentaId).ToList();
+        var clienteIds = creditos.Values.Select(c => c.ClienteId).Distinct().ToList();
+        var responsables = creditos.Values.Select(c => c.ResponsableId).Distinct().ToList();
+        var ventaIds = creditos.Values.Select(c => c.VentaId).ToList();
         var clientes = await db.Clientes.Where(c => clienteIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var usuarios = await db.Usuarios.Where(u => responsables.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
         var ventas = await db.Ventas.Where(v => ventaIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Numero, ct);
@@ -124,8 +136,9 @@ public sealed class AgendaCobroHandler(ICarteraDbContext db, ITenantContext tena
             .GroupBy(g => g.CreditoId).Select(g => g.OrderByDescending(x => x.Fecha).First())
             .ToDictionaryAsync(g => g.CreditoId, ct);
 
-        var agenda = creditos.Select(c =>
+        var agenda = creditoIds.Where(creditos.ContainsKey).Select(id =>
         {
+            var c = creditos[id];
             var vencidas = c.Cuotas.Where(q => q.EstaVencidaEn(hoy)).ToList();
             var cliente = clientes.GetValueOrDefault(c.ClienteId);
             var ultima = ultimas.GetValueOrDefault(c.Id);
@@ -137,7 +150,7 @@ public sealed class AgendaCobroHandler(ICarteraDbContext db, ITenantContext tena
                 vencidas.Count == 0 ? 0 : hoy.DayNumber - vencidas.Min(q => q.FechaVencimiento).DayNumber,
                 vencidas.Sum(q => q.Pendiente), promesa, c.Saldo, ultima?.Fecha, ultima?.Canal, ultima?.Resultado);
         });
-        return Result.Success(agenda.OrderBy(a => a.Motivo).ThenByDescending(a => a.DiasMora).ThenBy(a => a.ClienteNombre).ToList());
+        return Result.Success(new Pagina<AgendaCobroDto>(agenda.ToList(), numero, porPagina, total));
     }
 }
 

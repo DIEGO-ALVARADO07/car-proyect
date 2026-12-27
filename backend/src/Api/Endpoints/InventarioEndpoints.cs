@@ -66,12 +66,12 @@ internal static class InventarioEndpoints
             .RequirePermiso(Permisos.InventarioAjustar)
             .WithSummary("Ajuste manual con motivo: cantidad contada o diferencia (no deja stock negativo)");
 
-        app.MapGet("/api/v1/inventario/sin-movimiento", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
+        app.MapGet("/api/v1/inventario/sin-movimiento", async (int? dias, Guid? sucursalId, int? pagina, int? tamano, ClaimsPrincipal user,
                 ProductosSinMovimientoHandler handler, CancellationToken ct) =>
-                Responder(await handler.HandleAsync(dias, sucursalId, user.VerCostos(), ct)))
+                Responder(await handler.HandleAsync(new SinMovimientoQuery(dias, sucursalId, pagina, tamano, user.VerCostos()), ct)))
             .WithTags("Inventario")
             .RequirePermiso(Permisos.ReportesVer)
-            .WithSummary("Productos con stock sin ventas en los últimos N días (90 por defecto) o nunca; valor inmovilizado con permiso de costos (RF-REP-02)");
+            .WithSummary("Productos con stock sin ventas en los últimos N días (90 por defecto) o nunca; por páginas, con los totales de todos; valor inmovilizado con permiso de costos (RF-REP-02)");
 
         app.MapGet("/api/v1/inventario/sin-movimiento/excel", async (int? dias, Guid? sucursalId, ClaimsPrincipal user,
                 ExportarSinMovimientoHandler handler, TimeProvider clock, CancellationToken ct) =>

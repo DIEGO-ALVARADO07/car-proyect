@@ -74,8 +74,18 @@ public sealed class CobroTests(ApiFixture fixture)
         var alDia = await CreditoAsync(dueno, "AG-3", 40_000m, "3005553333");
 
         // RF-CAR-10: primero la promesa de hoy, luego la mora; el crédito al día no aparece.
-        var agenda = (await dueno.GetFromJsonAsync<List<AgendaPruebaDto>>("/api/v1/cartera/agenda", Ct))!;
-        Assert.Equal([conPromesa, vencido], agenda.Select(a => a.CreditoId));
+        // El que más mora tiene va antes, y cada página trae el total de todos.
+        var masVencido = await CreditoAsync(dueno, "AG-4", 90_000m, "3005554444");
+        await FijarVencimientosAsync(masVencido, HoyBogota.AddDays(-20));
+        var pagina = (await dueno.GetFromJsonAsync<PaginaDto<AgendaPruebaDto>>("/api/v1/cartera/agenda", Ct))!;
+        Assert.Equal([conPromesa, masVencido, vencido], pagina.Items.Select(a => a.CreditoId));
+        Assert.Equal(3, pagina.Total);
+        var segunda = (await dueno.GetFromJsonAsync<PaginaDto<AgendaPruebaDto>>("/api/v1/cartera/agenda?tamano=2&pagina=2", Ct))!;
+        Assert.Equal((3, vencido), (segunda.Total, Assert.Single(segunda.Items).CreditoId));
+        var fuera = (await dueno.GetFromJsonAsync<PaginaDto<AgendaPruebaDto>>("/api/v1/cartera/agenda?tamano=2&pagina=9", Ct))!;
+        Assert.Equal((3, 0), (fuera.Total, fuera.Items.Count));
+
+        var agenda = pagina.Items.Where(a => a.CreditoId != masVencido).ToList();
         Assert.Equal(("promesa_hoy", (decimal?)30_000m, "llamada"), (agenda[0].Motivo, agenda[0].ValorPromesa, agenda[0].UltimaGestionCanal));
         Assert.Equal(("cuota_vencida", 10, 40_000m), (agenda[1].Motivo, agenda[1].DiasMora, agenda[1].ValorVencido));
         Assert.DoesNotContain(agenda, a => a.CreditoId == alDia);
