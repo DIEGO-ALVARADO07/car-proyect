@@ -65,6 +65,7 @@ flowchart LR
     subgraph m6["Clientes y ventas"]
         direction TB
         clientes["clientes"]
+        autorizaciones_cliente["autorizaciones_cliente"]
         ventas["ventas"]
         venta_detalles["venta_detalles"]
         venta_pagos["venta_pagos"]
@@ -149,6 +150,7 @@ flowchart LR
     sesiones_caja --> movimientos_caja
     usuarios --> clientes
     clientes --> ventas
+    clientes --> autorizaciones_cliente
     usuarios --> ventas
     sesiones_caja --> ventas
     ventas --> venta_detalles

@@ -171,7 +171,8 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/ventas/{id}/anular` | Permiso `ventas.anular` | Anula con motivo: devuelve el stock y registra la salida del dinero; el número se conserva |
 | `POST /api/v1/ventas/{id}/devoluciones` · `GET` | `ventas.anular` · `ventas.registrar` | Devolución parcial o total, con o sin reingreso al stock; en contado reembolsa por la caja, a crédito baja el saldo |
 | `PUT /api/v1/ventas/{id}/facturacion` | Permiso `ventas.facturacion` | N.º de la factura emitida a mano; la venta queda facturada |
-| `GET /api/v1/clientes?q=` · `GET` · `POST` · `PUT /api/v1/clientes[/{id}]` | Permiso `ventas.registrar` | Buscar, ver, crear o editar clientes (documento único; autorización de datos, Ley 1581) |
+| `GET /api/v1/clientes?q=` · `GET` · `POST` · `PUT /api/v1/clientes[/{id}]` | Permiso `ventas.registrar` | Buscar, ver, crear o editar clientes (documento único; autorización de datos, Ley 1581, y canales de cobro, Ley 2300) |
+| `GET /api/v1/clientes/{id}/autorizaciones` · `GET /api/v1/clientes/texto-autorizacion` | Permiso `ventas.registrar` | Historial de autorizaciones del cliente y texto que se le muestra antes de guardar sus datos |
 | `PUT /api/v1/clientes/{id}/credito` | Permiso `cartera.gestionar` | Cupo de crédito (0 = sin tope); habilitar o deshabilitar el crédito exige `cartera.aprobar` |
 | `GET /api/v1/solicitudes-credito?estado=&clienteId=` · `GET /{id}` | Permiso `ventas.registrar` | Solicitudes del primer crédito; el vendedor ve las suyas, `cartera.aprobar` (Dueño) ve todas |
 | `POST /api/v1/solicitudes-credito/{id}/aprobar` · `/rechazar` | Permiso `cartera.aprobar` | Aprobar registra la venta a crédito y habilita al cliente; rechazar exige motivo |

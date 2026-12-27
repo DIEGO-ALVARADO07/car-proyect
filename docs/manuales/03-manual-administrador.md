@@ -179,12 +179,13 @@ Si se activan en la política de crédito, el sistema le escribe por WhatsApp al
 
 - Los mensajes son **informativos**: negocio, valor y fecha de la cuota y saldo; nunca links de pago. Terminan con "Responde BAJA si no quieres recibir más recordatorios".
 - Solo salen de **lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m.**, nunca domingos ni festivos.
-- En mora sale como máximo **uno cada 7 días**, y no sale si ya hubo un contacto por WhatsApp en la semana.
+- En mora sale como máximo **uno cada 7 días**, y no sale si ya hubo un contacto en la semana por cualquier canal.
+- A una persona le llega máximo **un mensaje al día**, aunque tenga varios créditos, y ninguno si esa semana ya la contactaron por llamada o correo. El aviso de antes del vencimiento o del día que no pudo salir queda omitido.
 - Si el cliente responde NO o BAJA, se le quita la autorización de WhatsApp.
 - Cada recordatorio enviado queda como **gestión de cobro automática** en el crédito. El que no sale queda omitido con su motivo; se ven en el detalle del crédito.
 - Cuentan para el tope de WhatsApp del plan.
 
-Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) si es fuera del horario legal, si ya hubo un contacto por el mismo canal en la semana o si el cliente no autorizó WhatsApp.
+Al registrar una gestión de cobro a mano, el sistema **advierte** (no bloquea) si es fuera del horario legal, si ya se contactó al cliente ese día o esa semana (por cualquier canal y cualquiera de sus créditos) o si no autorizó ese canal: WhatsApp, llamada o correo.
 
 ### 3.6 Bitácora de auditoría
 

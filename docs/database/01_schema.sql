@@ -631,6 +631,8 @@ CREATE TABLE clientes (
     credito_habilitado_en   timestamptz,
     autoriza_datos          boolean         NOT NULL DEFAULT false,
     autoriza_whatsapp       boolean         NOT NULL DEFAULT false,
+    autoriza_llamada        boolean         NOT NULL DEFAULT false,
+    autoriza_email          boolean         NOT NULL DEFAULT false,
     fecha_autorizacion      timestamptz,
     notas                   varchar(500),
     creado_en               timestamptz     NOT NULL DEFAULT now(),
@@ -642,7 +644,29 @@ COMMENT ON TABLE clientes IS 'Registro del comprador para crédito, garantía y 
 COMMENT ON COLUMN clientes.credito_habilitado IS 'true cuando el Dueño aprobó su primer crédito; los siguientes créditos no requieren aprobación.';
 COMMENT ON COLUMN clientes.autoriza_datos IS 'Autorización de tratamiento de datos (Ley 1581 de 2012).';
 COMMENT ON COLUMN clientes.autoriza_whatsapp IS 'Canal autorizado para gestiones de cobro (Ley 2300 de 2023).';
+COMMENT ON COLUMN clientes.autoriza_llamada IS 'Canal autorizado para gestiones de cobro (Ley 2300 de 2023).';
+COMMENT ON COLUMN clientes.autoriza_email IS 'Canal autorizado para gestiones de cobro (Ley 2300 de 2023).';
 COMMENT ON COLUMN clientes.numero_documento IS 'Sin puntos ni espacios y en mayúsculas: 1.234.567 = 1234567.';
+
+CREATE TABLE autorizaciones_cliente (
+    id                      uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    cliente_id              uuid            NOT NULL REFERENCES clientes(id),
+    fecha                   timestamptz     NOT NULL,
+    origen                  varchar(10)     NOT NULL CHECK (origen IN ('ficha','venta','whatsapp','anterior')),
+    usuario_id              uuid            REFERENCES usuarios(id),
+    datos                   boolean         NOT NULL,
+    whatsapp                varchar(20),
+    llamada                 varchar(20),
+    correo                  varchar(150),
+    texto                   varchar(600)    NOT NULL
+);
+CREATE INDEX ix_autorizaciones_cliente_cliente_id_fecha ON autorizaciones_cliente (cliente_id, fecha);
+CREATE INDEX ix_autorizaciones_cliente_usuario_id ON autorizaciones_cliente (usuario_id);
+COMMENT ON TABLE autorizaciones_cliente IS 'Prueba de cada autorización del cliente, cambio de canal o retiro (Ley 1581, art. 17 b). Solo inserción.';
+COMMENT ON COLUMN autorizaciones_cliente.usuario_id IS 'Quién la registró; null si respondió el cliente por WhatsApp o es anterior al historial.';
+COMMENT ON COLUMN autorizaciones_cliente.whatsapp IS 'Número autorizado para el cobro; null = canal no autorizado (igual en llamada y correo).';
+COMMENT ON COLUMN autorizaciones_cliente.texto IS 'Texto que se le mostró al cliente, o por qué cambió.';
 
 CREATE TABLE ventas (
     id                      uuid            PRIMARY KEY,

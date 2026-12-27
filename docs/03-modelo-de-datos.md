@@ -116,7 +116,8 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 
 | Tabla | Propósito |
 |---|---|
-| `clientes` | **Registro, no usuario** (no inicia sesión). Autorización de datos (Ley 1581), canal autorizado de cobro (Ley 2300), cupo y `credito_habilitado` (quién y cuándo lo aprobó). |
+| `clientes` | **Registro, no usuario** (no inicia sesión). Autorización de datos (Ley 1581), canales autorizados de cobro: WhatsApp, llamada y correo (Ley 2300), cupo y `credito_habilitado` (quién y cuándo lo aprobó). |
+| `autorizaciones_cliente` | La **prueba** de cada autorización, cambio de canal o retiro: fecha, quién la registró, el texto mostrado y el número o correo autorizado. Solo inserción. |
 | `ventas` | `tipo` contado/crédito, número consecutivo por sucursal, `costo_total` congelado, `requiere_factura_electronica` (≥ 5 UVT), `estado_facturacion` y `numero_factura_externa`. `CHECK`: crédito exige cliente; total = subtotal − descuentos. |
 | `venta_detalles` | Copia de referencia, descripción, precio y costo del momento. |
 | `venta_pagos` | Métodos de pago de la venta (puede ser mixto). |

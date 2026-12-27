@@ -16,10 +16,25 @@ erDiagram
         timestamptz credito_habilitado_en
         boolean autoriza_datos
         boolean autoriza_whatsapp
+        boolean autoriza_llamada
+        boolean autoriza_email
         timestamptz fecha_autorizacion
         varchar notas
         timestamptz creado_en
         timestamptz actualizado_en
+    }
+    autorizaciones_cliente {
+        uuid id PK
+        uuid tenant_id FK
+        uuid cliente_id FK
+        timestamptz fecha
+        varchar origen
+        uuid usuario_id FK
+        boolean datos
+        varchar whatsapp
+        varchar llamada
+        varchar correo
+        varchar texto
     }
     ventas {
         uuid id PK
@@ -106,6 +121,8 @@ erDiagram
         uuid id PK
     }
     usuarios |o--o{ clientes : "credito_habilitado_por"
+    clientes ||--o{ autorizaciones_cliente : "cliente_id"
+    usuarios |o--o{ autorizaciones_cliente : "usuario_id"
     sucursales ||--o{ ventas : "sucursal_id"
     clientes |o--o{ ventas : "cliente_id"
     usuarios ||--o{ ventas : "vendedor_id"
