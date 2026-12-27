@@ -182,7 +182,12 @@ En el menú, **Inventario → Importar Excel**.
 5. **Confirmar e importar**. Las filas se guardan en segundo plano y la pantalla muestra cuántas van; **puede salir o cerrar la aplicación**, que la importación sigue sola (20.000 filas tardan varios minutos). Para ver cómo va, vuelva a **Importar Excel**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial. **Descartar** no guarda nada.
 6. Al terminar se ven los productos creados y actualizados, el **Reporte de filas con problemas** (Excel) y el botón **Completar los pendientes**.
 
-**Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con lo que le falta a cada uno y el resumen arriba. Se marcan uno o varios y lo que se llene (categoría, marca, proveedor, precio, costo; el nombre, solo con uno marcado) se aplica a todos; los que quedan completos pasan solos a activos (`PATCH /api/v1/productos/lote`).
+**Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con el resumen arriba y, en rojo, lo que le falta a cada uno. Se completan de dos formas (`PATCH /api/v1/productos/lote`):
+
+- **Uno por uno, en la tabla:** se pulsa el producto y se escriben ahí mismo el nombre, la categoría, el proveedor, el precio y el costo. **Enter** guarda y abre el siguiente, **Esc** descarta, y al pulsar otro producto se guarda el anterior.
+- **Varios a la vez, con el formulario de arriba:** se marcan los productos, y lo que se llene se aplica a todos los marcados.
+
+Los que quedan completos salen de la lista y ya se pueden vender. Si otra persona cambió el producto mientras tanto, no se guarda encima: aparece un aviso con lo que cambió.
 
 ### Conteo físico
 

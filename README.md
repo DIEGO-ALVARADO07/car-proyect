@@ -143,7 +143,7 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/importaciones/{id}/revalidar` · `/confirmar` · `/cancelar` | Permiso `inventario.importar` | Revalidar (tras crear proveedores), guardar o descartar. Confirmar responde de inmediato (202) y las filas se guardan **en segundo plano** (productos + carga inicial en el kardex); el avance está en `filasProcesadas` de `GET /importaciones/{id}` |
 | `GET /api/v1/importaciones/{id}/reporte` | Permiso `inventario.importar` | Excel con las filas con problemas y el motivo |
 | `GET /api/v1/productos/pendientes/resumen` | Permiso `productos.ver` | Contador de productos pendientes y qué les falta |
-| `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo |
+| `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo. Con un solo producto acepta `version`: si cambió, responde 409 y no guarda |
 | `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
 | `GET /api/v1/productos/{id}/proveedores/sugeridos` | Permiso `productos.gestionar` | Proveedores que manejan la marca del producto y aún no lo surten |
 | `PUT /api/v1/proveedores/{id}/marcas` | Permiso `proveedores.gestionar` | Marcas que maneja el proveedor (reemplaza la lista) |
