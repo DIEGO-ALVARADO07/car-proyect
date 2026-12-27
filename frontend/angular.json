@@ -30,6 +30,7 @@
               }
             ],
             "styles": [
+              "src/fuentes.scss",
               "src/styles.scss"
             ]
           },
@@ -54,7 +55,7 @@
                   "minify": true,
                   "inlineCritical": false
                 },
-                "fonts": true
+                "fonts": false
               },
               "fileReplacements": [
                 {
