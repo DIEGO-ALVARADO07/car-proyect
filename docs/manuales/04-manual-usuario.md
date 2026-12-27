@@ -125,6 +125,8 @@ Cuando el cliente devuelve una parte o todo: en el detalle de la venta, **Devolu
 
 ### Factura manual (Dueño)
 
+En el detalle de la venta, **Copiar** deja en el portapapeles el cliente, los productos, los totales y los pagos, listos para pegar en Excel o en el programa de facturación. **PDF** descarga el mismo detalle (`GET /api/v1/ventas/{id}/pdf`), sin costos, para enviarlo o guardarlo. No es una factura electrónica ni la reemplaza.
+
 Mientras no haya facturación electrónica integrada, la factura se emite por fuera y aquí se registra su número: en el detalle de la venta, **Registrar factura** (`PUT /api/v1/ventas/{id}/facturacion`). En **Ventas**, el filtro **Factura → Por facturar** muestra las que faltan.
 
 ---

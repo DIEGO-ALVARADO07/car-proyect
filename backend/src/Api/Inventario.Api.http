@@ -302,6 +302,10 @@ Content-Type: application/json
 GET {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}
 Authorization: Bearer {{dueno.response.body.$.accessToken}}
 
+### El mismo detalle en PDF (sin costos)
+GET {{Api}}/api/v1/ventas/{{venta.response.body.$.id}}/pdf
+Authorization: Bearer {{dueno.response.body.$.accessToken}}
+
 ### Bandeja "por facturar" (otros filtros: desde, hasta, vendedorId, clienteId, estado, requiereFacturaElectronica, numero)
 GET {{Api}}/api/v1/ventas?facturacion=por_facturar
 Authorization: Bearer {{dueno.response.body.$.accessToken}}

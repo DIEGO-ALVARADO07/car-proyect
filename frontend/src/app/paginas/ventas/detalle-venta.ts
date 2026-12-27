@@ -1,6 +1,7 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CurrencyPipe, DatePipe, DecimalPipe, UpperCasePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
+import { descargar } from '../../core/descargas';
 import { Devolucion, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { FACTURACION, metodoPago } from '../../core/textos';
@@ -35,6 +37,8 @@ import { DatosDevolucion, DatosTexto, DialogoDevolucion, DialogoTexto, Resultado
     @if (venta.value(); as v) {
       <div class="acciones no-imprimir">
         <a mat-flat-button routerLink="/ventas/nueva"><mat-icon>add</mat-icon> Otra venta</a>
+        <button mat-stroked-button (click)="copiar(v)"><mat-icon>content_copy</mat-icon> Copiar</button>
+        <button mat-stroked-button (click)="pdf(v)" [disabled]="descargando()"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
         <button mat-stroked-button (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir</button>
         @if (v.estado === 'registrada' && sesion.tiene('ventas.facturacion') && v.estadoFacturacion === 'por_facturar') {
           <button mat-stroked-button (click)="facturar(v)"><mat-icon>receipt_long</mat-icon> Registrar factura</button>
@@ -100,6 +104,7 @@ import { DatosDevolucion, DatosTexto, DialogoDevolucion, DialogoTexto, Resultado
             </dl>
           </div>
           @if (v.notas) { <p>Notas: {{ v.notas }}</p> }
+          <p class="nota">Este documento no es una factura electrónica ni la reemplaza.</p>
         </mat-card-content>
       </mat-card>
 
@@ -154,6 +159,9 @@ export class DetalleVenta {
   protected readonly facturacion = FACTURACION;
   protected readonly metodo = metodoPago;
   protected readonly error = mensajeError;
+  protected readonly descargando = signal(false);
+  private readonly portapapeles = inject(Clipboard);
+  private readonly idioma = inject(LOCALE_ID);
 
   protected readonly venta = consulta({
     params: () => this.id(),
@@ -172,6 +180,40 @@ export class DetalleVenta {
 
   protected imprimir(): void {
     window.print();
+  }
+
+  protected async pdf(v: Venta): Promise<void> {
+    this.descargando.set(true);
+    try {
+      await descargar(this.http, `/api/v1/ventas/${v.id}/pdf`, undefined, `venta-${v.numero}.pdf`);
+    } catch (e) {
+      this.avisos.error(e);
+    } finally {
+      this.descargando.set(false);
+    }
+  }
+
+  /**
+   * Lo necesario para facturar en otro programa. Los productos van separados por tabulaciones y con los números sin
+   * puntos ni signos: así se pegan en Excel, cada dato en su celda, o se copian uno a uno.
+   */
+  protected copiar(v: Venta): void {
+    const numero = (n: number) => String(n).replace('.', ',');
+    const c = v.cliente;
+    const filas = [
+      `Venta ${v.numero}\t${formatDate(v.fecha, 'dd/MM/yyyy HH:mm', this.idioma)}\t${v.tipo === 'credito' ? 'Crédito' : 'Contado'}`,
+      `Cliente\t${c ? `${c.nombre}\t${c.tipoDocumento.toUpperCase()} ${c.numeroDocumento}${c.telefono ? `\t${c.telefono}` : ''}` : 'Consumidor final'}`,
+      '',
+      ['Referencia', 'Descripción', 'Cantidad', 'Valor unitario', 'Descuento', 'Subtotal'].join('\t'),
+      ...v.lineas.map(l => [l.referencia, l.descripcion, numero(l.cantidad), numero(l.precioUnitario), numero(l.descuento), numero(l.subtotal)].join('\t')),
+      '',
+      `Subtotal\t${numero(v.subtotal)}`,
+      ...(v.descuentoTotal ? [`Descuento\t${numero(v.descuentoTotal)}`] : []),
+      `Total\t${numero(v.total)}`,
+      ...v.pagos.map(p => `${metodoPago(p.metodoPago)}\t${numero(p.valor)}${p.referencia ? `\t${p.referencia}` : ''}`),
+    ];
+    if (this.portapapeles.copy(filas.join('\n'))) this.avisos.ok('Detalle copiado. Ya lo puede pegar en su programa de facturación o en Excel.');
+    else this.avisos.texto('El navegador no permitió copiar. Use el PDF.');
   }
 
   private pedirTexto(datos: DatosTexto): Promise<string | undefined> {

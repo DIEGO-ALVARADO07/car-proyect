@@ -131,6 +131,17 @@ internal static class VentasEndpoints
             .RequirePermiso(Permisos.VentasRegistrar)
             .WithSummary("Detalle de la venta para facturar a mano, con sus devoluciones (RF-VEN-10, 13); el vendedor, solo las suyas");
 
+        ventas.MapGet("/{id:guid}/pdf", async (Guid id, ClaimsPrincipal user, DetalleVentaPdfHandler handler, CancellationToken ct) =>
+            {
+                var resultado = await handler.HandleAsync(id, user.VeLoDeTodos(), ct);
+                return resultado.IsSuccess
+                    ? Results.File(resultado.Value.Contenido, "application/pdf", resultado.Value.Nombre)
+                    : resultado.Error!.ToProblem();
+            })
+            .RequirePermiso(Permisos.VentasRegistrar)
+            .WithSummary("Detalle de la venta en PDF, sin costos; no es una factura electrónica (RF-VEN-10); el vendedor, solo las suyas")
+            .RequireRateLimiting(Limites.Archivos);
+
         ventas.MapPost("/{id:guid}/anular", async (Guid id, AnularRequest r, ClaimsPrincipal user,
                 AnularVentaHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, r.Motivo, user.VerCostos(), ct)))
