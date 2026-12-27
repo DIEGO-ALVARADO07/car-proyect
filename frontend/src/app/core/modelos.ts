@@ -241,11 +241,26 @@ export interface Cliente {
   ciudad: string | null;
   autorizaDatos: boolean;
   autorizaWhatsapp: boolean;
+  autorizaLlamada: boolean;
+  autorizaEmail: boolean;
   fechaAutorizacion: string | null;
   creditoHabilitado: boolean;
   cupoCredito: number;
   notas: string | null;
   creadoEn: string;
+}
+
+/** RNF-LEG-01: una autorización, un cambio de canales o un retiro. Un canal en `null` no está autorizado. */
+export interface AutorizacionCliente {
+  id: string;
+  fecha: string;
+  origen: 'ficha' | 'venta' | 'whatsapp' | 'anterior';
+  usuarioNombre: string | null;
+  datos: boolean;
+  whatsapp: string | null;
+  llamada: string | null;
+  correo: string | null;
+  texto: string;
 }
 
 export type EstadoCredito = 'al_dia' | 'vencido' | 'pagado' | 'anulado' | 'incobrable';
@@ -315,6 +330,8 @@ export interface ClienteCartera {
   telefono: string | null;
   whatsapp: string | null;
   autorizaWhatsapp: boolean;
+  autorizaLlamada: boolean;
+  autorizaEmail: boolean;
   creditoHabilitado: boolean;
   cupoCredito: number;
 }
@@ -396,6 +413,7 @@ export interface AgendaCobro {
   telefono: string | null;
   whatsapp: string | null;
   autorizaWhatsapp: boolean;
+  autorizaLlamada: boolean;
   responsableNombre: string;
   motivo: 'promesa_hoy' | 'cuota_vencida';
   diasMora: number;

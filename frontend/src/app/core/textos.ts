@@ -57,6 +57,12 @@ export const CANALES_GESTION: { valor: string; texto: string }[] = [
   { valor: 'otro', texto: 'Otro' },
 ];
 
+/** RN-11: los canales de cobro que autorizó el cliente (Ley 2300), para leer: "WhatsApp y llamada". */
+export function canalesAutorizados(c: { autorizaWhatsapp: boolean; autorizaLlamada: boolean; autorizaEmail: boolean }): string {
+  const lista = [c.autorizaWhatsapp && 'WhatsApp', c.autorizaLlamada && 'llamada', c.autorizaEmail && 'correo'].filter(v => v !== false);
+  return lista.length ? new Intl.ListFormat('es').format(lista) : 'ninguno';
+}
+
 export const RESULTADOS_GESTION: { valor: string; texto: string }[] = [
   { valor: 'contactado', texto: 'Contactado' },
   { valor: 'no_contesta', texto: 'No contesta' },

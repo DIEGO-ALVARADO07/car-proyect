@@ -43,6 +43,7 @@ import { CANALES_GESTION, RESULTADOS_GESTION, texto } from '../../core/textos';
                   Última gestión: {{ resultado(a.ultimaGestionResultado) }} por {{ canal(a.ultimaGestionCanal) }}, {{ a.ultimaGestionFecha | date: 'medium' }}
                 } @else { Sin gestiones todavía }
                 · {{ a.responsableNombre }}
+                @if (a.telefono && !a.autorizaLlamada) { <br />No autorizó llamadas de cobro }
               </small>
             </div>
             <div class="contacto">

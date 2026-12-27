@@ -21,11 +21,11 @@ import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
 import { fechaIso, hoy, sumarDias } from '../../core/fechas';
 import { textoDe, valoresDe } from '../../core/filtros';
-import { ClienteResumen, MetodoPago, Pagina, PlanCredito, Producto, Venta } from '../../core/modelos';
+import { Cliente, ClienteResumen, MetodoPago, Pagina, PlanCredito, Producto, Venta } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
 import { METODOS_PAGO } from '../../core/textos';
 import { BuscadorProducto } from '../../compartido/buscador-producto';
-import { DialogoCliente } from '../clientes/dialogo-cliente';
+import { DatosCliente, DialogoCliente } from '../clientes/dialogo-cliente';
 
 interface LineaCarrito {
   producto: Producto;
@@ -109,6 +109,7 @@ const COP = 'COP';
               <div class="cliente">
                 <mat-icon>person</mat-icon>
                 <div class="crece"><strong>{{ c.nombre }}</strong><br /><small>{{ c.tipoDocumento | uppercase }} {{ c.numeroDocumento }}</small></div>
+                <button mat-icon-button (click)="editarCliente(c)" matTooltip="Datos y autorizaciones" aria-label="Editar el cliente"><mat-icon>edit</mat-icon></button>
                 <button mat-icon-button (click)="cliente.set(null)" aria-label="Quitar el cliente"><mat-icon>close</mat-icon></button>
               </div>
             } @else {
@@ -414,6 +415,16 @@ export class NuevaVenta {
     if (c) this.cliente.set(c);
   }
 
+  protected async editarCliente(c: ClienteResumen): Promise<void> {
+    try {
+      const completo = await firstValueFrom(this.http.get<Cliente>(api(`/api/v1/clientes/${c.id}`)));
+      const r = await firstValueFrom(this.dialogo.open<DialogoCliente, DatosCliente, Cliente>(DialogoCliente, { data: { cliente: completo } }).afterClosed());
+      if (r) this.cliente.set(r);
+    } catch (e) {
+      this.avisos.error(e);
+    }
+  }
+
   protected agregarPago(): void {
     const metodo = this.pagos().some(p => p.metodoPago === 'transferencia') ? 'nequi' : 'transferencia';
     this.pagos.update(ps => [...ps, { metodoPago: metodo, valor: 0, referencia: '' }]);
@@ -468,6 +479,9 @@ export class NuevaVenta {
     } catch (e) {
       if (codigoError(e) === 'caja.sin_sesion') this.cajaAbierta.set(false);
       this.avisos.error(e);
+      // Le falta la autorización para comprar a crédito: se abre su ficha para pedírsela sin perder la venta.
+      const cliente = this.cliente();
+      if (codigoError(e) === 'credito.sin_autorizacion_datos' && cliente) void this.editarCliente(cliente);
     } finally {
       this.guardando.set(false);
     }

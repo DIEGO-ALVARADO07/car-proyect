@@ -17,7 +17,8 @@ import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
 import { Cliente, FichaCliente } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
-import { ESTADOS_CREDITO } from '../../core/textos';
+import { ESTADOS_CREDITO, canalesAutorizados } from '../../core/textos';
+import { AutorizacionesCliente } from './autorizaciones-cliente';
 import { DatosCliente, DialogoCliente } from './dialogo-cliente';
 
 /** Datos del cliente, su crédito (habilitado y cupo) y, con permiso de cartera, su ficha (RF-CAR-06, 19). */
@@ -51,14 +52,15 @@ import { DatosCliente, DialogoCliente } from './dialogo-cliente';
               <dt>Dirección</dt><dd>{{ c.direccion || '—' }} @if (c.ciudad) { · {{ c.ciudad }} }</dd>
               <dt>Autorizaciones</dt>
               <dd>
-                {{ c.autorizaDatos ? 'Datos: sí' : 'Datos: no' }} · {{ c.autorizaWhatsapp ? 'WhatsApp: sí' : 'WhatsApp: no' }}
-                @if (c.fechaAutorizacion) { <br /><small>desde {{ c.fechaAutorizacion | date: 'mediumDate' }}</small> }
+                Uso de datos: {{ c.autorizaDatos ? 'sí' : 'no' }} @if (c.fechaAutorizacion) { <small>desde {{ c.fechaAutorizacion | date: 'mediumDate' }}</small> }
+                <br />Canales de cobro: {{ canales(c) }}
               </dd>
               @if (c.notas) { <dt>Notas</dt><dd>{{ c.notas }}</dd> }
             </dl>
           </mat-card-content>
           <mat-card-actions>
             <button mat-button (click)="editar(c)"><mat-icon>edit</mat-icon> Editar</button>
+            <button mat-button (click)="verAutorizaciones(c)"><mat-icon>verified_user</mat-icon> Ver autorizaciones</button>
           </mat-card-actions>
         </mat-card>
 
@@ -131,6 +133,7 @@ export class DetalleCliente {
   protected readonly sesion = inject(Sesion);
   protected readonly error = mensajeError;
   protected readonly estados = ESTADOS_CREDITO;
+  protected readonly canales = canalesAutorizados;
   protected readonly guardando = signal(false);
   protected readonly habilitado = new FormControl(false, { nonNullable: true });
   protected readonly cupo = new FormControl(0, { nonNullable: true });
@@ -158,6 +161,10 @@ export class DetalleCliente {
       this.ficha.update(f => ({ ...f, cliente: r }));
       this.avisos.ok('Cliente actualizado.');
     }
+  }
+
+  protected verAutorizaciones(c: Cliente): void {
+    this.dialogo.open(AutorizacionesCliente, { data: { id: c.id, nombre: c.nombre } });
   }
 
   protected async guardarCredito(c: Cliente): Promise<void> {

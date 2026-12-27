@@ -14,7 +14,7 @@ import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
 import { Cargo, ComprobanteAbono, Credito, Gestion } from '../../core/modelos';
 import { Sesion } from '../../core/sesion';
-import { CANALES_GESTION, ESTADOS_CREDITO, ESTADOS_CUOTA, FRECUENCIAS, RESULTADOS_GESTION, metodoPago, texto } from '../../core/textos';
+import { CANALES_GESTION, ESTADOS_CREDITO, ESTADOS_CUOTA, FRECUENCIAS, RESULTADOS_GESTION, canalesAutorizados, metodoPago, texto } from '../../core/textos';
 import { DatosTexto, DialogoTexto } from '../ventas/dialogos-venta';
 import { RecordatoriosCredito } from './recordatorios';
 import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, ResultadoAbono, DatosGestion } from './dialogos';
@@ -37,6 +37,7 @@ import { DatosAbono, DialogoAbono, DialogoComprobante, DialogoGestion, Resultado
         <a [routerLink]="['/clientes', c.cliente.id]">{{ c.cliente.nombre }}</a> · {{ c.cliente.tipoDocumento.toUpperCase() }} {{ c.cliente.numeroDocumento }}
         @if (c.cliente.telefono) { · <a [href]="'tel:' + c.cliente.telefono">{{ c.cliente.telefono }}</a> }
         · venta <a [routerLink]="['/ventas', c.ventaId]">{{ c.ventaNumero }}</a> · responsable {{ c.responsableNombre }}
+        <br />Canales de cobro autorizados: {{ canales(c.cliente) }}
       </p>
 
       <div class="acciones">
@@ -166,6 +167,7 @@ export class DetalleCredito {
   protected readonly estadosCuota = ESTADOS_CUOTA;
   protected readonly frecuencias = FRECUENCIAS;
   protected readonly metodo = metodoPago;
+  protected readonly canales = canalesAutorizados;
   protected readonly canal = (v: string) => texto(CANALES_GESTION, v);
   protected readonly resultado = (v: string) => texto(RESULTADOS_GESTION, v);
 
