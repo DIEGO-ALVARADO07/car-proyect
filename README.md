@@ -134,7 +134,7 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `GET /api/v1/productos/{id}/kardex?sucursalId=&desde=&hasta=&tipo=&pagina=&tamano=` | Permiso `productos.ver` | Movimientos del producto, más reciente primero; costo solo con `productos.ver_costos` |
 | `POST /api/v1/inventario/conteos` · `/{id}/aprobar` · `/reabrir` · `/cancelar` | Permiso `inventario.ajustar` | Conteo físico por sucursal (todo, categoría, ubicación o selección) asignado a un usuario; aprobar lleva cada diferencia (contado − foto) al kardex |
 | `GET /api/v1/inventario/conteos[/{id}]` · `PUT /{id}/cantidades` · `GET` · `POST /{id}/excel` · `POST /{id}/terminar` | Permiso `inventario.contar` | El asignado cuenta a ciegas, en la app o con el Excel, y lo termina |
-| `GET /api/v1/inventario/sin-movimiento?dias=&sucursalId=` · `/excel` | Permiso `reportes.ver` | Inventario quieto: productos con stock sin ventas en N días (90 por defecto) o nunca, con el valor inmovilizado |
+| `GET /api/v1/inventario/sin-movimiento?dias=&sucursalId=&pagina=&tamano=` · `/excel` | Permiso `reportes.ver` | Inventario quieto: productos con stock sin ventas en N días (90 por defecto) o nunca, con el valor inmovilizado. Los totales son de todos; el Excel trae la lista completa |
 | `POST /api/v1/inventario/ajustes` | Permiso `inventario.ajustar` | Ajuste manual con motivo: `cantidadFinal` (lo contado) o `diferencia` (+/−); nunca deja stock negativo |
 | `GET /api/v1/importaciones/plantilla` | Permiso `inventario.importar` | Plantilla .xlsx con las columnas de la industria (hojas Productos, Instrucciones y Ejemplos) |
 | `POST /api/v1/importaciones` (multipart, campo `archivo`) | Permiso `inventario.importar` | Sube el Excel (máx. 10 MB y 20.000 filas; reconoce encabezados propios como Código, Precio o Stock) y deja la **vista previa** sin guardar nada |
@@ -183,7 +183,7 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `POST /api/v1/cartera/creditos/{id}/abonos` | Permiso `cartera.abonar` | Abono (A-000001) a la cuota más antigua; no supera el saldo y entra a la caja abierta |
 | `POST /api/v1/cartera/creditos/{id}/gestiones` | Permiso `cartera.abonar` | Gestión de cobro: canal, resultado y promesa de pago |
 | `POST /api/v1/cartera/creditos/{id}/cargos/{cargoId}/condonar` | Permiso `cartera.condonar` | Condonar, con motivo, un recargo por mora no pagado |
-| `GET /api/v1/cartera/agenda?responsableId=` | Permiso `cartera.ver` | Agenda de cobro de hoy: promesas para hoy y cuotas vencidas, con contacto y última gestión |
+| `GET /api/v1/cartera/agenda?responsableId=&pagina=&tamano=` | Permiso `cartera.ver` | Agenda de cobro de hoy: promesas para hoy y cuotas vencidas, con contacto y última gestión |
 | `GET /api/v1/cartera/abonos/{id}/comprobante` | Permiso `cartera.ver` | Comprobante del abono: texto para copiar o imprimir y enlace para enviarlo por WhatsApp desde el celular |
 | `POST /api/v1/webhooks/twilio/estado` · `/entrante` | Twilio (firma `X-Twilio-Signature`) | Estado de entrega de cada WhatsApp; "NO" o "BAJA" del cliente quita su autorización |
 | `GET /api/v1/compras/faltantes?sucursalId=&proveedorId=&proveedor=&categoriaId=&marcaId=&agrupado=` | Permiso `compras.gestionar` | Productos con stock ≤ mínimo y cantidad sugerida; `proveedor` busca por nombre o alias; `agrupado=true` los agrupa por proveedor |

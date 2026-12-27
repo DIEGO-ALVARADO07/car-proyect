@@ -389,6 +389,8 @@ Restaurar en una base vacía (los roles, incluido `inventario_app`, deben existi
 pg_restore --no-owner --dbname "postgresql://<admin>:<clave>@<servidor>:5432/inventario" inventario-AAAA-MM-DD.dump
 ```
 
+Después de restaurar, ejecutar `ANALYZE;` en la base: sin eso, las consultas grandes van lentas hasta que PostgreSQL lo hace solo.
+
 Probar la restauración en un servidor aparte al menos una vez al mes.
 
 ---

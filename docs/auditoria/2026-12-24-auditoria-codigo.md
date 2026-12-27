@@ -115,12 +115,20 @@ Por la API, 436 búsquedas variadas: mediana de 22 ms, el 95 % en 59 ms o menos 
 
 **Hecho el 2026-12-25:** los registros de paso ya no crecen sin límite (decisión D-40). Una vez al día se borran los avisos y envíos de más de 6 meses, los accesos vencidos hace más de 30 días y la auditoría de más de 5 años. En una prueba con medio millón de registros borró 81.000 en 2 segundos.
 
+**Corregido el 2026-12-27:** inventario quieto y la agenda de cobro cargaban todo de una vez; ahora van por páginas. Medido con 20.000 productos, 300.000 ventas y 3.755 créditos por cobrar:
+
+| Pantalla | Antes | Después |
+|---|---|---|
+| Inventario quieto, 90 días (18.339 productos) | 4.664 KB en 254 ms | 12 KB en 179 ms |
+| Agenda de cobro (3.755 créditos) | 2.026 KB en 181 ms | 11 KB en 137 ms |
+
+Los datos, los totales y el Excel son los mismos que antes.
+
 **Sin hacer**, en orden de importancia:
 
-1. **Tope de filas** en inventario quieto y en la agenda de cobro.
-2. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
-3. El mismo aviso en los demás formularios (clientes, proveedores, órdenes, obligaciones): allí todavía gana el último que guarda.
-4. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
+1. El panel suma en memoria las ventas de los dos periodos que compara. Con muchos datos conviene sumarlas en la base o crear `resumenes_diarios`.
+2. El mismo aviso en los demás formularios (clientes, proveedores, órdenes, obligaciones): allí todavía gana el último que guarda.
+3. Nombres distintos para lo mismo: inactivar, desactivar, suspender.
 
 La lectura de la zona horaria y de la sucursal se repite en varios módulos a propósito: cada módulo no depende de los demás.
 

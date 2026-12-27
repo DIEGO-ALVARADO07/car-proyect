@@ -230,6 +230,11 @@ Después de generarla, revisar el `.cs` y agregar a mano lo que EF no genera: ll
 
 ---
 
+### Listas y consultas con totales
+
+- Toda lista que crece con el negocio va por páginas (`Paginacion.Normalizar`, máximo 100). El orden termina en un dato único, para que ninguna fila se repita ni se pierda entre páginas.
+- **Medir con volumen, y también sin estadísticas** (recién importado o restaurado). Unir en una sola consulta los totales de varias tablas puede pasar de milisegundos a más de 30 segundos cuando PostgreSQL no sabe cuántas filas hay. Es más seguro buscar por índice para cada fila, como en `ProductosSinMovimientoHandler`.
+
 ### Búsqueda rápida de productos
 
 `GET /productos/buscar` usa la tabla `busqueda_productos`: una fila por producto con todo lo que se puede buscar, en mayúsculas, sin tildes y sin palabras repetidas (migración `BusquedaConIndice` del Catálogo).
