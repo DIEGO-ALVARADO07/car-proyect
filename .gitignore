@@ -52,6 +52,8 @@ desktop.ini
 # ---------- Datos locales ----------
 infra/data/
 *.log
+# Excel de clientes para probar la importación: traen datos del negocio y el repositorio es público.
+docs/excels/
 
 # ---------- Configuración local de Claude Code (rutas de este equipo) ----------
 .claude/launch.json
