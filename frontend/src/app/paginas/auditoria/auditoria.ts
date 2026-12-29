@@ -36,7 +36,7 @@ function rutaDe(r: RegistroAuditoria): unknown[] | null {
     case 'ordenes_compra': return ['/compras/ordenes', r.entidadId];
     case 'recepciones': return ['/compras/recepciones', r.entidadId];
     case 'conteos_inventario': return ['/inventario/conteos', r.entidadId];
-    case 'importaciones': return ['/importaciones', r.entidadId];
+    case 'importaciones_inventario': return ['/importaciones', r.entidadId];
     default: return null;
   }
 }
@@ -108,6 +108,7 @@ function texto(valor: unknown): string {
           <mat-option value="crear">Creó</mat-option>
           <mat-option value="modificar">Modificó</mat-option>
           <mat-option value="eliminar">Eliminó</mat-option>
+          <mat-option value="reactivar">Reactivó</mat-option>
         </mat-select>
       </mat-form-field>
     </form>

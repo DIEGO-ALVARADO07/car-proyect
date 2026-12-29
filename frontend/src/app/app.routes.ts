@@ -140,6 +140,12 @@ export const routes: Routes = [
         title: 'Empresas',
       },
       {
+        path: 'admin/excel-eliminados',
+        canActivate: [conSuperAdmin],
+        loadComponent: () => import('./paginas/admin/excel-eliminados').then(m => m.ExcelEliminados),
+        title: 'Excel eliminados',
+      },
+      {
         path: 'admin/datos-legales',
         canActivate: [conSuperAdmin],
         loadComponent: () => import('./paginas/admin/datos-legales').then(m => m.DatosLegales),

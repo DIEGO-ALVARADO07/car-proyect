@@ -32,6 +32,7 @@ export const MENU: OpcionMenu[] = [
   { ruta: '/usuarios', texto: 'Usuarios', icono: 'manage_accounts', permiso: 'usuarios.gestionar', grupo: 'Administración' },
   { ruta: '/auditoria', texto: 'Auditoría', icono: 'history', permiso: 'auditoria.ver', grupo: 'Administración' },
   { ruta: '/admin/empresas', texto: 'Empresas', icono: 'domain', permiso: null, grupo: 'Plataforma', superAdmin: true },
+  { ruta: '/admin/excel-eliminados', texto: 'Excel eliminados', icono: 'restore_from_trash', permiso: null, grupo: 'Plataforma', superAdmin: true },
   { ruta: '/admin/datos-legales', texto: 'Datos legales', icono: 'gavel', permiso: null, grupo: 'Plataforma', superAdmin: true },
   { ruta: '/admin/auditoria', texto: 'Auditoría global', icono: 'manage_search', permiso: null, grupo: 'Plataforma', superAdmin: true },
 ];

@@ -145,6 +145,16 @@ export const ESTADOS_IMPORTACION: Record<string, string> = {
   cancelada: 'Descartada',
 };
 
+/** Por qué un producto se queda al deshacer su importación. */
+export const USOS_PRODUCTO: Record<string, string> = {
+  ventas: 'tiene ventas',
+  solicitudes: 'está en una solicitud de crédito',
+  compras: 'está en una compra',
+  conteos: 'está en un conteo físico',
+  movimientos: 'tiene otros movimientos de inventario',
+  otra_importacion: 'lo cambió otra importación',
+};
+
 export const RESULTADOS_FILA: Record<string, string> = {
   ok: 'Lista',
   pendiente: 'Pendiente',
@@ -192,7 +202,7 @@ const ENTIDADES: Record<string, string> = {
   marcas: 'Marca',
   movimientos_inventario: 'Movimiento de inventario',
   conteos_inventario: 'Conteo físico',
-  importaciones: 'Importación',
+  importaciones_inventario: 'Importación',
   proveedores: 'Proveedor',
   ordenes_compra: 'Orden de compra',
   recepciones: 'Recepción',
@@ -229,6 +239,8 @@ export function accionAuditoria(accion: string): string {
   if (accion === 'crear') return 'Creó';
   if (accion === 'modificar') return 'Modificó';
   if (accion === 'eliminar') return 'Eliminó';
+  if (accion === 'reactivar') return 'Reactivó';
+  if (accion === 'estado_vista_previa') return 'Deshizo'; // solo una importación vuelve a la vista previa
   if (accion.startsWith('estado_')) return `Pasó a ${accion.slice(7).replace(/_/g, ' ')}`;
   return accion.replace(/_/g, ' ');
 }

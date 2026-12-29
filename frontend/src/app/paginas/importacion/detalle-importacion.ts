@@ -15,9 +15,10 @@ import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
-import { AccionDuplicado, FilaImportacion, Importacion, Pagina } from '../../core/modelos';
-import { ESTADOS_IMPORTACION, RESULTADOS_FILA } from '../../core/textos';
+import { AccionDuplicado, FilaImportacion, Importacion, ImportacionDeshecha, Pagina, PlanDeshacer } from '../../core/modelos';
+import { ESTADOS_IMPORTACION, RESULTADOS_FILA, USOS_PRODUCTO } from '../../core/textos';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
+import { eliminarImportacion } from './eliminar';
 
 const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
   { valor: 'omitir', texto: 'No importar' },
@@ -25,7 +26,12 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
   { valor: 'crear_nuevo', texto: 'Crear otro producto' },
 ];
 
-/** RF-IMP-03 a 08: vista previa, qué hacer con las repetidas, confirmar y el reporte de lo que no se pudo. */
+/** "1 producto", "3.831 productos". */
+function productos(n: number): string {
+  return `${n.toLocaleString('es-CO')} ${n === 1 ? 'producto' : 'productos'}`;
+}
+
+/** RF-IMP-03 a 09, 14 y 15: vista previa, qué hacer con las repetidas, confirmar, reporte, deshacer y eliminar. */
 @Component({
   selector: 'app-detalle-importacion',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +43,10 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
     <div class="encabezado">
       <a mat-icon-button routerLink="/importaciones" aria-label="Volver a las importaciones"><mat-icon>arrow_back</mat-icon></a>
       <h1 class="titulo-pagina">{{ importacion.value()?.nombreArchivo }}</h1>
+      @if (importacion.value(); as i) {
+        <span class="crece"></span>
+        <button mat-button class="peligro" (click)="eliminar(i)" [disabled]="ocupado() || i.estado === 'procesando'"><mat-icon>delete</mat-icon> Eliminar</button>
+      }
     </div>
     @if (importacion.isLoading() && !importacion.value()) { <mat-progress-bar mode="indeterminate" /> }
     @if (importacion.error()) { <p class="negativo">{{ error(importacion.error()) }}</p> }
@@ -62,6 +72,9 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
         <div class="acciones">
           <a mat-flat-button routerLink="/productos/pendientes"><mat-icon>checklist</mat-icon> Completar los pendientes</a>
           <button mat-stroked-button (click)="reporte(i)"><mat-icon>download</mat-icon> Reporte de filas con problemas</button>
+          @if (i.productosCreados > 0) {
+            <button mat-stroked-button (click)="deshacer(i)" [disabled]="ocupado()"><mat-icon>undo</mat-icon> Deshacer la importación</button>
+          }
         </div>
       } @else {
         <div class="tarjetas">
@@ -112,7 +125,7 @@ const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
                 <td>{{ f.numeroFila }}</td>
                 <td class="resultado">
                   {{ resultados[f.resultado] }}
-                  @if (f.resultado === 'duplicada' && i.estado === 'vista_previa') {
+                  @if (f.resultado === 'duplicada' && !f.procesada && i.estado === 'vista_previa') {
                     <mat-select class="accion" [value]="f.accionDuplicado" (selectionChange)="duplicados(i, $event.value, f.numeroFila)" aria-label="Qué hacer con la fila repetida" placeholder="Decidir">
                       @for (a of acciones; track a.valor) { <mat-option [value]="a.valor">{{ a.texto }}</mat-option> }
                     </mat-select>
@@ -284,6 +297,66 @@ export class DetalleImportacion {
     if (!si) return;
     await this.hacer(() => firstValueFrom(this.http.post(api(`/api/v1/importaciones/${i.id}/cancelar`), {})), 'Importación descartada.');
     await this.router.navigate(['/importaciones']);
+  }
+
+  protected async deshacer(i: Importacion): Promise<void> {
+    this.ocupado.set(true);
+    try {
+      const ruta = api(`/api/v1/importaciones/${i.id}/deshacer`);
+      const plan = await firstValueFrom(this.http.get<PlanDeshacer>(ruta));
+      if (!(await this.confirmarDeshacer(plan))) return;
+      const r = await firstValueFrom(this.http.post<ImportacionDeshecha>(ruta, {}));
+      this.importacion.set(r.importacion);
+      this.filtrar(null);
+      this.filas.reload();
+      this.avisos.ok(`Importación deshecha: ${productos(r.retirados)} fuera del catálogo` + (r.conservados ? ` y ${r.conservados.toLocaleString('es-CO')} en uso que se conservan.` : '.'));
+    } catch (e) {
+      this.avisos.error(e);
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  private async confirmarDeshacer(plan: PlanDeshacer): Promise<boolean> {
+    const nada = plan.retirar === 0;
+    const mensaje = nada
+      ? 'No hay nada que retirar: todos los productos que creó esta importación ya están en uso.'
+      : [
+          `Se ${plan.retirar === 1 ? 'borra' : 'borran'} del catálogo ${productos(plan.retirar)} que nadie ha usado, con sus cantidades. El archivo vuelve a quedar sin confirmar, por si quiere importarlo otra vez.`,
+          plan.editados ? `Alguien cambió a mano ${plan.editados.toLocaleString('es-CO')} de ellos después de importar: esos cambios se pierden.` : '',
+          plan.actualizados
+            ? `Además actualizó ${productos(plan.actualizados)} que ya ${plan.actualizados === 1 ? 'existía: se queda' : 'existían: se quedan'} con los datos del archivo.`
+            : '',
+        ].filter(Boolean).join(' ');
+    const renglones = plan.conservados.map(c => `${c.referencia}${c.nombre ? ` · ${c.nombre}` : ''}: ${USOS_PRODUCTO[c.motivo] ?? 'está en uso'}`);
+    if (plan.conservar > renglones.length) renglones.push(`y ${(plan.conservar - renglones.length).toLocaleString('es-CO')} más`);
+    const si = await firstValueFrom(
+      this.dialogo
+        .open<DialogoConfirmar, DatosConfirmar, boolean>(DialogoConfirmar, {
+          data: {
+            titulo: 'Deshacer la importación',
+            mensaje,
+            lista: plan.conservar ? { titulo: `Se ${plan.conservar === 1 ? 'conserva' : 'conservan'} ${productos(plan.conservar)}:`, renglones } : undefined,
+            boton: nada ? 'Entendido' : 'Deshacer',
+            peligro: !nada,
+          },
+        })
+        .afterClosed(),
+    );
+    return si === true && !nada;
+  }
+
+  protected async eliminar(i: Importacion): Promise<void> {
+    this.ocupado.set(true);
+    try {
+      if (!(await eliminarImportacion(this.dialogo, this.http, i))) return;
+      this.avisos.ok('Archivo eliminado.');
+      await this.router.navigate(['/importaciones']);
+    } catch (e) {
+      this.avisos.error(e);
+    } finally {
+      this.ocupado.set(false);
+    }
   }
 
   protected async reporte(i: Importacion): Promise<void> {

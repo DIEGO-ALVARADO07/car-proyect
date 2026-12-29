@@ -967,6 +967,39 @@ export interface Importacion {
   procesadaEn: string | null;
 }
 
+/** Lo que pasaría al deshacer una importación, para mostrarlo antes de confirmar. */
+export interface PlanDeshacer {
+  retirar: number;
+  /** De los que se retiran, los que alguien cambió a mano. */
+  editados: number;
+  conservar: number;
+  /** Ya existían y la importación los actualizó: conservan los datos del archivo. */
+  actualizados: number;
+  /** Los primeros 50 que se conservan. */
+  conservados: { id: string; referencia: string; nombre: string | null; motivo: string }[];
+}
+
+export interface ImportacionDeshecha {
+  importacion: Importacion;
+  retirados: number;
+  conservados: number;
+}
+
+/** Un Excel que eliminó una empresa y que el Super Admin todavía puede reactivar. */
+export interface ImportacionEliminada {
+  id: string;
+  empresaId: string;
+  empresa: string;
+  nombreArchivo: string;
+  estado: Importacion['estado'];
+  totalFilas: number;
+  productosCreados: number;
+  creadoEn: string;
+  eliminadaEn: string;
+  eliminadaPor: string | null;
+  seBorraEn: string;
+}
+
 export type AccionDuplicado = 'omitir' | 'actualizar' | 'crear_nuevo';
 
 export interface FilaImportacion {
