@@ -20,6 +20,11 @@ public static class DependencyInjection
         services.AddScoped<GuardarImportacionHandler>();
         services.AddSingleton<AvisoImportaciones>();
         services.AddScoped<ReporteImportacionHandler>();
+        services.AddScoped<EliminarImportacionHandler>();
+        services.AddScoped<ListarEliminadasHandler>();
+        services.AddScoped<ReactivarImportacionHandler>();
+        services.AddScoped<PlanDeshacerHandler>();
+        services.AddScoped<DeshacerImportacionHandler>();
         return services;
     }
 }

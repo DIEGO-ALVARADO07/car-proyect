@@ -18,6 +18,19 @@ public interface IImportacionDbContext
     /// <summary>Sucursales de Plataforma, solo para leer (la importación carga el stock en una).</summary>
     IQueryable<SucursalImportacion> Sucursales { get; }
 
+    /// <summary>Empresas y usuarios de Plataforma, solo para leer (la lista de eliminadas del Super Admin).</summary>
+    IQueryable<EmpresaImportacion> Empresas { get; }
+    IQueryable<UsuarioImportacion> Usuarios { get; }
+
+    /// <summary>RF-IMP-15: los productos que creó la importación y, si ya están en uso, por qué no se pueden retirar.</summary>
+    Task<List<ProductoDeImportacion>> ProductosCreadosAsync(Guid importacionId, CancellationToken ct);
+
+    /// <summary>
+    /// RF-IMP-15: borra los productos que creó la importación y que nadie ha usado, con su carga inicial, y
+    /// devuelve cuántos fueron. La API no tiene permiso para borrar el kardex: lo hace una función de la base.
+    /// </summary>
+    Task<int> RetirarProductosAsync(Guid importacionId, CancellationToken ct);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
@@ -30,6 +43,39 @@ public sealed class SucursalImportacion : SharedKernel.Domain.ITenantEntity
     public bool Activa { get; private set; }
 
     private SucursalImportacion() { }
+}
+
+/// <summary>Vista de SOLO LECTURA de una empresa.</summary>
+public sealed class EmpresaImportacion
+{
+    public Guid Id { get; private set; }
+    public string NombreComercial { get; private set; } = null!;
+
+    private EmpresaImportacion() { }
+}
+
+/// <summary>Vista de SOLO LECTURA de un usuario.</summary>
+public sealed class UsuarioImportacion : SharedKernel.Domain.ITenantOptionalEntity
+{
+    public Guid Id { get; private set; }
+    public Guid? TenantId { get; private set; }
+    public string Nombre { get; private set; } = null!;
+
+    private UsuarioImportacion() { }
+}
+
+/// <summary>Un producto que creó una importación (fila de app_productos_de_importacion).</summary>
+public sealed class ProductoDeImportacion
+{
+    public Guid ProductoId { get; set; }
+    public string Referencia { get; set; } = null!;
+    public string? Nombre { get; set; }
+
+    /// <summary>ventas, solicitudes, compras, conteos, movimientos u otra_importacion; null = nadie lo ha usado.</summary>
+    public string? Motivo { get; set; }
+
+    /// <summary>true si alguien lo cambió a mano después de importarlo.</summary>
+    public bool Editado { get; set; }
 }
 
 /// <summary>Hoja de Excel leída: encabezados y filas con datos (las vacías ya se quitaron).</summary>
@@ -59,6 +105,9 @@ public static class ImportacionErrores
 
     public static readonly AppError NoEncontrada =
         AppError.NotFound("importacion.no_encontrada", "La importación no existe.");
+
+    public static readonly AppError NoEliminada =
+        AppError.NotFound("importacion.no_eliminada", "Esa importación no está eliminada o ya se borró del todo.");
 
     public static readonly AppError SucursalNoEncontrada =
         AppError.NotFound("sucursal.no_encontrada", "La sucursal no existe o está inactiva.");

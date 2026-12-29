@@ -69,8 +69,14 @@ public sealed record DatosFila
 /// RF-IMP-02/03/09: un archivo Excel subido, con el resultado de cada fila. Nada toca el catálogo
 /// ni el inventario hasta que se confirma.
 /// </summary>
-public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
+public sealed class ImportacionInventario : AggregateRoot, ITenantEntity, IAuditable
 {
+    /// <summary>
+    /// D-44: días que una importación eliminada se puede reactivar. El borrado definitivo lo hace la función
+    /// app_borrar_importaciones_eliminadas de la base, que tiene el mismo plazo escrito adentro.
+    /// </summary>
+    public const int DiasParaReactivar = 15;
+
     public const int MaxNombreArchivo = 200;
     public const int MaxIp = 45;
 
@@ -97,6 +103,10 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
     public Guid? ConfirmadaPor { get; private set; }
     public string? ConfirmadaIp { get; private set; }
 
+    /// <summary>RF-IMP-14: cuándo y quién la eliminó. Mientras tenga fecha, la empresa no la ve.</summary>
+    public DateTimeOffset? EliminadaEn { get; private set; }
+    public Guid? EliminadaPor { get; private set; }
+
     /// <summary>Claves de las columnas del archivo que se reconocieron.</summary>
     public string[] ColumnasReconocidas { get; private set; } = [];
 
@@ -106,6 +116,11 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
     public IReadOnlyCollection<FilaImportacion> Filas => _filas.AsReadOnly();
 
     private ImportacionInventario() { }
+
+    /// <summary>A la bitácora van confirmar, descartar, deshacer, eliminar y reactivar; no los contadores de la vista previa.</summary>
+    bool IAuditable.DebeAuditar(CambioAuditado cambio, IReadOnlyCollection<string> propiedadesModificadas) =>
+        cambio == CambioAuditado.Modificado
+        && (propiedadesModificadas.Contains(nameof(Estado)) || propiedadesModificadas.Contains(nameof(EliminadaEn)));
 
     public static ImportacionInventario Crear(Guid tenantId, Guid sucursalId, Guid usuarioId, string nombreArchivo, DateTimeOffset ahora)
     {
@@ -182,12 +197,51 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity
         ValidarEditable();
         Estado = EstadoImportacion.Cancelada;
     }
+
+    public void ValidarDeshacer()
+    {
+        if (Estado != EstadoImportacion.Procesada)
+            throw new DomainException("Solo se puede deshacer una importación que ya se guardó.");
+    }
+
+    /// <summary>
+    /// RF-IMP-15: después de retirar del catálogo los productos sin uso, el archivo vuelve a la vista previa con
+    /// todas sus filas. Las de productos que se conservaron quedan marcadas y no se importan otra vez.
+    /// </summary>
+    public void Deshacer()
+    {
+        ValidarDeshacer();
+        foreach (var fila in _filas) fila.Deshacer();
+        Estado = EstadoImportacion.VistaPrevia;
+        ProductosCreados = ProductosActualizados = FilasOmitidas = FilasFallidas = 0;
+        ProcesadaEn = null;
+        ConfirmadaPor = null;
+        ConfirmadaIp = null;
+    }
+
+    /// <summary>RF-IMP-14: la empresa deja de verla. Los productos que creó no cambian.</summary>
+    public void Eliminar(Guid usuarioId, DateTimeOffset ahora)
+    {
+        if (Estado == EstadoImportacion.Procesando)
+            throw new DomainException("La importación se está guardando. Espere a que termine para eliminarla.");
+        if (EliminadaEn is not null) return;
+        EliminadaEn = ahora;
+        EliminadaPor = usuarioId;
+    }
+
+    /// <summary>RF-PLT-18: el Super Admin se la devuelve a la empresa tal como estaba.</summary>
+    public void Reactivar()
+    {
+        EliminadaEn = null;
+        EliminadaPor = null;
+    }
 }
 
 /// <summary>Una fila del Excel. Ninguna se descarta: hasta las de error quedan para el reporte.</summary>
 public sealed class FilaImportacion : Entity, ITenantEntity
 {
     public const int MaxObservacion = 300;
+    private const string SeConservo = "Su producto se conservó al deshacer la importación porque ya está en uso: no se importa otra vez.";
 
     public Guid TenantId { get; private set; }
     public Guid ImportacionId { get; private set; }
@@ -234,6 +288,7 @@ public sealed class FilaImportacion : Entity, ITenantEntity
     public void ElegirAccion(AccionDuplicado accion)
     {
         if (Resultado != ResultadoFila.Duplicada) throw new DomainException($"La fila {NumeroFila} no es duplicada.");
+        if (Procesada) throw new DomainException($"El producto de la fila {NumeroFila} ya está en el catálogo.");
         AccionDuplicado = accion;
     }
 
@@ -245,6 +300,27 @@ public sealed class FilaImportacion : Entity, ITenantEntity
         Procesada = true;
         ProductoId = productoId;
         EstadoProducto = estadoProducto;
+        ErrorProceso = null;
+    }
+
+    /// <summary>
+    /// Vuelve a quedar por importar, salvo que su producto se haya conservado (sigue teniendo ProductoId). La que
+    /// actualizó un producto que ya existía vuelve a "no importar": repetirla le cambiaría el stock de hoy.
+    /// </summary>
+    internal void Deshacer()
+    {
+        var actualizo = AccionDuplicado == Domain.AccionDuplicado.Actualizar;
+        if (actualizo) AccionDuplicado = Domain.AccionDuplicado.Omitir;
+        if (Procesada && ProductoId is not null && !actualizo)
+        {
+            Resultado = ResultadoFila.Duplicada;
+            AccionDuplicado = Domain.AccionDuplicado.Omitir;
+            Observaciones = [SeConservo];
+            return;
+        }
+        Procesada = false;
+        ProductoId = null;
+        EstadoProducto = null;
         ErrorProceso = null;
     }
 

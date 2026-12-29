@@ -36,7 +36,7 @@ public sealed class RegistroAuditoria : ITenantOptionalEntity
     public Guid? UsuarioId { get; private set; }
     public Guid? ImpersonadoPor { get; private set; }
 
-    /// <summary>crear, modificar, eliminar o estado_[nuevo estado] (anulada, cerrada, confirmada...).</summary>
+    /// <summary>crear, modificar, eliminar, reactivar o estado_[nuevo estado] (anulada, cerrada, confirmada...).</summary>
     public string Accion { get; private set; } = null!;
 
     /// <summary>Tabla afectada (productos, ventas, usuarios...).</summary>

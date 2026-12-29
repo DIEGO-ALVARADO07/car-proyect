@@ -8,4 +8,9 @@ public static class QueryFilters
     /// antes de conocer el usuario (ej. login) y siempre en código del servidor, nunca por un dato del cliente.
     /// </summary>
     public const string Tenant = "Tenant";
+
+    /// <summary>
+    /// Oculta lo que la empresa eliminó y todavía se puede reactivar. Solo lo desactiva la pantalla del Super Admin.
+    /// </summary>
+    public const string Eliminadas = "Eliminadas";
 }

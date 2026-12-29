@@ -1,5 +1,6 @@
 using Inventario.Importacion.Application;
 using Inventario.Importacion.Infrastructure.Persistence;
+using Inventario.SharedKernel.Application;
 using Inventario.SharedKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ public static class DependencyInjection
         services.AddModuloDbContext<ImportacionDbContext>(ImportacionDbContext.Modulo);
         services.AddScoped<IImportacionDbContext>(sp => sp.GetRequiredService<ImportacionDbContext>());
         services.AddSingleton<IArchivosExcel, ArchivosExcel>();
+        services.AddScoped<ITareaMantenimiento, BorradoDeImportaciones>();
 
         services.Configure<OpcionesImportacion>(configuracion.GetSection(OpcionesImportacion.Seccion));
         services.AddSingleton<ProcesadorImportaciones>();

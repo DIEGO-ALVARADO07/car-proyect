@@ -187,11 +187,15 @@ public sealed class AuditoriaInterceptor : SaveChangesInterceptor
         return registros;
     }
 
-    /// <summary>Un cambio de estado se nombra por el estado nuevo: estado_anulada, estado_cerrada...</summary>
+    /// <summary>
+    /// Un cambio de estado se nombra por el estado nuevo: estado_anulada, estado_cerrada... Marcar algo como
+    /// eliminado (o quitarle la marca) se nombra por lo que hizo la persona: eliminar o reactivar.
+    /// </summary>
     private static string Accion(CambioAuditado cambio, List<PropertyEntry> modificadas)
     {
         if (cambio == CambioAuditado.Creado) return "crear";
         if (cambio == CambioAuditado.Eliminado) return "eliminar";
+        if (modificadas.FirstOrDefault(p => p.Metadata.Name == "EliminadaEn") is { } marca) return marca.CurrentValue is null ? "reactivar" : "eliminar";
         var estado = modificadas.FirstOrDefault(p => p.Metadata.Name == "Estado")?.CurrentValue;
         return estado is null ? "modificar" : $"estado_{JsonNamingPolicy.SnakeCaseLower.ConvertName(estado.ToString()!)}";
     }

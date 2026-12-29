@@ -335,7 +335,7 @@ public sealed class ImportacionTests(ApiFixture fixture)
         (await client.PostAsJsonAsync("/api/v1/proveedores", new { nombre, codigo }, Ct)).EnsureSuccessStatusCode();
 
     /// <summary>Excel en memoria: números como celdas numéricas y textos como texto.</summary>
-    private static byte[] Excel(string[] encabezados, params object?[][] filas)
+    internal static byte[] Excel(string[] encabezados, params object?[][] filas)
     {
         using var libro = new XLWorkbook();
         var hoja = libro.AddWorksheet("Hoja1");
@@ -366,7 +366,7 @@ public sealed class ImportacionTests(ApiFixture fixture)
         return new MultipartFormDataContent { { archivo, "archivo", nombre } };
     }
 
-    private static async Task<ImportacionDto> SubirAsync(HttpClient client, byte[] contenido, string nombre)
+    internal static async Task<ImportacionDto> SubirAsync(HttpClient client, byte[] contenido, string nombre)
     {
         using var multipart = MultipartArchivo(contenido, nombre);
         var response = await client.PostAsync("/api/v1/importaciones", multipart, Ct);
@@ -374,10 +374,10 @@ public sealed class ImportacionTests(ApiFixture fixture)
         return (await response.Content.ReadFromJsonAsync<ImportacionDto>(Ct))!;
     }
 
-    private static async Task<List<FilaDto>> FilasAsync(HttpClient client, Guid id, string filtros) =>
+    internal static async Task<List<FilaDto>> FilasAsync(HttpClient client, Guid id, string filtros) =>
         (await client.GetFromJsonAsync<PaginaDto<FilaDto>>($"/api/v1/importaciones/{id}/filas?tamano=100{filtros}", Ct))!.Items;
 
-    private static async Task<ImportacionDto> ConfirmarYEsperarAsync(HttpClient client, Guid id)
+    internal static async Task<ImportacionDto> ConfirmarYEsperarAsync(HttpClient client, Guid id)
     {
         var response = await client.PostAsync($"/api/v1/importaciones/{id}/confirmar", null, Ct);
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
@@ -415,7 +415,7 @@ public sealed class ImportacionTests(ApiFixture fixture)
     private static async Task PutAsync(HttpClient client, string url, object cuerpo) =>
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(url, cuerpo, Ct)).StatusCode);
 
-    private static async Task<ProductoDto> ProductoAsync(HttpClient client, string referencia)
+    internal static async Task<ProductoDto> ProductoAsync(HttpClient client, string referencia)
     {
         var pagina = await client.GetFromJsonAsync<PaginaDto<ProductoDto>>(
             $"/api/v1/productos?buscar={Uri.EscapeDataString(referencia)}&tamano=50", Ct);

@@ -22,6 +22,27 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Inventario.Importacion.Application.EmpresaImportacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("NombreComercial")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nombre_comercial");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenants");
+
+                    b.ToTable("tenants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Inventario.Importacion.Application.SucursalImportacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -45,6 +66,31 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
                         .HasName("pk_sucursales");
 
                     b.ToTable("sucursales", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Inventario.Importacion.Application.UsuarioImportacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usuarios");
+
+                    b.ToTable("usuarios", null, t =>
                         {
                             t.ExcludeFromMigrations();
                         });
@@ -119,6 +165,14 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_importacion_filas");
 
+                    b.HasIndex("ProductoExistenteId")
+                        .HasDatabaseName("ix_importacion_filas_producto_existente_id")
+                        .HasFilter("producto_existente_id IS NOT NULL");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_importacion_filas_producto_id")
+                        .HasFilter("producto_id IS NOT NULL");
+
                     b.HasIndex("ImportacionId", "NumeroFila")
                         .IsUnique()
                         .HasDatabaseName("ix_importacion_filas_importacion_id_numero_fila");
@@ -157,6 +211,14 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("EliminadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminada_en");
+
+                    b.Property<Guid?>("EliminadaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("eliminada_por");
 
                     b.Property<string>("Estado")
                         .IsRequired()
@@ -233,6 +295,10 @@ namespace Inventario.Importacion.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreadoEn")
                         .HasDatabaseName("ix_importaciones_inventario_en_cola")
                         .HasFilter("estado = 'procesando'");
+
+                    b.HasIndex("EliminadaEn")
+                        .HasDatabaseName("ix_importaciones_inventario_eliminada_en")
+                        .HasFilter("eliminada_en IS NOT NULL");
 
                     b.HasIndex("SucursalId")
                         .HasDatabaseName("ix_importaciones_inventario_sucursal_id");

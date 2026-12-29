@@ -242,7 +242,7 @@ public sealed class ElegirAccionDuplicadosHandler(IImportacionDbContext db, IUni
             importacion.ValidarEditable();
             var numeros = command.NumerosFila?.ToHashSet();
             var filas = importacion.Filas.Where(f => numeros is null
-                ? f.Resultado == ResultadoFila.Duplicada
+                ? f.Resultado == ResultadoFila.Duplicada && !f.Procesada
                 : numeros.Contains(f.NumeroFila)).ToList();
             if (numeros is not null && filas.Count != numeros.Count)
                 return Result.Failure<ImportacionDto>(AppError.NotFound("importacion.fila", "Alguna de esas filas no existe."));

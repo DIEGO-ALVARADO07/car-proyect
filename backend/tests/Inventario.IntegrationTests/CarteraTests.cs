@@ -427,7 +427,7 @@ public sealed class CarteraTests(ApiFixture fixture)
 
     // ---------- Ayudas ----------
 
-    private static object ClienteNuevo(string documento) => new
+    internal static object ClienteNuevo(string documento) => new
     {
         tipoDocumento = "cc",
         numeroDocumento = documento,
@@ -436,7 +436,7 @@ public sealed class CarteraTests(ApiFixture fixture)
         autorizaDatos = true,
     };
 
-    private static object VentaCredito(
+    internal static object VentaCredito(
         Guid productoId, decimal cantidad, object? cliente, Guid? clienteId = null, decimal cuotaInicial = 0, int cuotas = 3) => new
     {
         tipo = "credito",

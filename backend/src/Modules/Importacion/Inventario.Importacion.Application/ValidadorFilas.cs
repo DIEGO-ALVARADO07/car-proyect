@@ -28,6 +28,7 @@ public sealed class ValidadorFilas(ImportacionCatalogo catalogo)
 
         foreach (var fila in filas)
         {
+            if (fila.Procesada) continue; // su producto se conservó al deshacer la importación: no se vuelve a importar
             var obs = new List<string>();
             var datos = Interpretar(fila, esquema, proveedores, categorias, marcas, obs);
 

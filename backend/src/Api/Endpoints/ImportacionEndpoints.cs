@@ -76,6 +76,21 @@ internal static class ImportacionEndpoints
                 Responder(await handler.HandleAsync(id, ct)))
             .WithSummary("Descartar la importación sin guardar nada");
 
+        grupo.MapDelete("/{id:guid}", async (Guid id, EliminarImportacionHandler handler, CancellationToken ct) =>
+            {
+                var resultado = await handler.HandleAsync(id, ct);
+                return resultado.IsSuccess ? Results.NoContent() : resultado.Error!.ToProblem();
+            })
+            .WithSummary("Eliminar el archivo de la lista (RF-IMP-14). Los productos no cambian; el Super Admin puede reactivarlo durante 15 días y después se borra solo");
+
+        grupo.MapGet("/{id:guid}/deshacer", async (Guid id, PlanDeshacerHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .WithSummary("Qué pasaría al deshacer: productos que se retiran y los que se conservan porque ya están en uso. No cambia nada");
+
+        grupo.MapPost("/{id:guid}/deshacer", async (Guid id, DeshacerImportacionHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, ct)))
+            .WithSummary("Deshacer una importación guardada (RF-IMP-15): retira los productos que creó y nadie ha usado, y el archivo vuelve a la vista previa");
+
         grupo.MapGet("/{id:guid}/reporte", async (Guid id, ReporteImportacionHandler handler, CancellationToken ct) =>
             {
                 var resultado = await handler.HandleAsync(id, ct);
@@ -84,6 +99,19 @@ internal static class ImportacionEndpoints
                     : resultado.Error!.ToProblem();
             })
             .WithSummary("Excel con las filas con problemas y el motivo");
+
+        var admin = app.MapGroup("/api/v1/admin/importaciones-eliminadas").WithTags("Super Admin").RequireSuperAdmin();
+
+        admin.MapGet("", async (Guid? empresaId, int? pagina, int? tamano, ListarEliminadasHandler handler, CancellationToken ct) =>
+                Results.Ok(await handler.HandleAsync(empresaId, pagina, tamano, ct)))
+            .WithSummary("Archivos de Excel que eliminaron las empresas y todavía se pueden reactivar (RF-PLT-18), con la fecha en que se borran del todo");
+
+        admin.MapPost("/{id:guid}/reactivar", async (Guid id, ReactivarImportacionHandler handler, CancellationToken ct) =>
+            {
+                var resultado = await handler.HandleAsync(id, ct);
+                return resultado.IsSuccess ? Results.NoContent() : resultado.Error!.ToProblem();
+            })
+            .WithSummary("Devuelve a la empresa un archivo eliminado, tal como estaba (RF-PLT-18)");
 
         return app;
     }

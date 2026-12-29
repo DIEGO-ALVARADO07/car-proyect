@@ -23,6 +23,15 @@ public sealed class ImportacionDbContext(DbContextOptions<ImportacionDbContext> 
         Database.ExecuteSqlAsync($"SELECT 1 FROM importacion_filas WHERE id = {filaId} FOR UPDATE", ct);
 
     public IQueryable<SucursalImportacion> Sucursales => Set<SucursalImportacion>().AsNoTracking();
+    public IQueryable<EmpresaImportacion> Empresas => Set<EmpresaImportacion>().AsNoTracking();
+    public IQueryable<UsuarioImportacion> Usuarios => Set<UsuarioImportacion>().AsNoTracking();
+
+    public Task<List<ProductoDeImportacion>> ProductosCreadosAsync(Guid importacionId, CancellationToken ct) =>
+        Database.SqlQuery<ProductoDeImportacion>(
+            $"SELECT producto_id, referencia, nombre, motivo, editado FROM app_productos_de_importacion({importacionId})").ToListAsync(ct);
+
+    public async Task<int> RetirarProductosAsync(Guid importacionId, CancellationToken ct) =>
+        (await Database.SqlQuery<int>($"SELECT app_retirar_productos_de_importacion({importacionId}) AS \"Value\"").ToListAsync(ct))[0];
 }
 
 internal sealed class ImportacionConfiguration : IEntityTypeConfiguration<ImportacionInventario>
@@ -44,7 +53,10 @@ internal sealed class ImportacionConfiguration : IEntityTypeConfiguration<Import
         builder.Navigation(i => i.Filas).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasOne<SucursalImportacion>().WithMany().HasForeignKey(i => i.SucursalId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_importaciones_inventario_sucursales_sucursal_id");
+        builder.HasQueryFilter(QueryFilters.Eliminadas, i => i.EliminadaEn == null);
         builder.HasIndex(i => new { i.TenantId, i.CreadoEn });
+        // Las que el Super Admin puede reactivar y la limpieza diaria borra a los 15 días.
+        builder.HasIndex(i => i.EliminadaEn).HasFilter("eliminada_en IS NOT NULL");
         // La cola del servicio en segundo plano: solo las que faltan por guardar, de todas las empresas.
         builder.HasIndex(i => i.CreadoEn).HasFilter("estado = 'procesando'").HasDatabaseName("ix_importaciones_inventario_en_cola");
         builder.Ignore(i => i.DomainEvents);
@@ -74,6 +86,29 @@ internal sealed class FilaImportacionConfiguration : IEntityTypeConfiguration<Fi
         builder.Property(f => f.ErrorProceso).HasMaxLength(FilaImportacion.MaxObservacion);
         builder.HasIndex(f => new { f.ImportacionId, f.NumeroFila }).IsUnique();
         builder.HasIndex(f => new { f.ImportacionId, f.Resultado });
+        // Borrar un producto obliga a la base a buscarlo aquí: sin índice recorre la tabla completa por cada uno.
+        builder.HasIndex(f => f.ProductoId).HasFilter("producto_id IS NOT NULL");
+        builder.HasIndex(f => f.ProductoExistenteId).HasFilter("producto_existente_id IS NOT NULL");
+    }
+}
+
+/// <summary>Tabla tenants de Plataforma, leída aquí sin crearla ni migrarla.</summary>
+internal sealed class EmpresaImportacionConfiguration : IEntityTypeConfiguration<EmpresaImportacion>
+{
+    public void Configure(EntityTypeBuilder<EmpresaImportacion> builder)
+    {
+        builder.ToTable("tenants", t => t.ExcludeFromMigrations());
+        builder.HasKey(e => e.Id);
+    }
+}
+
+/// <summary>Tabla usuarios de Plataforma, leída aquí sin crearla ni migrarla.</summary>
+internal sealed class UsuarioImportacionConfiguration : IEntityTypeConfiguration<UsuarioImportacion>
+{
+    public void Configure(EntityTypeBuilder<UsuarioImportacion> builder)
+    {
+        builder.ToTable("usuarios", t => t.ExcludeFromMigrations());
+        builder.HasKey(u => u.Id);
     }
 }
 
