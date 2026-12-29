@@ -21,6 +21,8 @@ erDiagram
         timestamptz procesada_en
         uuid confirmada_por FK
         varchar confirmada_ip
+        timestamptz eliminada_en
+        uuid eliminada_por FK
     }
     importacion_filas {
         uuid id PK
@@ -50,6 +52,7 @@ erDiagram
     sucursales ||--o{ importaciones_inventario : "sucursal_id"
     usuarios ||--o{ importaciones_inventario : "usuario_id"
     usuarios |o--o{ importaciones_inventario : "confirmada_por"
+    usuarios |o--o{ importaciones_inventario : "eliminada_por"
     importaciones_inventario ||--o{ importacion_filas : "importacion_id"
     productos |o--o{ importacion_filas : "producto_id"
     productos |o--o{ importacion_filas : "producto_existente_id"

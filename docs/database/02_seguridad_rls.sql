@@ -149,3 +149,8 @@ REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
 -- Registros viejos (D-40): app_user no tiene DELETE sobre auditoria, notificaciones, envios_notificacion,
 -- refresh_tokens ni tokens_cuenta. Solo llama app_borrar_auditoria_vieja, app_borrar_avisos_viejos y
 -- app_borrar_accesos_vencidos (SECURITY DEFINER, con el plazo escrito adentro). Las crean las migraciones.
+
+-- Importaciones (D-44): tampoco tiene DELETE sobre importaciones_inventario, importacion_filas, movimientos_inventario,
+-- existencias ni historial_precios. app_borrar_importaciones_eliminadas borra las eliminadas hace más de 15 días y
+-- app_retirar_productos_de_importacion, los productos sin uso que creó una importación de la empresa de la sesión
+-- (la regla de "sin uso" está en app_productos_de_importacion). Una tabla nueva que apunte a productos se agrega ahí.

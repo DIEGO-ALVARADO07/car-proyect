@@ -191,6 +191,15 @@ En el menú, **Inventario → Importar Excel**.
 5. **Confirmar e importar**. Las filas se guardan en segundo plano y la pantalla muestra cuántas van; **puede salir o cerrar la aplicación**, que la importación sigue sola (20.000 filas tardan varios minutos). Para ver cómo va, vuelva a **Importar Excel**. Cada fila se guarda por separado: si una falla, las demás siguen. Las cantidades entran al kardex como carga inicial. **Descartar** no guarda nada.
 6. Al terminar se ven los productos creados y actualizados, el **Reporte de filas con problemas** (Excel) y el botón **Completar los pendientes**.
 
+**Deshacer una importación** (por ejemplo, si subió el archivo equivocado): abra la importación guardada y pulse **Deshacer la importación**. Antes de confirmar verá cuántos productos se retiran y cuáles se conservan.
+
+- Se retiran los productos que creó ese archivo y que nadie ha usado, con sus cantidades. Si a alguno le cambió datos a mano, esos cambios se pierden (la pantalla dice cuántos son).
+- Se conservan los que ya tienen ventas, solicitudes de crédito, compras, conteos u otros movimientos.
+- Los productos que ya existían y el archivo **actualizó** se quedan con los datos nuevos: eso no se puede devolver.
+- El archivo vuelve a quedar **sin confirmar**: puede importarlo otra vez, descartarlo o eliminarlo.
+
+**Eliminar un archivo:** el botón de la papelera en la lista, o **Eliminar** dentro de la importación. Los productos y las cantidades no cambian; si lo que quiere es quitarlos, primero use **Deshacer**. Si se arrepiente, tiene **15 días** para pedirle al administrador de la plataforma que lo reactive; después se borra del todo.
+
 **Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con el resumen arriba y, en rojo, lo que le falta a cada uno. Se completan de dos formas (`PATCH /api/v1/productos/lote`):
 
 - **Uno por uno, en la tabla:** se pulsa el producto y se escriben ahí mismo el nombre, la categoría, el proveedor, el precio y el costo. **Enter** guarda y abre el siguiente, **Esc** descarta, y al pulsar otro producto se guarda el anterior.

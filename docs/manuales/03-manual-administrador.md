@@ -87,7 +87,13 @@ En la web: **Plataforma → Empresas**, con búsqueda por nombre o NIT, filtro p
 | **Suspender** (por ejemplo, por falta de pago) | `POST /api/v1/admin/empresas/{id}/suspender`: nadie de la empresa puede entrar, se cierran sus sesiones (quien estaba usando el sistema lo pierde en máximo 15 minutos) y se detienen sus avisos programados. Los datos se conservan |
 | **Reactivar** | `POST /api/v1/admin/empresas/{id}/reactivar`: todo vuelve a funcionar |
 
-### 2.6 Pendiente para el Super Admin
+### 2.6 Excel eliminados por las empresas
+
+En la web: **Plataforma → Excel eliminados**, con filtro por empresa. Muestra el archivo, quién lo eliminó, cuándo y la fecha en que se borra solo (15 días después). **Reactivar** se lo devuelve a la empresa tal como estaba. Reactivar un archivo no crea ni cambia productos.
+
+En la API: `GET /api/v1/admin/importaciones-eliminadas?empresaId=` y `POST /api/v1/admin/importaciones-eliminadas/{id}/reactivar`.
+
+### 2.7 Pendiente para el Super Admin
 
 - Entrar a una empresa en modo soporte con auditoría (RF-PLT-04).
 - Ver por empresa usuarios, productos, ventas del mes y consumo de WhatsApp en un solo lugar (RF-PLT-13).

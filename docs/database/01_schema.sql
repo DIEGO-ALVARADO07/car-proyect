@@ -407,10 +407,14 @@ CREATE TABLE importaciones_inventario (
     creado_en               timestamptz     NOT NULL DEFAULT now(),
     procesada_en            timestamptz,
     confirmada_por          uuid            REFERENCES usuarios(id),
-    confirmada_ip           varchar(45)
+    confirmada_ip           varchar(45),
+    eliminada_en            timestamptz,
+    eliminada_por           uuid            REFERENCES usuarios(id)
 );
+CREATE INDEX ix_importaciones_inventario_eliminada_en ON importaciones_inventario (eliminada_en) WHERE eliminada_en IS NOT NULL;
 CREATE INDEX ix_importaciones_inventario_en_cola ON importaciones_inventario (creado_en) WHERE estado = 'procesando';
 COMMENT ON TABLE importaciones_inventario IS 'Excel subido. En vista_previa no toca el catálogo; al confirmar queda en procesando y un servicio guarda las filas en segundo plano (cada una en su transacción); si se interrumpe, continúa donde iba.';
+COMMENT ON COLUMN importaciones_inventario.eliminada_en IS 'La empresa la eliminó: ya no la ve. El Super Admin puede reactivarla y a los 15 días se borra sola (D-44).';
 
 CREATE TABLE importacion_filas (
     id                      uuid            PRIMARY KEY,
@@ -431,6 +435,8 @@ CREATE TABLE importacion_filas (
     error_proceso           varchar(300),
     UNIQUE (importacion_id, numero_fila)
 );
+CREATE INDEX ix_importacion_filas_producto_id ON importacion_filas (producto_id) WHERE producto_id IS NOT NULL;
+CREATE INDEX ix_importacion_filas_producto_existente_id ON importacion_filas (producto_existente_id) WHERE producto_existente_id IS NOT NULL;
 COMMENT ON COLUMN importacion_filas.datos_originales IS 'Celdas tal como venían (texto y número exacto), por columna reconocida.';
 COMMENT ON COLUMN importacion_filas.datos IS 'Datos interpretados que se guardarán en el catálogo (referencia, precios, proveedor, atributos, campos faltantes).';
 COMMENT ON COLUMN importacion_filas.errores IS 'Observaciones de la validación (lo que se recortó, ignoró o creará).';
@@ -1280,7 +1286,7 @@ CREATE TABLE auditoria (
     ip                      varchar(45),
     fecha                   timestamptz     NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE auditoria IS 'Quién hizo qué, cuándo y desde qué IP, en la misma transacción del cambio. accion: crear, modificar, eliminar o estado_<nuevo> (estado_anulada, estado_cerrada...). Solo inserción. impersonado_por = Super Admin actuando en soporte.';
+COMMENT ON TABLE auditoria IS 'Quién hizo qué, cuándo y desde qué IP, en la misma transacción del cambio. accion: crear, modificar, eliminar, reactivar o estado_<nuevo> (estado_anulada, estado_cerrada...). Solo inserción. impersonado_por = Super Admin actuando en soporte.';
 COMMENT ON COLUMN auditoria.valores_anteriores IS 'Al modificar: solo los campos que cambiaron. Nunca contraseñas, hashes ni tokens.';
 CREATE INDEX ix_auditoria_entidad ON auditoria (tenant_id, entidad, entidad_id);
 CREATE INDEX ix_auditoria_fecha ON auditoria (tenant_id, fecha);

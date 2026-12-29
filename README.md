@@ -142,6 +142,9 @@ La API queda en `http://localhost:5089`. Salud (API + base de datos): `GET /salu
 | `PUT /api/v1/importaciones/{id}/duplicados` | Permiso `inventario.importar` | Acción para duplicadas: `omitir` (por defecto), `actualizar` o `crear_nuevo`; todas o las `filas` indicadas |
 | `POST /api/v1/importaciones/{id}/revalidar` · `/confirmar` · `/cancelar` | Permiso `inventario.importar` | Revalidar (tras crear proveedores), guardar o descartar. Confirmar responde de inmediato (202) y las filas se guardan **en segundo plano** (productos + carga inicial en el kardex); el avance está en `filasProcesadas` de `GET /importaciones/{id}` |
 | `GET /api/v1/importaciones/{id}/reporte` | Permiso `inventario.importar` | Excel con las filas con problemas y el motivo |
+| `GET`/`POST /api/v1/importaciones/{id}/deshacer` | Permiso `inventario.importar` | Ver qué pasaría y deshacer una importación guardada: retira los productos que creó y nadie ha usado; el archivo vuelve a la vista previa |
+| `DELETE /api/v1/importaciones/{id}` | Permiso `inventario.importar` | Eliminar el archivo de la lista sin tocar los productos; se borra del todo a los 15 días |
+| `GET /api/v1/admin/importaciones-eliminadas` · `POST …/{id}/reactivar` | Super Admin | Archivos eliminados por las empresas y devolverlos mientras no se borren |
 | `GET /api/v1/productos/pendientes/resumen` | Permiso `productos.ver` | Contador de productos pendientes y qué les falta |
 | `PATCH /api/v1/productos/lote` | Permiso `productos.gestionar` | Completar uno o varios productos (categoría, marca, proveedor, precio, costo; nombre solo de a uno); los completos pasan a activo. Con un solo producto acepta `version`: si cambió, responde 409 y no guarda |
 | `PUT` · `DELETE /api/v1/productos/{id}/proveedores/{proveedorId}` | Permiso `productos.gestionar` | Agregar, actualizar o quitar un proveedor (referencia, costo, principal); si no tenía la marca, se le agrega |
