@@ -11,8 +11,9 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { api, mensajeError } from '../../core/api';
 import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
-import { EmpresaAdmin, ImportacionEliminada, Pagina } from '../../core/modelos';
+import { EmpresaAdmin, ImportacionEliminada, Pagina, ProductosRestaurados } from '../../core/modelos';
 import { ESTADOS_IMPORTACION } from '../../core/textos';
+import { productos } from '../importacion/eliminar';
 
 /** RF-PLT-18: los Excel que eliminaron las empresas. Se pueden devolver durante 15 días; después se borran solos. */
 @Component({
@@ -21,7 +22,7 @@ import { ESTADOS_IMPORTACION } from '../../core/textos';
   imports: [DatePipe, DecimalPipe, MatButtonModule, MatFormFieldModule, MatIconModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule],
   template: `
     <h1 class="titulo-pagina">Excel eliminados</h1>
-    <p class="ayuda">Archivos de importación que eliminaron las empresas. Al reactivar uno, la empresa lo vuelve a ver tal como estaba. A los 15 días se borran solos.</p>
+    <p class="ayuda">Archivos de importación que eliminaron las empresas. Al reactivar uno, la empresa recupera el archivo y los productos que se borraron con él. A los 15 días se borran solos.</p>
     <mat-form-field class="filtro">
       <mat-label>Empresa</mat-label>
       <mat-select [value]="empresa()" (selectionChange)="filtrar($event.value)">
@@ -84,8 +85,11 @@ export class ExcelEliminados {
   protected async reactivar(i: ImportacionEliminada): Promise<void> {
     this.ocupado.set(i.id);
     try {
-      await firstValueFrom(this.http.post(api(`/api/v1/admin/importaciones-eliminadas/${i.id}/reactivar`), {}));
-      this.avisos.ok(`${i.nombreArchivo} reactivado: ${i.empresa} ya lo ve otra vez.`);
+      const r = await firstValueFrom(this.http.post<ProductosRestaurados>(api(`/api/v1/admin/importaciones-eliminadas/${i.id}/reactivar`), {}));
+      this.avisos.ok(
+        `${i.nombreArchivo} reactivado para ${i.empresa}` + (r.restaurados ? `, con ${productos(r.restaurados)}.` : '.')
+          + (r.sinRestaurar ? ` ${r.sinRestaurar.toLocaleString('es-CO')} ${r.sinRestaurar === 1 ? 'no volvió' : 'no volvieron'}: su referencia ya la usa otro producto.` : ''),
+      );
       this.eliminados.reload();
     } catch (e) {
       this.avisos.error(e);

@@ -114,8 +114,9 @@ export class Importaciones {
 
   protected async eliminar(i: Importacion): Promise<void> {
     try {
-      if (!(await eliminarImportacion(this.dialogo, this.http, i))) return;
-      this.avisos.ok('Archivo eliminado.');
+      const mensaje = await eliminarImportacion(this.dialogo, this.http, i);
+      if (!mensaje) return;
+      this.avisos.ok(mensaje);
       this.historial.reload();
     } catch (e) {
       this.avisos.error(e);

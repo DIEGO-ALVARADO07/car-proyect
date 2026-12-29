@@ -16,20 +16,15 @@ import { Avisos } from '../../core/avisos';
 import { consulta } from '../../core/consulta';
 import { descargar } from '../../core/descargas';
 import { AccionDuplicado, FilaImportacion, Importacion, ImportacionDeshecha, Pagina, PlanDeshacer } from '../../core/modelos';
-import { ESTADOS_IMPORTACION, RESULTADOS_FILA, USOS_PRODUCTO } from '../../core/textos';
+import { ESTADOS_IMPORTACION, RESULTADOS_FILA } from '../../core/textos';
 import { DatosConfirmar, DialogoConfirmar } from '../../compartido/dialogo-confirmar';
-import { eliminarImportacion } from './eliminar';
+import { eliminarImportacion, productos, renglonesEnUso } from './eliminar';
 
 const ACCIONES: { valor: AccionDuplicado; texto: string }[] = [
   { valor: 'omitir', texto: 'No importar' },
   { valor: 'actualizar', texto: 'Actualizar el existente' },
   { valor: 'crear_nuevo', texto: 'Crear otro producto' },
 ];
-
-/** "1 producto", "3.831 productos". */
-function productos(n: number): string {
-  return `${n.toLocaleString('es-CO')} ${n === 1 ? 'producto' : 'productos'}`;
-}
 
 /** RF-IMP-03 a 09, 14 y 15: vista previa, qué hacer con las repetidas, confirmar, reporte, deshacer y eliminar. */
 @Component({
@@ -328,15 +323,13 @@ export class DetalleImportacion {
             ? `Además actualizó ${productos(plan.actualizados)} que ya ${plan.actualizados === 1 ? 'existía: se queda' : 'existían: se quedan'} con los datos del archivo.`
             : '',
         ].filter(Boolean).join(' ');
-    const renglones = plan.conservados.map(c => `${c.referencia}${c.nombre ? ` · ${c.nombre}` : ''}: ${USOS_PRODUCTO[c.motivo] ?? 'está en uso'}`);
-    if (plan.conservar > renglones.length) renglones.push(`y ${(plan.conservar - renglones.length).toLocaleString('es-CO')} más`);
     const si = await firstValueFrom(
       this.dialogo
         .open<DialogoConfirmar, DatosConfirmar, boolean>(DialogoConfirmar, {
           data: {
             titulo: 'Deshacer la importación',
             mensaje,
-            lista: plan.conservar ? { titulo: `Se ${plan.conservar === 1 ? 'conserva' : 'conservan'} ${productos(plan.conservar)}:`, renglones } : undefined,
+            lista: plan.conservar ? { titulo: `Se ${plan.conservar === 1 ? 'conserva' : 'conservan'} ${productos(plan.conservar)}:`, renglones: renglonesEnUso(plan) } : undefined,
             boton: nada ? 'Entendido' : 'Deshacer',
             peligro: !nada,
           },
@@ -349,8 +342,9 @@ export class DetalleImportacion {
   protected async eliminar(i: Importacion): Promise<void> {
     this.ocupado.set(true);
     try {
-      if (!(await eliminarImportacion(this.dialogo, this.http, i))) return;
-      this.avisos.ok('Archivo eliminado.');
+      const mensaje = await eliminarImportacion(this.dialogo, this.http, i);
+      if (!mensaje) return;
+      this.avisos.ok(mensaje);
       await this.router.navigate(['/importaciones']);
     } catch (e) {
       this.avisos.error(e);

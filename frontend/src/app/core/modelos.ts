@@ -985,6 +985,21 @@ export interface ImportacionDeshecha {
   conservados: number;
 }
 
+/** Qué pasó con los productos al eliminar su importación. */
+export interface ProductosEliminados {
+  borrados: number;
+  /** Ya estaban en uso: quedaron inactivos y sin stock. */
+  inactivados: number;
+  /** Ya estaban en uso y siguen en el inventario. */
+  conservados: number;
+}
+
+export interface ProductosRestaurados {
+  restaurados: number;
+  /** La empresa ya tiene otro producto con esa referencia. */
+  sinRestaurar: number;
+}
+
 /** Un Excel que eliminó una empresa y que el Super Admin todavía puede reactivar. */
 export interface ImportacionEliminada {
   id: string;
