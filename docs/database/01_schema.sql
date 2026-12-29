@@ -414,7 +414,7 @@ CREATE TABLE importaciones_inventario (
 CREATE INDEX ix_importaciones_inventario_eliminada_en ON importaciones_inventario (eliminada_en) WHERE eliminada_en IS NOT NULL;
 CREATE INDEX ix_importaciones_inventario_en_cola ON importaciones_inventario (creado_en) WHERE estado = 'procesando';
 COMMENT ON TABLE importaciones_inventario IS 'Excel subido. En vista_previa no toca el catálogo; al confirmar queda en procesando y un servicio guarda las filas en segundo plano (cada una en su transacción); si se interrumpe, continúa donde iba.';
-COMMENT ON COLUMN importaciones_inventario.eliminada_en IS 'La empresa la eliminó: ya no la ve. El Super Admin puede reactivarla y a los 15 días se borra sola (D-44).';
+COMMENT ON COLUMN importaciones_inventario.eliminada_en IS 'La empresa la eliminó, con sus productos: ya no la ve. El Super Admin puede reactivarla y a los 15 días se borra sola (D-44).';
 
 CREATE TABLE importacion_filas (
     id                      uuid            PRIMARY KEY,
@@ -441,6 +441,18 @@ COMMENT ON COLUMN importacion_filas.datos_originales IS 'Celdas tal como venían
 COMMENT ON COLUMN importacion_filas.datos IS 'Datos interpretados que se guardarán en el catálogo (referencia, precios, proveedor, atributos, campos faltantes).';
 COMMENT ON COLUMN importacion_filas.errores IS 'Observaciones de la validación (lo que se recortó, ignoró o creará).';
 COMMENT ON TABLE importacion_filas IS 'Cada fila del Excel con su resultado. Ninguna fila se descarta: las incompletas crean el producto en estado pendiente.';
+
+CREATE TABLE importacion_productos_eliminados (
+    producto_id             uuid            PRIMARY KEY,
+    tenant_id               uuid            NOT NULL REFERENCES tenants(id),
+    importacion_id          uuid            NOT NULL REFERENCES importaciones_inventario(id) ON DELETE CASCADE,
+    borrado                 boolean         NOT NULL,
+    datos                   jsonb           NOT NULL
+);
+CREATE INDEX ix_importacion_productos_eliminados_importacion_id ON importacion_productos_eliminados (importacion_id);
+CREATE INDEX ix_importacion_productos_eliminados_tenant_id ON importacion_productos_eliminados (tenant_id);
+COMMENT ON TABLE importacion_productos_eliminados IS 'Copia de los productos que se fueron al eliminar su importación, para poder reactivarla. Se borra con ella a los 15 días (D-44). producto_id no es llave foránea: el producto puede ya no existir.';
+COMMENT ON COLUMN importacion_productos_eliminados.borrado IS 'true: el producto se borró y datos trae todo lo suyo. false: ya estaba en uso y quedó inactivo; datos trae su estado y sus cantidades.';
 
 
 -- @modulo: Inventario

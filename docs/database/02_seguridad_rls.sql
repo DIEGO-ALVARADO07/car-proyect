@@ -151,6 +151,11 @@ REVOKE INSERT, UPDATE ON planes, plantillas_industria, permisos,
 -- app_borrar_accesos_vencidos (SECURITY DEFINER, con el plazo escrito adentro). Las crean las migraciones.
 
 -- Importaciones (D-44): tampoco tiene DELETE sobre importaciones_inventario, importacion_filas, movimientos_inventario,
--- existencias ni historial_precios. app_borrar_importaciones_eliminadas borra las eliminadas hace más de 15 días y
--- app_retirar_productos_de_importacion, los productos sin uso que creó una importación de la empresa de la sesión
--- (la regla de "sin uso" está en app_productos_de_importacion). Una tabla nueva que apunte a productos se agrega ahí.
+-- existencias ni historial_precios, y no ve importacion_productos_eliminados. Llama estas funciones:
+--   app_productos_de_importacion            productos que creó una importación y cuáles están en uso. Una tabla nueva
+--                                           que apunte a productos se agrega ahí.
+--   app_retirar_productos_de_importacion    deshacer: borra los que nadie ha usado.
+--   app_eliminar_productos_de_importacion   eliminar: los borra con copia y, si se pide, inactiva los ya usados.
+--   app_restaurar_productos_de_importacion  reactivar: devuelve lo anterior. Solo con la sesión del Super Admin.
+--   app_borrar_importaciones_eliminadas     borra las eliminadas hace más de 15 días, con su copia.
+-- Todas revisan que la importación sea de la empresa de la sesión.

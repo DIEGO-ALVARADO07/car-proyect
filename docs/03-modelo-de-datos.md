@@ -88,8 +88,9 @@ Las flechas van de la tabla padre a la tabla hija (relación 1 → N). Para que 
 
 | Tabla | Propósito |
 |---|---|
-| `importaciones_inventario` | Cada archivo subido, con contadores (ok, pendientes, duplicadas, error) y quién lo confirmó. Las que están en `procesando` son la cola del servicio en segundo plano. Con `eliminada_en`, la empresa ya no la ve: el Super Admin puede reactivarla y a los 15 días se borra con sus filas (D-44). |
+| `importaciones_inventario` | Cada archivo subido, con contadores (ok, pendientes, duplicadas, error) y quién lo confirmó. Las que están en `procesando` son la cola del servicio en segundo plano. Con `eliminada_en`, la empresa ya no la ve ni tiene sus productos: el Super Admin puede reactivarla y a los 15 días se borra con sus filas (D-44). |
 | `importacion_filas` | Cada fila del Excel con sus datos originales, resultado, errores y el producto creado o actualizado. Garantiza que **ninguna fila se pierde**. |
+| `importacion_productos_eliminados` | Copia de los productos que se fueron al eliminar su importación (D-44): con ella el Super Admin los devuelve durante 15 días. La API no la lee ni la escribe; solo las funciones de la base. |
 
 ### 3.5 Inventario
 ![Inventario](database/diagramas/05_inventario.png)
@@ -184,7 +185,7 @@ La tabla `recordatorios_cobro` guarda cada recordatorio informativo al cliente p
 |---|---|
 | `tenant_id` en **todas** las tablas de negocio (incluso en las de detalle) | Permite aplicar RLS tabla por tabla sin joins y facilita mover una empresa a su propia BD en el futuro. |
 | UUIDv7 generados por la app | Ordenables en el tiempo (buen rendimiento de índices), sin colisiones entre empresas y sin depender del motor. |
-| Kardex inmutable + `existencias` como caché | Trazabilidad total; el stock se puede reconstruir siempre. Solo se borra la carga inicial de un producto sin uso al deshacer su importación (D-44). |
+| Kardex inmutable + `existencias` como caché | Trazabilidad total; el stock se puede reconstruir siempre. Solo se borra la carga inicial de un producto sin uso al eliminar o deshacer su importación (D-44). |
 | Copia de precio y **costo** en `venta_detalles` | El margen histórico no cambia si después se modifica el producto. |
 | Venta y crédito separados (1 a 1) | La venta es el hecho comercial; el crédito es la deuda con su propio ciclo de vida (cuotas, abonos, mora). |
 | `movimientos_caja` separado de ventas | La caja refleja **dinero** (contado, cuota inicial, abonos); las ventas reflejan **negocio** (incluye crédito). Así se distingue utilidad de flujo de efectivo. |

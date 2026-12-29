@@ -198,7 +198,14 @@ En el menú, **Inventario → Importar Excel**.
 - Los productos que ya existían y el archivo **actualizó** se quedan con los datos nuevos: eso no se puede devolver.
 - El archivo vuelve a quedar **sin confirmar**: puede importarlo otra vez, descartarlo o eliminarlo.
 
-**Eliminar un archivo:** el botón de la papelera en la lista, o **Eliminar** dentro de la importación. Los productos y las cantidades no cambian; si lo que quiere es quitarlos, primero use **Deshacer**. Si se arrepiente, tiene **15 días** para pedirle al administrador de la plataforma que lo reactive; después se borra del todo.
+**Eliminar una importación:** el botón de la papelera en la lista, o **Eliminar** dentro de la importación. Se borran el archivo **y los productos que cargó**, con sus cantidades.
+
+- Si alguno **ya se usó** (por ejemplo, se vendió), la pantalla avisa cuáles son y por qué. Solo se borran si marca **Borrarlos también**: quedan inactivos y en cero, así que no se venden ni cuentan en el inventario, y las ventas y compras ya hechas no cambian. Sin marcarla, se quedan como están.
+- Los productos que ya existían y el archivo solo **actualizó** se quedan.
+- Después puede subir el archivo corregido con las mismas referencias. Si trae un producto que quedó inactivo, elija **Actualizar el existente** y vuelve a quedar activo.
+- Si se arrepiente, tiene **15 días** para pedirle al administrador de la plataforma que la recupere, con sus productos; después se borra del todo.
+
+**¿Eliminar o deshacer?** Eliminar es para un archivo que no debió subirse. Deshacer también retira los productos, pero deja el archivo **sin confirmar** para importarlo otra vez.
 
 **Pendientes** (botón en Productos): la lista de productos que no se pueden vender, con el resumen arriba y, en rojo, lo que le falta a cada uno. Se completan de dos formas (`PATCH /api/v1/productos/lote`):
 

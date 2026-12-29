@@ -42,6 +42,7 @@ flowchart LR
         direction TB
         importaciones_inventario["importaciones_inventario"]
         importacion_filas["importacion_filas"]
+        importacion_productos_eliminados["importacion_productos_eliminados"]
     end
     style m3 fill:#fce7f3,stroke:#94a3b8,stroke-width:1px
     subgraph m4["Inventario"]
@@ -136,6 +137,7 @@ flowchart LR
     proveedores --> proveedor_marcas
     marcas --> proveedor_marcas
     importaciones_inventario --> importacion_filas
+    importaciones_inventario --> importacion_productos_eliminados
     productos --> importacion_filas
     productos --> existencias
     sucursales --> existencias

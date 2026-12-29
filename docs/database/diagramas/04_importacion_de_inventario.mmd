@@ -40,6 +40,13 @@ erDiagram
         varchar estado_producto
         varchar error_proceso
     }
+    importacion_productos_eliminados {
+        uuid producto_id PK
+        uuid tenant_id FK
+        uuid importacion_id FK
+        boolean borrado
+        jsonb datos
+    }
     sucursales {
         uuid id PK
     }
@@ -54,5 +61,6 @@ erDiagram
     usuarios |o--o{ importaciones_inventario : "confirmada_por"
     usuarios |o--o{ importaciones_inventario : "eliminada_por"
     importaciones_inventario ||--o{ importacion_filas : "importacion_id"
+    importaciones_inventario ||--o{ importacion_productos_eliminados : "importacion_id"
     productos |o--o{ importacion_filas : "producto_id"
     productos |o--o{ importacion_filas : "producto_existente_id"

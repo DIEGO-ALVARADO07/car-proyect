@@ -89,7 +89,7 @@ En la web: **Plataforma → Empresas**, con búsqueda por nombre o NIT, filtro p
 
 ### 2.6 Excel eliminados por las empresas
 
-En la web: **Plataforma → Excel eliminados**, con filtro por empresa. Muestra el archivo, quién lo eliminó, cuándo y la fecha en que se borra solo (15 días después). **Reactivar** se lo devuelve a la empresa tal como estaba. Reactivar un archivo no crea ni cambia productos.
+En la web: **Plataforma → Excel eliminados**, con filtro por empresa. Muestra el archivo, quién lo eliminó, cuándo y la fecha en que se borra solo (15 días después). **Reactivar** le devuelve a la empresa el archivo y los productos que se borraron con él, con sus cantidades, precios y los cambios que se les habían hecho. Si la empresa ya creó otro producto con la misma referencia (por ejemplo, porque importó el archivo corregido), ese no vuelve y el mensaje dice cuántos fueron.
 
 En la API: `GET /api/v1/admin/importaciones-eliminadas?empresaId=` y `POST /api/v1/admin/importaciones-eliminadas/{id}/reactivar`.
 
