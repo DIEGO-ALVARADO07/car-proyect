@@ -219,7 +219,7 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity, IAudit
         ConfirmadaIp = null;
     }
 
-    /// <summary>RF-IMP-14: la empresa deja de verla. Los productos que creó no cambian.</summary>
+    /// <summary>RF-IMP-14: la empresa deja de verla. Los productos que creó los borra el caso de uso, que guarda su copia.</summary>
     public void Eliminar(Guid usuarioId, DateTimeOffset ahora)
     {
         if (Estado == EstadoImportacion.Procesando)
@@ -229,11 +229,14 @@ public sealed class ImportacionInventario : AggregateRoot, ITenantEntity, IAudit
         EliminadaPor = usuarioId;
     }
 
-    /// <summary>RF-PLT-18: el Super Admin se la devuelve a la empresa tal como estaba.</summary>
-    public void Reactivar()
+    /// <summary>RF-PLT-18: el Super Admin se la devuelve a la empresa con sus productos.</summary>
+    /// <param name="sinRestaurar">Productos que no volvieron porque otro ya usa su referencia.</param>
+    public void Reactivar(int sinRestaurar)
     {
         EliminadaEn = null;
         EliminadaPor = null;
+        ProductosCreados -= sinRestaurar;
+        FilasOmitidas += sinRestaurar;
     }
 }
 

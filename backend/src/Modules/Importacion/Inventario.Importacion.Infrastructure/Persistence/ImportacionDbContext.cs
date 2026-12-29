@@ -32,6 +32,16 @@ public sealed class ImportacionDbContext(DbContextOptions<ImportacionDbContext> 
 
     public async Task<int> RetirarProductosAsync(Guid importacionId, CancellationToken ct) =>
         (await Database.SqlQuery<int>($"SELECT app_retirar_productos_de_importacion({importacionId}) AS \"Value\"").ToListAsync(ct))[0];
+
+    public async Task<ProductosEliminados> EliminarProductosAsync(Guid importacionId, bool incluirUsados, Guid usuarioId, CancellationToken ct) =>
+        (await Database.SqlQuery<ProductosEliminados>(
+            $"SELECT borrados, inactivados, conservados FROM app_eliminar_productos_de_importacion({importacionId}, {incluirUsados}, {usuarioId})")
+            .ToListAsync(ct))[0];
+
+    public async Task<ProductosRestaurados> RestaurarProductosAsync(Guid importacionId, Guid usuarioId, CancellationToken ct) =>
+        (await Database.SqlQuery<ProductosRestaurados>(
+            $"SELECT restaurados, sin_restaurar FROM app_restaurar_productos_de_importacion({importacionId}, {usuarioId})")
+            .ToListAsync(ct))[0];
 }
 
 internal sealed class ImportacionConfiguration : IEntityTypeConfiguration<ImportacionInventario>

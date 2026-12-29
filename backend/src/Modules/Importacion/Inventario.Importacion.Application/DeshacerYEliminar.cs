@@ -25,24 +25,31 @@ public sealed record PlanDeshacerDto(
 
 public sealed record ImportacionDeshechaDto(ImportacionDto Importacion, int Retirados, int Conservados);
 
-/// <summary>RF-IMP-14: la empresa deja de ver el archivo. Queda 15 días por si hay que reactivarlo y luego se borra solo (D-44).</summary>
+/// <summary>
+/// RF-IMP-14: elimina el archivo y los productos que cargó. Los que ya están en uso se quedan, salvo que se pida
+/// borrarlos: entonces quedan inactivos y sin stock, porque las ventas y compras los necesitan. Todo se puede
+/// reactivar durante 15 días y luego se borra solo (D-44).
+/// </summary>
 public sealed class EliminarImportacionHandler(
     IImportacionDbContext db, IUsuarioActual usuario, IUnidadDeTrabajo unidad, TimeProvider clock)
 {
-    public Task<Result<bool>> HandleAsync(Guid id, CancellationToken ct) => unidad.EjecutarAsync(t => EliminarAsync(id, t), ct);
+    public Task<Result<ProductosEliminados>> HandleAsync(Guid id, bool incluirUsados, CancellationToken ct) =>
+        unidad.EjecutarAsync(t => EliminarAsync(id, incluirUsados, t), ct);
 
-    private async Task<Result<bool>> EliminarAsync(Guid id, CancellationToken ct)
+    private async Task<Result<ProductosEliminados>> EliminarAsync(Guid id, bool incluirUsados, CancellationToken ct)
     {
-        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<bool>(ImportacionErrores.SinUsuario);
+        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ProductosEliminados>(ImportacionErrores.SinUsuario);
         await db.BloquearImportacionAsync(id, ct);
         var importacion = await db.Importaciones.FirstOrDefaultAsync(i => i.Id == id, ct);
-        if (importacion is null) return Result.Failure<bool>(ImportacionErrores.NoEncontrada);
+        if (importacion is null) return Result.Failure<ProductosEliminados>(ImportacionErrores.NoEncontrada);
 
         try { importacion.Eliminar(usuarioId, clock.GetUtcNow()); }
-        catch (DomainException ex) { return Result.Failure<bool>(ImportacionErrores.Estado(ex.Message)); }
+        catch (DomainException ex) { return Result.Failure<ProductosEliminados>(ImportacionErrores.Estado(ex.Message)); }
 
+        // Antes de guardar la marca: la función de la base solo toca importaciones que la empresa todavía ve.
+        var productos = await db.EliminarProductosAsync(id, incluirUsados, usuarioId, ct);
         await db.SaveChangesAsync(ct);
-        return Result.Success(true);
+        return Result.Success(productos);
     }
 }
 
@@ -73,21 +80,23 @@ public sealed class ListarEliminadasHandler(IImportacionDbContext db)
         i.EliminadaEn!.Value, quien, i.EliminadaEn.Value.AddDays(ImportacionInventario.DiasParaReactivar));
 }
 
-/// <summary>RF-PLT-18: devuelve a la empresa una importación que eliminó, tal como estaba. Solo Super Admin.</summary>
-public sealed class ReactivarImportacionHandler(IImportacionDbContext db, IUnidadDeTrabajo unidad)
+/// <summary>RF-PLT-18: devuelve a la empresa una importación que eliminó, con sus productos y su stock. Solo Super Admin.</summary>
+public sealed class ReactivarImportacionHandler(IImportacionDbContext db, IUsuarioActual usuario, IUnidadDeTrabajo unidad)
 {
-    public Task<Result<bool>> HandleAsync(Guid id, CancellationToken ct) => unidad.EjecutarAsync(t => ReactivarAsync(id, t), ct);
+    public Task<Result<ProductosRestaurados>> HandleAsync(Guid id, CancellationToken ct) => unidad.EjecutarAsync(t => ReactivarAsync(id, t), ct);
 
-    private async Task<Result<bool>> ReactivarAsync(Guid id, CancellationToken ct)
+    private async Task<Result<ProductosRestaurados>> ReactivarAsync(Guid id, CancellationToken ct)
     {
+        if (usuario.UsuarioId is not { } usuarioId) return Result.Failure<ProductosRestaurados>(ImportacionErrores.SinUsuario);
         await db.BloquearImportacionAsync(id, ct);
         var importacion = await db.Importaciones.IgnoreQueryFilters([QueryFilters.Eliminadas])
             .FirstOrDefaultAsync(i => i.Id == id && i.EliminadaEn != null, ct);
-        if (importacion is null) return Result.Failure<bool>(ImportacionErrores.NoEliminada);
+        if (importacion is null) return Result.Failure<ProductosRestaurados>(ImportacionErrores.NoEliminada);
 
-        importacion.Reactivar();
+        var productos = await db.RestaurarProductosAsync(id, usuarioId, ct);
+        importacion.Reactivar(productos.SinRestaurar);
         await db.SaveChangesAsync(ct);
-        return Result.Success(true);
+        return Result.Success(productos);
     }
 }
 

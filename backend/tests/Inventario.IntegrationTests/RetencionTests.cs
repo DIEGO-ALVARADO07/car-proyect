@@ -79,6 +79,7 @@ public sealed class RetencionTests(ApiFixture fixture)
     [InlineData("tokens_cuenta")]
     [InlineData("importaciones_inventario")]
     [InlineData("importacion_filas")]
+    [InlineData("importacion_productos_eliminados")]
     public async Task LaApi_NoPuedeBorrarPorSuCuenta(string tabla)
     {
         await using var app = new NpgsqlConnection(fixture.AppConnectionString);

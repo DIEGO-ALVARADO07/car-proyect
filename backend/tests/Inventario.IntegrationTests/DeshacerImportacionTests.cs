@@ -15,6 +15,7 @@ public sealed class DeshacerImportacionTests(ApiFixture fixture)
 {
     private static readonly string[] Encabezados = ["Referencia", "Nombre", "Costo", "Precio", "Cantidad"];
     private static readonly int[] FilaVendida = [7];
+    private const string Eliminadas = "/api/v1/admin/importaciones-eliminadas";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -123,53 +124,157 @@ public sealed class DeshacerImportacionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Eliminar_OcultaElArchivoSinTocarLosProductosYElSuperAdminLoReactiva()
+    public async Task Eliminar_SeLlevaLosProductosYElSuperAdminLosDevuelveComoEstaban()
     {
         var empresa = await fixture.CrearEmpresaAsync("Repuestos", Ct);
         using var dueno = await ClienteDuenoAsync(empresa);
         using var ajeno = await ClienteDuenoAsync();
         using var superAdmin = await ClienteSuperAdminAsync();
-        var vista = await SubirAsync(dueno, Excel(Encabezados, ["ELI-1", "Uno", 1000, 2000, 4]), "eliminar.xlsx");
+        await CatalogoTests.CrearProductoAsync(dueno, new { referencia = "YA-ESTABA", nombre = "Viejo", precioVenta = 5000m });
+        var vista = await SubirAsync(dueno, Excel(Encabezados,
+            ["NUEVO", "Sin uso", 1000, 2000, 4], ["VENDIDO", "Con una venta", 1000, 8000, 4], ["YA-ESTABA", "Actualizado", null, null, 9]), "eliminar.xlsx");
+        await DuplicadosAsync(dueno, vista.Id, "actualizar", 4);
         await ConfirmarYEsperarAsync(dueno, vista.Id);
         var ruta = $"/api/v1/importaciones/{vista.Id}";
+        // Trabajo hecho a mano después de importar: también tiene que volver.
+        var proveedor = await CatalogoTests.CrearProveedorAsync(dueno, "Andes");
+        await LeerAsync<JsonElement>(await dueno.PatchAsJsonAsync("/api/v1/productos/lote", new
+        {
+            productoIds = new[] { (await ProductoAsync(dueno, "NUEVO")).Id }, precioVenta = 3000m, proveedorId = proveedor,
+        }, Ct), HttpStatusCode.OK);
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        var venta = await LeerAsync<JsonElement>(await VenderAsync(dueno, (await ProductoAsync(dueno, "VENDIDO")).Id), HttpStatusCode.Created);
+        var (nuevo, vendido) = (await ProductoAsync(dueno, "NUEVO"), await ProductoAsync(dueno, "VENDIDO"));
 
         await AssertProblemaAsync(await ajeno.DeleteAsync(ruta, Ct), HttpStatusCode.NotFound, "importacion.no_encontrada");
-        await AssertProblemaAsync(await ajeno.PostAsync($"{ruta}/deshacer", null, Ct), HttpStatusCode.NotFound, "importacion.no_encontrada");
-        Assert.Equal(HttpStatusCode.NoContent, (await dueno.DeleteAsync(ruta, Ct)).StatusCode);
+        var eliminados = await LeerAsync<ProductosEliminadosDto>(await dueno.DeleteAsync($"{ruta}?incluirUsados=true", Ct), HttpStatusCode.OK);
 
+        Assert.Equal(new ProductosEliminadosDto(1, 1, 0), eliminados);
+        Assert.Equal(["VENDIDO", "YA-ESTABA"], await ReferenciasAsync(dueno));
+        var retirado = await ProductoAsync(dueno, "VENDIDO");
+        Assert.Equal(("inactivo", 0m), (retirado.Estado, retirado.Stock));
+        Assert.Equal(9m, (await ProductoAsync(dueno, "YA-ESTABA")).Stock); // no lo creó este archivo
+        Assert.Equal(HttpStatusCode.OK, (await dueno.GetAsync($"/api/v1/ventas/{venta.GetProperty("id").GetGuid()}", Ct)).StatusCode);
+        var salida = (await KardexAsync(dueno, retirado.Id))[0];
+        Assert.Equal((-3m, 0m, "Se eliminó la importación eliminar.xlsx"), (salida.Cantidad, salida.SaldoResultante, salida.Motivo));
+
+        // Para la empresa ya no existe.
         foreach (var oculta in new[] { ruta, $"{ruta}/filas", $"{ruta}/reporte", $"{ruta}/deshacer" })
             await AssertProblemaAsync(await dueno.GetAsync(oculta, Ct), HttpStatusCode.NotFound, "importacion.no_encontrada");
         foreach (var accion in new[] { "confirmar", "cancelar", "revalidar", "deshacer" })
             await AssertProblemaAsync(await dueno.PostAsync($"{ruta}/{accion}", null, Ct), HttpStatusCode.NotFound, "importacion.no_encontrada");
         await AssertProblemaAsync(await dueno.DeleteAsync(ruta, Ct), HttpStatusCode.NotFound, "importacion.no_encontrada");
         Assert.Equal(0, (await dueno.GetFromJsonAsync<PaginaDto<ImportacionDto>>("/api/v1/importaciones", Ct))!.Total);
-        Assert.Equal(4m, (await ProductoAsync(dueno, "ELI-1")).Stock);
 
-        const string eliminadas = "/api/v1/admin/importaciones-eliminadas";
-        Assert.Equal(HttpStatusCode.Forbidden, (await dueno.GetAsync(eliminadas, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await dueno.PostAsync($"{eliminadas}/{vista.Id}/reactivar", null, Ct)).StatusCode);
-        var lista = await superAdmin.GetFromJsonAsync<PaginaDto<ImportacionEliminadaDto>>($"{eliminadas}?empresaId={empresa.TenantId}", Ct);
+        // Solo el Super Admin la ve y la reactiva.
+        Assert.Equal(HttpStatusCode.Forbidden, (await dueno.GetAsync(Eliminadas, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await dueno.PostAsync($"{Eliminadas}/{vista.Id}/reactivar", null, Ct)).StatusCode);
+        var lista = await superAdmin.GetFromJsonAsync<PaginaDto<ImportacionEliminadaDto>>($"{Eliminadas}?empresaId={empresa.TenantId}", Ct);
         var eliminada = Assert.Single(lista!.Items);
-        Assert.Equal((vista.Id, "eliminar.xlsx", "procesada", 1), (eliminada.Id, eliminada.NombreArchivo, eliminada.Estado, eliminada.ProductosCreados));
+        Assert.Equal((vista.Id, "eliminar.xlsx", "procesada", 2), (eliminada.Id, eliminada.NombreArchivo, eliminada.Estado, eliminada.ProductosCreados));
         Assert.StartsWith("Repuestos", eliminada.Empresa, StringComparison.Ordinal);
         Assert.Equal("Dueño de Repuestos", eliminada.EliminadaPor);
         Assert.Equal(TimeSpan.FromDays(15), eliminada.SeBorraEn - eliminada.EliminadaEn);
+        Assert.Equal(new ProductosRestauradosDto(2, 0),
+            await LeerAsync<ProductosRestauradosDto>(await superAdmin.PostAsync($"{Eliminadas}/{vista.Id}/reactivar", null, Ct), HttpStatusCode.OK));
+        await AssertProblemaAsync(await superAdmin.PostAsync($"{Eliminadas}/{vista.Id}/reactivar", null, Ct), HttpStatusCode.NotFound, "importacion.no_eliminada");
 
-        Assert.Equal(HttpStatusCode.NoContent, (await superAdmin.PostAsync($"{eliminadas}/{vista.Id}/reactivar", null, Ct)).StatusCode);
-
+        // Todo volvió: el mismo producto, con lo que se cambió a mano, su stock, su kardex, su búsqueda y su fila del archivo.
+        var devuelto = await ProductoAsync(dueno, "NUEVO");
+        Assert.Equal((nuevo.Id, 3000m, 4m, nuevo.Estado, "Andes"),
+            (devuelto.Id, devuelto.PrecioVenta, devuelto.Stock, devuelto.Estado, devuelto.ProveedorPrincipalNombre));
+        Assert.Equal("carga_inicial", Assert.Single(await KardexAsync(dueno, nuevo.Id)).Tipo);
+        var rapida = await dueno.GetStringAsync("/api/v1/productos/buscar?q=NUEVO", Ct);
+        Assert.Contains(nuevo.Id.ToString(), rapida, StringComparison.Ordinal);
+        var otraVez = await ProductoAsync(dueno, "VENDIDO");
+        Assert.Equal((vendido.Id, vendido.Estado, 3m), (otraVez.Id, otraVez.Estado, otraVez.Stock));
         var reactivada = (await dueno.GetFromJsonAsync<ImportacionDto>(ruta, Ct))!;
-        Assert.Equal(("procesada", 1), (reactivada.Estado, reactivada.ProductosCreados));
-        Assert.Equal(1, (await dueno.GetFromJsonAsync<PlanDeshacerDto>($"{ruta}/deshacer", Ct))!.Retirar); // sirve igual que antes
-        await AssertProblemaAsync(await superAdmin.PostAsync($"{eliminadas}/{vista.Id}/reactivar", null, Ct), HttpStatusCode.NotFound, "importacion.no_eliminada");
+        Assert.Equal(("procesada", 2, 1), (reactivada.Estado, reactivada.ProductosCreados, reactivada.ProductosActualizados));
+        Assert.Equal([nuevo.Id, vendido.Id], (await FilasAsync(dueno, vista.Id, "")).Take(2).Select(f => f.ProductoId!.Value));
+        var plan = (await dueno.GetFromJsonAsync<PlanDeshacerDto>($"{ruta}/deshacer", Ct))!;
+        Assert.Equal((1, 1), (plan.Retirar, plan.Conservar));
 
-        // El Dueño ve en su bitácora quién lo eliminó y quién lo reactivó.
-        var bitacora = await dueno.GetFromJsonAsync<JsonElement>($"/api/v1/auditoria?entidadId={vista.Id}", Ct);
-        Assert.Equal(["reactivar", "eliminar", "estado_procesada", "estado_procesando"],
-            bitacora.GetProperty("items").EnumerateArray().Select(a => a.GetProperty("accion").GetString()));
+        // El Dueño ve en su bitácora quién la eliminó y quién la reactivó, y lo que pasó con el producto vendido.
+        Assert.Equal(["reactivar", "eliminar", "estado_procesada", "estado_procesando"], await AccionesAsync(dueno, vista.Id));
+        Assert.Equal([$"estado_{vendido.Estado}", "estado_inactivo"], (await AccionesAsync(dueno, vendido.Id)).Take(2));
     }
 
     [Fact]
-    public async Task EliminadaHaceMasDe15Dias_SeBorraSolaYSusProductosQuedan()
+    public async Task EliminarSinPedirlo_ConservaLoVendidoTalComoEsta()
+    {
+        using var dueno = await ClienteDuenoAsync();
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        var vista = await SubirAsync(dueno, Excel(Encabezados, ["LIBRE", "Uno", 1000, 2000, 4], ["VENDIDO", "Dos", 1000, 8000, 4]), "a.xlsx");
+        await ConfirmarYEsperarAsync(dueno, vista.Id);
+        var antes = await ProductoAsync(dueno, "VENDIDO");
+        await LeerAsync<JsonElement>(await VenderAsync(dueno, antes.Id), HttpStatusCode.Created);
+
+        var eliminados = await LeerAsync<ProductosEliminadosDto>(await dueno.DeleteAsync($"/api/v1/importaciones/{vista.Id}", Ct), HttpStatusCode.OK);
+
+        Assert.Equal(new ProductosEliminadosDto(1, 0, 1), eliminados);
+        Assert.Equal(["VENDIDO"], await ReferenciasAsync(dueno));
+        var despues = await ProductoAsync(dueno, "VENDIDO");
+        Assert.Equal((antes.Estado, 3m), (despues.Estado, despues.Stock));
+    }
+
+    /// <summary>Lo normal después de eliminar: subir el archivo corregido, con las mismas referencias.</summary>
+    [Fact]
+    public async Task DespuesDeEliminar_ElArchivoCorregidoEntraYReactivarElViejoNoLoPisa()
+    {
+        using var dueno = await ClienteDuenoAsync();
+        using var superAdmin = await ClienteSuperAdminAsync();
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        var malo = await SubirAsync(dueno, Excel(Encabezados,
+            ["REF-1", "Malo", 1, 2, 1], ["REF-2", "Solo en el malo", 1, 2, 1], ["VENDIDO", "Vendido", 1000, 8000, 4]), "malo.xlsx");
+        await ConfirmarYEsperarAsync(dueno, malo.Id);
+        await LeerAsync<JsonElement>(await VenderAsync(dueno, (await ProductoAsync(dueno, "VENDIDO")).Id), HttpStatusCode.Created);
+        await LeerAsync<ProductosEliminadosDto>(await dueno.DeleteAsync($"/api/v1/importaciones/{malo.Id}?incluirUsados=true", Ct), HttpStatusCode.OK);
+
+        var bueno = await SubirAsync(dueno, Excel(Encabezados, ["REF-1", "Bueno", 1000, 2000, 7], ["VENDIDO", "Vendido", 1000, 8000, 6]), "bueno.xlsx");
+        Assert.Equal((1, 1), (bueno.FilasPendientes, bueno.FilasDuplicadas));
+        Assert.Contains((await FilasAsync(dueno, bueno.Id, "&resultado=duplicada"))[0].Observaciones, o => o.Contains("está inactivo", StringComparison.Ordinal));
+        await DuplicadosAsync(dueno, bueno.Id, "actualizar", null);
+        await ConfirmarYEsperarAsync(dueno, bueno.Id);
+        var vendido = await ProductoAsync(dueno, "VENDIDO");
+        Assert.NotEqual("inactivo", vendido.Estado); // el Excel lo volvió a traer: queda en el inventario
+        Assert.Equal(6m, vendido.Stock);
+
+        var restaurados = await LeerAsync<ProductosRestauradosDto>(await superAdmin.PostAsync($"{Eliminadas}/{malo.Id}/reactivar", null, Ct), HttpStatusCode.OK);
+
+        Assert.Equal(new ProductosRestauradosDto(2, 1), restaurados);
+        var uno = await ProductoAsync(dueno, "REF-1");
+        Assert.Equal(("Bueno", 7m), (uno.Nombre, uno.Stock));
+        Assert.Equal("Solo en el malo", (await ProductoAsync(dueno, "REF-2")).Nombre);
+        Assert.Equal(6m, (await ProductoAsync(dueno, "VENDIDO")).Stock); // ya estaba activo: no se le suma nada
+        var reactivada = (await dueno.GetFromJsonAsync<ImportacionDto>($"/api/v1/importaciones/{malo.Id}", Ct))!;
+        Assert.Equal((2, 1), (reactivada.ProductosCreados, reactivada.FilasOmitidas));
+    }
+
+    [Fact]
+    public async Task VenderMientrasSeElimina_OSeVendeOSeBorraPeroNuncaLasDos()
+    {
+        using var dueno = await ClienteDuenoAsync();
+        (await dueno.PostAsJsonAsync("/api/v1/caja/sesiones", new { montoApertura = 0m }, Ct)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 6; i++)
+        {
+            var vista = await SubirAsync(dueno, Excel(Encabezados, [$"JUNTO-{i}", "Uno", 1000, 8000, 4]), "j.xlsx");
+            await ConfirmarYEsperarAsync(dueno, vista.Id);
+            var producto = await ProductoAsync(dueno, $"JUNTO-{i}");
+
+            var vender = VenderAsync(dueno, producto.Id);
+            var eliminar = dueno.DeleteAsync($"/api/v1/importaciones/{vista.Id}", Ct);
+            await Task.WhenAll(vender, eliminar);
+
+            var vendio = (await vender).StatusCode == HttpStatusCode.Created;
+            var resultado = await LeerAsync<ProductosEliminadosDto>(await eliminar, HttpStatusCode.OK);
+            Assert.True(vendio || (await vender).StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict, $"{(await vender).StatusCode}");
+            Assert.Equal(vendio ? new ProductosEliminadosDto(0, 0, 1) : new ProductosEliminadosDto(1, 0, 0), resultado);
+            Assert.Equal(vendio, (await ReferenciasAsync(dueno)).Contains($"JUNTO-{i}"));
+        }
+    }
+
+    [Fact]
+    public async Task EliminadaHaceMasDe15Dias_SeBorraSolaConLaCopiaDeSusProductos()
     {
         using var dueno = await ClienteDuenoAsync();
         var ids = new List<Guid>();
@@ -187,18 +292,18 @@ public sealed class DeshacerImportacionTests(ApiFixture fixture)
 
         await fixture.Servicios.GetRequiredService<PlanificadorTareas>().EjecutarMantenimientoAsync(Ct);
 
-        foreach (var tabla in new[] { ("importaciones_inventario", "id"), ("importacion_filas", "importacion_id") })
+        foreach (var (tabla, columna, quedan) in new[]
+            { ("importaciones_inventario", "id", 2L), ("importacion_filas", "importacion_id", 2L), ("importacion_productos_eliminados", "importacion_id", 1L) })
         {
-            var quedan = await SqlAsync($"SELECT count(*) FROM {tabla.Item1} WHERE {tabla.Item2} = '{ids[0]}'");
-            Assert.Equal(0L, quedan);
-            Assert.Equal(2L, await SqlAsync($"SELECT count(*) FROM {tabla.Item1} WHERE {tabla.Item2} IN ('{ids[1]}', '{ids[2]}')"));
+            Assert.Equal(0L, await SqlAsync($"SELECT count(*) FROM {tabla} WHERE {columna} = '{ids[0]}'"));
+            Assert.Equal(quedan, await SqlAsync($"SELECT count(*) FROM {tabla} WHERE {columna} IN ('{ids[1]}', '{ids[2]}')"));
         }
-        Assert.Equal(["DIAS-0", "DIAS-14", "DIAS-16"], await ReferenciasAsync(dueno));
+        Assert.Equal(["DIAS-0"], await ReferenciasAsync(dueno));
     }
 
     /// <summary>Las funciones de la base se saltan RLS: ellas mismas deben mirar de qué empresa es la importación.</summary>
     [Fact]
-    public async Task LaFuncionDeLaBase_NoRetiraProductosDeOtraEmpresa()
+    public async Task LasFuncionesDeLaBase_NoTocanProductosDeOtraEmpresa()
     {
         using var dueno = await ClienteDuenoAsync();
         var otra = await fixture.CrearEmpresaAsync("Otra", Ct);
@@ -209,6 +314,10 @@ public sealed class DeshacerImportacionTests(ApiFixture fixture)
 
         Assert.Empty(await db.ProductosCreadosAsync(vista.Id, Ct));
         Assert.Equal(0, await db.RetirarProductosAsync(vista.Id, Ct));
+        var eliminados = await db.EliminarProductosAsync(vista.Id, true, Guid.NewGuid(), Ct);
+        Assert.Equal((0, 0, 0), (eliminados.Borrados, eliminados.Inactivados, eliminados.Conservados));
+        var restaurar = await Assert.ThrowsAsync<PostgresException>(() => db.RestaurarProductosAsync(vista.Id, Guid.NewGuid(), Ct)); // ni la propia empresa
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, restaurar.SqlState);
         Assert.Equal(4m, (await ProductoAsync(dueno, "MIO-1")).Stock);
     }
 
@@ -267,6 +376,13 @@ public sealed class DeshacerImportacionTests(ApiFixture fixture)
         await LeerAsync<JsonElement>(await client.PutAsJsonAsync($"/api/v1/importaciones/{id}/duplicados",
             new { accion, filas = fila is { } n ? new[] { n } : null }, Ct), HttpStatusCode.OK);
 
+    private static async Task<List<MovimientoDto>> KardexAsync(HttpClient client, Guid productoId) =>
+        (await client.GetFromJsonAsync<PaginaDto<MovimientoDto>>($"/api/v1/productos/{productoId}/kardex", Ct))!.Items;
+
+    private static async Task<List<string?>> AccionesAsync(HttpClient client, Guid entidadId) =>
+        [.. (await client.GetFromJsonAsync<JsonElement>($"/api/v1/auditoria?entidadId={entidadId}", Ct))
+            .GetProperty("items").EnumerateArray().Select(a => a.GetProperty("accion").GetString())];
+
     private static async Task<List<string>> ReferenciasAsync(HttpClient client) =>
         [.. (await client.GetFromJsonAsync<PaginaDto<ProductoDto>>("/api/v1/productos?tamano=100", Ct))!.Items
             .Select(p => p.Referencia).Order(StringComparer.Ordinal)];
@@ -308,6 +424,10 @@ public sealed record ProductoConservadoDto(Guid Id, string Referencia, string? N
 public sealed record PlanDeshacerDto(int Retirar, int Editados, int Conservar, int Actualizados, List<ProductoConservadoDto> Conservados);
 
 public sealed record ImportacionDeshechaDto(ImportacionDto Importacion, int Retirados, int Conservados);
+
+public sealed record ProductosEliminadosDto(int Borrados, int Inactivados, int Conservados);
+
+public sealed record ProductosRestauradosDto(int Restaurados, int SinRestaurar);
 
 public sealed record ImportacionEliminadaDto(
     Guid Id, Guid EmpresaId, string Empresa, string NombreArchivo, string Estado, int TotalFilas, int ProductosCreados,

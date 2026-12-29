@@ -31,6 +31,15 @@ public interface IImportacionDbContext
     /// </summary>
     Task<int> RetirarProductosAsync(Guid importacionId, CancellationToken ct);
 
+    /// <summary>
+    /// RF-IMP-14: borra los productos que creó la importación y guarda una copia para poder reactivarla. Los que ya
+    /// están en uso solo se tocan con <paramref name="incluirUsados"/>: quedan inactivos y sin stock, con su historia.
+    /// </summary>
+    Task<ProductosEliminados> EliminarProductosAsync(Guid importacionId, bool incluirUsados, Guid usuarioId, CancellationToken ct);
+
+    /// <summary>RF-PLT-18: devuelve los productos que se llevó <see cref="EliminarProductosAsync"/>, con su stock y su historia.</summary>
+    Task<ProductosRestaurados> RestaurarProductosAsync(Guid importacionId, Guid usuarioId, CancellationToken ct);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
@@ -76,6 +85,26 @@ public sealed class ProductoDeImportacion
 
     /// <summary>true si alguien lo cambió a mano después de importarlo.</summary>
     public bool Editado { get; set; }
+}
+
+/// <summary>Qué pasó con los productos al eliminar su importación.</summary>
+public sealed class ProductosEliminados
+{
+    public int Borrados { get; set; }
+
+    /// <summary>Estaban en uso: quedaron inactivos y sin stock.</summary>
+    public int Inactivados { get; set; }
+
+    /// <summary>Estaban en uso y no se pidió borrarlos: siguen en el inventario.</summary>
+    public int Conservados { get; set; }
+}
+
+public sealed class ProductosRestaurados
+{
+    public int Restaurados { get; set; }
+
+    /// <summary>No volvieron porque la empresa ya tiene otro producto con esa referencia.</summary>
+    public int SinRestaurar { get; set; }
 }
 
 /// <summary>Hoja de Excel leída: encabezados y filas con datos (las vacías ya se quitaron).</summary>

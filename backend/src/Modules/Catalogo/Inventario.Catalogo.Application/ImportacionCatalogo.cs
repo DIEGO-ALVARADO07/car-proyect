@@ -64,6 +64,16 @@ public sealed class ImportacionCatalogo(ICatalogoDbContext db, ITenantContext te
         return resultado;
     }
 
+    /// <summary>De esos productos, los que están inactivos.</summary>
+    public async Task<HashSet<Guid>> InactivosAsync(IReadOnlyCollection<Guid> productos, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(productos);
+        var resultado = new HashSet<Guid>();
+        foreach (var lote in productos.Chunk(TamanoLote))
+            resultado.UnionWith(await db.Productos.Where(p => lote.Contains(p.Id) && p.Estado == EstadoProducto.Inactivo).Select(p => p.Id).ToListAsync(ct));
+        return resultado;
+    }
+
     /// <summary>RF-IMP-07: proveedores de la empresa por código/alias y por nombre (claves sin tildes ni mayúsculas).</summary>
     public async Task<Dictionary<string, ProveedorEncontrado>> ProveedoresAsync(CancellationToken ct)
     {
@@ -106,6 +116,8 @@ public sealed class ImportacionCatalogo(ICatalogoDbContext db, ITenantContext te
             {
                 producto = await db.Productos.Include(p => p.Proveedores).FirstOrDefaultAsync(p => p.Id == existenteId, ct)
                     ?? throw new DomainException("El producto a actualizar ya no existe.");
+                // Pedir que el Excel actualice un producto inactivo es volver a tenerlo en el inventario.
+                if (producto.Estado == EstadoProducto.Inactivo) producto.Activar(ahora);
 
                 producto.Actualizar(new DatosProducto(
                     producto.Referencia,

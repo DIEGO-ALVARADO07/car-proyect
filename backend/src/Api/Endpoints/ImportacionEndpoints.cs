@@ -76,16 +76,13 @@ internal static class ImportacionEndpoints
                 Responder(await handler.HandleAsync(id, ct)))
             .WithSummary("Descartar la importación sin guardar nada");
 
-        grupo.MapDelete("/{id:guid}", async (Guid id, EliminarImportacionHandler handler, CancellationToken ct) =>
-            {
-                var resultado = await handler.HandleAsync(id, ct);
-                return resultado.IsSuccess ? Results.NoContent() : resultado.Error!.ToProblem();
-            })
-            .WithSummary("Eliminar el archivo de la lista (RF-IMP-14). Los productos no cambian; el Super Admin puede reactivarlo durante 15 días y después se borra solo");
+        grupo.MapDelete("/{id:guid}", async (Guid id, bool? incluirUsados, EliminarImportacionHandler handler, CancellationToken ct) =>
+                Responder(await handler.HandleAsync(id, incluirUsados ?? false, ct)))
+            .WithSummary("Eliminar el archivo y los productos que cargó (RF-IMP-14). Los que ya están en uso se conservan, o quedan inactivos y sin stock con incluirUsados=true. El Super Admin puede reactivarlo todo durante 15 días y después se borra solo");
 
         grupo.MapGet("/{id:guid}/deshacer", async (Guid id, PlanDeshacerHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
-            .WithSummary("Qué pasaría al deshacer: productos que se retiran y los que se conservan porque ya están en uso. No cambia nada");
+            .WithSummary("Qué pasaría al deshacer o eliminar: productos que se retiran y los que ya están en uso, con el motivo. No cambia nada");
 
         grupo.MapPost("/{id:guid}/deshacer", async (Guid id, DeshacerImportacionHandler handler, CancellationToken ct) =>
                 Responder(await handler.HandleAsync(id, ct)))
@@ -107,11 +104,8 @@ internal static class ImportacionEndpoints
             .WithSummary("Archivos de Excel que eliminaron las empresas y todavía se pueden reactivar (RF-PLT-18), con la fecha en que se borran del todo");
 
         admin.MapPost("/{id:guid}/reactivar", async (Guid id, ReactivarImportacionHandler handler, CancellationToken ct) =>
-            {
-                var resultado = await handler.HandleAsync(id, ct);
-                return resultado.IsSuccess ? Results.NoContent() : resultado.Error!.ToProblem();
-            })
-            .WithSummary("Devuelve a la empresa un archivo eliminado, tal como estaba (RF-PLT-18)");
+                Responder(await handler.HandleAsync(id, ct)))
+            .WithSummary("Devuelve a la empresa un archivo eliminado, con sus productos y su stock (RF-PLT-18)");
 
         return app;
     }

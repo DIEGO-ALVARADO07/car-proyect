@@ -24,6 +24,7 @@ public sealed class ValidadorFilas(ImportacionCatalogo catalogo)
         var filas = importacion.Filas.OrderBy(f => f.NumeroFila).ToList();
         var referencias = filas.Select(f => ReferenciaDe(f)).OfType<string>().ToList();
         var existentes = await catalogo.ProductosPorReferenciaAsync(referencias, ct);
+        var inactivos = await catalogo.InactivosAsync(existentes.Values, ct);
         var primeraFila = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var fila in filas)
@@ -57,7 +58,9 @@ public sealed class ValidadorFilas(ImportacionCatalogo catalogo)
 
             if (existente is not null)
             {
-                obs.Insert(0, "Ya existe un producto con esta referencia.");
+                obs.Insert(0, inactivos.Contains(existente.Value)
+                    ? "Ya existe un producto con esta referencia y está inactivo: si lo actualiza, vuelve a quedar activo."
+                    : "Ya existe un producto con esta referencia.");
                 fila.Clasificar(datos, ResultadoFila.Duplicada, obs, existente);
                 continue;
             }
