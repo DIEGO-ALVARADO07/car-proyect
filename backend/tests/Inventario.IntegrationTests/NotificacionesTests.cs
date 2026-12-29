@@ -205,13 +205,15 @@ public sealed class NotificacionesTests(ApiFixture fixture)
         var avisos = await NotificacionesAsync(dueno);
         Assert.Equal(2, avisos.Count(a => a.Evento == "PAGO_PROXIMO"));
 
-        // RF-NOT-06: el primer WhatsApp completa el tope; el segundo se omite y el Dueño queda avisado.
+        // RF-NOT-06: el primer WhatsApp completa el tope; los demás se omiten y el Dueño queda avisado. Los lunes
+        // y el primer día del mes sale además el resumen periódico.
         await DespacharTodoAsync();
         Assert.Single(fixture.Enviadores.A(telefono));
         var uso = await dueno.SeccionAsync<UsoWhatsappNotificacionDto>("/api/v1/notificaciones/reglas", "whatsapp", Ct);
         Assert.Equal((tope, (int?)tope), (uso!.MensajesEnviados, uso.Tope));
         var omitidos = await dueno.GetFromJsonAsync<PaginaDto<EnvioNotificacionDto>>("/api/v1/notificaciones/envios?estado=omitido&canal=whatsapp", Ct);
-        Assert.Contains("tope mensual", Assert.Single(omitidos!.Items).Error, StringComparison.Ordinal);
+        Assert.Contains(omitidos!.Items, e => e.Evento == "PAGO_PROXIMO");
+        Assert.All(omitidos.Items, e => Assert.Contains("tope mensual", e.Error, StringComparison.Ordinal));
         Assert.Single(await NotificacionesAsync(dueno), a => a.Evento == "TOPE_WHATSAPP");
     }
 
